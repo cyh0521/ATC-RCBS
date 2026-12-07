@@ -1,0 +1,533 @@
+// Three.js WebGL renderer for the airport and Kinmen regional terrain.
+// Preserves exact camera projection alignment with airport-3d.js 2D overlays and hit-testing.
+function createAirportRenderer(surface) {
+ if (typeof THREE === 'undefined') return null;
+ let renderer;
+ try {
+  renderer = new THREE.WebGLRenderer({ canvas: surface, antialias: true, alpha: true, powerPreference: 'high-performance' });
+ } catch (e) {
+  return null;
+ }
+ renderer.shadowMap.enabled = true;
+ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+ renderer.outputEncoding = THREE.sRGBEncoding;
+ renderer.toneMapping = THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure = 0.95;
+ renderer.setClearColor(0x000000, 0);
+
+ const scene = new THREE.Scene();
+ scene.fog = new THREE.FogExp2(0xb8d0de, 0.00011);
+
+ const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e3a1f, 0.55);
+ scene.add(hemiLight);
+
+ const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.15);
+ sunLight.position.set(-820, 720, 420);
+ sunLight.castShadow = true;
+ const shadowSize = Math.min(2048, renderer.capabilities.maxTextureSize || 2048);
+ sunLight.shadow.mapSize.width = shadowSize;
+ sunLight.shadow.mapSize.height = shadowSize;
+ sunLight.shadow.bias = -0.0002;
+ sunLight.shadow.normalBias = 0.008;
+ sunLight.shadow.camera.near = 50;
+ sunLight.shadow.camera.far = 3200;
+ scene.add(sunLight);
+ scene.add(sunLight.target);
+
+ // Procedural sky dome with warm morning sun glow and soft high clouds.
+ const skyGeo = new THREE.SphereGeometry(18000, 32, 18);
+ const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: {
+   sunDir: { value: new THREE.Vector3(-0.82, 0.48, 0.42).normalize() },
+   zenithCol: { value: new THREE.Vector3(0.16, 0.38, 0.64) },
+   horizonCol: { value: new THREE.Vector3(0.66, 0.78, 0.85) },
+   sunCol: { value: new THREE.Vector3(0.65, 0.55, 0.38) }
+  },
+  vertexShader: 'varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `
+   uniform vec3 sunDir;
+   uniform vec3 zenithCol;
+   uniform vec3 horizonCol;
+   uniform vec3 sunCol;
+   varying vec3 vDir;
+   float sh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+   float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}
+   void main(){
+    vec3 d=normalize(vDir);
+    float h=clamp(d.y,0.,1.);
+    vec3 col=mix(horizonCol,zenithCol,pow(h,.58));
+    float sunDot=max(dot(d,sunDir),0.);
+    col+=sunCol*.5*pow(sunDot,12.)+sunCol*pow(sunDot,180.);
+    if(d.y>.02){
+     vec2 cuv=d.xz/(d.y+.18)*1.8;
+     float cl=sn(cuv)*.55+sn(cuv*2.3+3.1)*.30+sn(cuv*5.1)*.15;
+     float cmask=smoothstep(.54,.82,cl)*smoothstep(.02,.22,d.y);
+     col=mix(col,horizonCol*1.12,cmask*.42);
+    }
+    gl_FragColor=vec4(col,1.);
+   }
+  `
+ });
+ const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+ skyMesh.frustumCulled = false;
+ scene.add(skyMesh);
+
+ const satTex = new THREE.DataTexture(new Uint8Array([80, 105, 72, 255]), 1, 1, THREE.RGBAFormat);
+ satTex.needsUpdate = true;
+ const uniforms = {
+  satMap: { value: satTex },
+  hasSat: { value: 0 },
+  time: { value: 0 }
+ };
+ if (typeof KINMEN_SAT !== 'undefined') {
+  const img = new Image();
+  img.onload = () => {
+   const tex = new THREE.Texture(img);
+   tex.encoding = THREE.sRGBEncoding;
+   tex.flipY = false;
+   tex.generateMipmaps = true;
+   tex.minFilter = THREE.LinearMipmapLinearFilter;
+   tex.magFilter = THREE.LinearFilter;
+   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+   tex.needsUpdate = true;
+   uniforms.satMap.value = tex;
+   uniforms.hasSat.value = 1;
+  };
+  img.src = KINMEN_SAT;
+ }
+
+ const noiseGLSL = `
+  float kHash(vec2 p){return fract(sin(dot(mod(p,256.),vec2(127.1,311.7)))*43758.5453);}
+  float kNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(kHash(i),kHash(i+vec2(1,0)),f.x),mix(kHash(i+vec2(0,1)),kHash(i+1.),f.x),f.y);}
+ `;
+
+ const terrainMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff, roughness: 0.94, metalness: 0.01, side: THREE.DoubleSide
+ });
+ terrainMat.customProgramCacheKey = () => 'kinmen-terrain-v2';
+ terrainMat.onBeforeCompile = shader => {
+  shader.uniforms.satMap = uniforms.satMap;
+  shader.uniforms.hasSat = uniforms.hasSat;
+  shader.vertexShader = 'varying vec3 vWorldPos;\nvarying vec3 vWorldNrm;\n' + shader.vertexShader;
+  shader.vertexShader = shader.vertexShader.replace(
+   '#include <worldpos_vertex>',
+   '#include <worldpos_vertex>\nvWorldPos=(modelMatrix*vec4(transformed,1.0)).xyz;\nvWorldNrm=normalize(mat3(modelMatrix)*objectNormal);\n'
+  );
+  shader.fragmentShader = 'uniform sampler2D satMap;\nuniform float hasSat;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNrm;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <map_fragment>',
+   `
+   float px=vWorldPos.x/.16+836.,pz=vWorldPos.z/.16+470.5;
+   float a=(px-963.)/993.,r=(pz-538.3)/993.;
+   float e=a*.89384+r*.44838,n=a*.44838-r*.89384;
+   vec2 satUv=vec2((e+7.8)/13.4,(3.9-n)/5.7);
+   float n1=kNoise(vWorldPos.xz*.045),n2=kNoise(vWorldPos.xz*.19),n3=kNoise(vWorldPos.xz*.85),n4=kNoise(vWorldPos.xz*3.4),n5=kNoise(vWorldPos.xz*11.0);
+   float fbm=n1*.42+n2*.28+n3*.16+n4*.09+n5*.05;
+   float slope=1.-abs(vWorldNrm.y);
+   vec3 sand=vec3(.58,.52,.40);
+   vec3 forest=mix(vec3(.23,.32,.18),vec3(.33,.42,.24),clamp(n2*1.25-.1,0.,1.));
+   vec3 laterite=mix(vec3(.42,.29,.19),vec3(.50,.37,.25),n3);
+   vec3 lowland=mix(forest,laterite,smoothstep(.60,.82,n1*.6+n2*.4)*(1.-smoothstep(3.,10.,vWorldPos.y)));
+   vec3 granite=mix(vec3(.30,.30,.28),vec3(.42,.40,.37),clamp(n3*.65+n4*.35,0.,1.));
+   float rockMask=smoothstep(.14,.32,slope+(vWorldPos.y-14.)*.012+(n2-.5)*.16);
+   vec3 land=mix(lowland,granite,rockMask*smoothstep(6.,18.,vWorldPos.y));
+   land*=.80+.36*fbm;
+   vec3 procTex=mix(sand,land,smoothstep(-1.15,-.55,vWorldPos.y+(n3-.5)*.22));
+   vec3 texAlbedo=pow(clamp(procTex,0.,1.),vec3(2.2));
+   float satMask=hasSat*smoothstep(0.,.08,satUv.x)*smoothstep(1.,.92,satUv.x)*smoothstep(0.,.08,satUv.y)*smoothstep(1.,.92,satUv.y);
+   if(satMask>.001){
+    vec3 sat=texture2D(satMap,clamp(satUv,0.002,0.998)).rgb;
+    float lum=dot(sat,vec3(.299,.587,.114));
+    sat=mix(vec3(lum),sat,1.16);
+    sat=min(sat,vec3(.82));
+    sat*=.90+.20*fbm;
+    sat=mix(sat,pow(forest,vec3(2.2)),.14*(1.-rockMask)*smoothstep(-.5,6.,vWorldPos.y));
+    sat=mix(sat,pow(granite,vec3(2.2)),rockMask*.42*smoothstep(4.,16.,vWorldPos.y));
+    texAlbedo=mix(texAlbedo,sat,satMask);
+   }
+   float valleyAO=mix(.78,1.,smoothstep(-1.2,7.,vWorldPos.y));
+   diffuseColor.rgb*=texAlbedo*valleyAO;
+   `
+  );
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <normal_fragment_maps>',
+   `#include <normal_fragment_maps>
+   float slopeN=1.-abs(vWorldNrm.y);
+   float strata=sin(vWorldPos.y*2.2+kNoise(vWorldPos.xz*.18)*4.5)*.18*slopeN;
+   float hC=kNoise(vWorldPos.xz*.85)*.5+kNoise(vWorldPos.xz*3.4)*.32+kNoise(vWorldPos.xz*11.)*.18+strata;
+   float hX=kNoise((vWorldPos.xz+vec2(.16,0.))*.85)*.5+kNoise((vWorldPos.xz+vec2(.16,0.))*3.4)*.32+kNoise((vWorldPos.xz+vec2(.16,0.))*11.)*.18+strata;
+   float hZ=kNoise((vWorldPos.xz+vec2(0.,.16))*.85)*.5+kNoise((vWorldPos.xz+vec2(0.,.16))*3.4)*.32+kNoise((vWorldPos.xz+vec2(0.,.16))*11.)*.18+strata;
+   vec3 bumpW=vec3(hC-hX,0.,hC-hZ)*mix(.55,1.25,slopeN);
+   normal=normalize(normal+(viewMatrix*vec4(bumpW,0.)).xyz);
+   `
+  );
+ };
+
+ const waterMat = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.16, metalness: 0.35, side: THREE.DoubleSide
+ });
+ waterMat.customProgramCacheKey = () => 'kinmen-water-v1';
+ waterMat.onBeforeCompile = shader => {
+  shader.uniforms.time = uniforms.time;
+  shader.vertexShader = 'varying vec3 vWPos;\n' + shader.vertexShader;
+  shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;\n');
+  shader.fragmentShader = 'uniform float time;\nvarying vec3 vWPos;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <normal_fragment_maps>',
+   `#include <normal_fragment_maps>
+   float w1=kNoise(vWPos.xz*1.35+vec2(time*.35,-time*.22))-.5;
+   float w2=kNoise(vWPos.xz*2.8-vec2(time*.24,time*.31))-.5;
+   vec3 waveW=vec3(w1*.18,0.,w2*.18);
+   normal=normalize(normal+(viewMatrix*vec4(waveW,0.)).xyz);
+   `
+  );
+ };
+
+ const runwayMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide });
+ runwayMat.customProgramCacheKey = () => 'kinmen-runway-v4';
+ runwayMat.onBeforeCompile = shader => {
+  shader.vertexShader = 'varying vec3 vRPos;\n' + shader.vertexShader;
+  shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvRPos=(modelMatrix*vec4(transformed,1.0)).xyz;\n');
+  shader.fragmentShader = 'varying vec3 vRPos;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <map_fragment>',
+   `#include <map_fragment>
+   float across=vRPos.z-(11.0-.0062*vRPos.x);
+   float track=abs(across)-.37;
+   float west=(vRPos.x+55.)/19.,east=(vRPos.x-96.)/18.;
+   float tire=exp(-.65*track*track);
+   float touchdown=exp(-west*west)+exp(-east*east);
+   float g=kNoise(vRPos.xz*36.)-.5;
+   float g2=kNoise(vRPos.xz*10.)-.5;
+   diffuseColor.rgb*=1.+g*.10+g2*.06-.28*tire*touchdown+.02*sin(vRPos.z*6.5);
+   `
+  );
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <normal_fragment_maps>',
+   `#include <normal_fragment_maps>
+   float gC=kNoise(vRPos.xz*32.),gX=kNoise((vRPos.xz+vec2(.025,0.))*32.),gZ=kNoise((vRPos.xz+vec2(0.,.025))*32.);
+   normal=normalize(normal+(viewMatrix*vec4((gC-gX)*.45,0.,(gC-gZ)*.45,0.)).xyz);
+   `
+  );
+ };
+
+ // Clean airfield grass & foliage micro-detail (mat 0).
+ const grassMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide });
+ grassMat.customProgramCacheKey = () => 'kinmen-grass-v3';
+ grassMat.onBeforeCompile = shader => {
+  shader.vertexShader = 'varying vec3 vGPos;\n' + shader.vertexShader;
+  shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGPos=(modelMatrix*vec4(transformed,1.0)).xyz;\n');
+  shader.fragmentShader = 'varying vec3 vGPos;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <map_fragment>',
+   `#include <map_fragment>
+   float gn1=kNoise(vGPos.xz*9.)-.5;
+   float gn2=kNoise(vGPos.xz*34.)-.5;
+   diffuseColor.rgb*=1.+gn1*.07+gn2*.09;
+   `
+  );
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <normal_fragment_maps>',
+   `#include <normal_fragment_maps>
+   float bC=kNoise(vGPos.xz*24.),bX=kNoise((vGPos.xz+vec2(.03,0.))*24.),bZ=kNoise((vGPos.xz+vec2(0.,.03))*24.);
+   normal=normalize(normal+(viewMatrix*vec4((bC-bX)*.40,0.,(bC-bZ)*.40,0.)).xyz);
+   `
+  );
+ };
+
+ // Clean airport concrete apron & taxiway with subtle slab joints & fine grain (mat 1).
+ const concreteMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide });
+ concreteMat.extensions = { derivatives: true };
+ concreteMat.customProgramCacheKey = () => 'kinmen-concrete-v3';
+ concreteMat.onBeforeCompile = shader => {
+  shader.vertexShader = 'varying vec3 vCPos;\nvarying vec3 vCNrm;\n' + shader.vertexShader;
+  shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCPos=(modelMatrix*vec4(transformed,1.0)).xyz;\nvCNrm=normalize(mat3(modelMatrix)*objectNormal);\n');
+  shader.fragmentShader = 'varying vec3 vCPos;\nvarying vec3 vCNrm;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <map_fragment>',
+   `#include <map_fragment>
+   vec2 slab=vCPos.xz/2.4;
+   vec2 grid=abs(fract(slab-.5)-.5)/max(fwidth(slab),vec2(.001));
+   float joint=1.-min(min(grid.x,grid.y),1.);
+   float slabTint=kHash(floor(slab))-.5;
+   float grit=kNoise(vCPos.xz*34.)-.5;
+   float isFlat=step(.85,abs(vCNrm.y));
+   diffuseColor.rgb*=1.+slabTint*.03*isFlat+grit*.07-joint*.08*isFlat;
+   `
+  );
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <normal_fragment_maps>',
+   `#include <normal_fragment_maps>
+   float cC=kNoise(vCPos.xz*28.),cX=kNoise((vCPos.xz+vec2(.03,0.))*28.),cZ=kNoise((vCPos.xz+vec2(0.,.03))*28.);
+   normal=normalize(normal+(viewMatrix*vec4((cC-cX)*.28,0.,(cC-cZ)*.28,0.)).xyz);
+   `
+  );
+ };
+
+ const materials = {
+  0: grassMat,
+  1: concreteMat,
+  2: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0.65, side: THREE.DoubleSide }),
+  3: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25, side: THREE.DoubleSide }),
+  4: waterMat,
+  5: runwayMat,
+  6: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+  7: terrainMat,
+  8: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+ };
+ const apronLights = [[-45, 5, -24], [0, 5, -24], [55, 5, -24]].map(([x, y, z]) => {
+  const pl = new THREE.PointLight(0xffe6b3, 0, 95, 1.4);
+  pl.position.set(x, y, z);
+  scene.add(pl);
+  return pl;
+ });
+ const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8bcb9, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide });
+
+ function buildGeometry(polys, smooth, matId = 0) {
+  const pos = [], nrm = [], col = [];
+  const vNorms = smooth ? new Map() : null;
+  if (smooth) {
+   for (const { vertices: v } of polys) {
+    for (let i = 1; i < v.length - 1; i++) {
+     const a = v[0], b = v[i], c = v[i + 1];
+     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+     const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+     const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+     const len = Math.hypot(nx, ny, nz) || 1;
+     for (const p of [a, b, c]) {
+      const key = p[0].toFixed(2) + ',' + p[1].toFixed(2) + ',' + p[2].toFixed(2);
+      let acc = vNorms.get(key);
+      if (!acc) { acc = [0, 0, 0]; vNorms.set(key, acc); }
+      acc[0] += nx / len; acc[1] += ny / len; acc[2] += nz / len;
+     }
+    }
+   }
+  }
+  const cObj = new THREE.Color();
+  for (const { vertices: v, color, layer } of polys) {
+   cObj.set(color).convertSRGBToLinear();
+   for (let i = 1; i < v.length - 1; i++) {
+    const a = v[0], b = v[i], c = v[i + 1];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+    const fn = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
+    const fl = Math.hypot(fn[0], fn[1], fn[2]) || 1;
+    fn[0] /= fl; fn[1] /= fl; fn[2] /= fl;
+    for (const p of [a, b, c]) {
+     let n = smooth ? vNorms.get(p[0].toFixed(2) + ',' + p[1].toFixed(2) + ',' + p[2].toFixed(2)) || fn : fn;
+     const nl = Math.hypot(n[0], n[1], n[2]) || 1;
+     pos.push(p[0], p[1] + (layer < 3 ? layer * 0.032 : 0), p[2]);
+     nrm.push(n[0] / nl, n[1] / nl, n[2] / nl);
+     col.push(cObj.r, cObj.g, cObj.b);
+    }
+   }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+ }
+
+ const meshCache = new WeakMap();
+ function getMeshGroup(mesh, gears, rotors) {
+  if (meshCache.has(mesh)) return meshCache.get(mesh);
+  const group = new THREE.Group();
+  const buckets = new Map();
+  for (const poly of mesh) {
+   const m = poly.material || 0;
+   if (!buckets.has(m)) buckets.set(m, []);
+   buckets.get(m).push(poly);
+  }
+  for (const [m, polys] of buckets) {
+   const isTerrain = m > 6.5;
+   const geo = buildGeometry(polys, isTerrain, m);
+   const mat = materials[m] || materials[0];
+   const obj = new THREE.Mesh(geo, mat);
+   obj.userData.origMat = mat;
+   obj.castShadow = m !== 4 && m !== 5 && m !== 6 && m !== 7;
+   obj.receiveShadow = m !== 6;
+   group.add(obj);
+  }
+  if (gears && gears.length) {
+   group.userData.gears = gears.map(g => {
+    const pivotGrp = new THREE.Group();
+    pivotGrp.position.set(g.pivot[0], g.pivot[1], g.pivot[2]);
+    const shifted = g.mesh.map(poly => ({
+     ...poly,
+     vertices: poly.vertices.map(v => [v[0] - g.pivot[0], v[1] - g.pivot[1], v[2] - g.pivot[2]])
+    }));
+    const geo = buildGeometry(shifted, false);
+    const obj = new THREE.Mesh(geo, materials[0]);
+    obj.userData.origMat = materials[0];
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    pivotGrp.add(obj);
+    group.add(pivotGrp);
+    return { group: pivotGrp, axis: g.axis, dir: g.dir };
+   });
+  }
+  if (rotors && rotors.length) {
+   group.userData.rotors = rotors.map(r => {
+    const pivotGrp = new THREE.Group();
+    pivotGrp.position.set(r.pivot[0], r.pivot[1], r.pivot[2]);
+    const shifted = r.mesh.map(poly => ({
+     ...poly,
+     vertices: poly.vertices.map(v => [v[0] - r.pivot[0], v[1] - r.pivot[1], v[2] - r.pivot[2]])
+    }));
+    const geo = buildGeometry(shifted, false);
+    const obj = new THREE.Mesh(geo, materials[0]);
+    obj.userData.origMat = materials[0];
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    pivotGrp.add(obj);
+    group.add(pivotGrp);
+    return { group: pivotGrp, dir: r.dir || 1 };
+   });
+  }
+  meshCache.set(mesh, group);
+  return group;
+ }
+
+ const threeCam = new THREE.Camera();
+ threeCam.matrixAutoUpdate = false;
+ threeCam.matrixWorldAutoUpdate = false;
+ const rotM = new THREE.Matrix4();
+ const tmpM = new THREE.Matrix4();
+ const activeGroups = new Set();
+
+ return function draw(items, cam, w, h, scale, dpr, time = 0, weather = 'morning') {
+  if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+  const cw = Math.round(w), ch = Math.round(h);
+  if (surface.width !== Math.round(cw * dpr) || surface.height !== Math.round(ch * dpr)) {
+   renderer.setSize(cw, ch, false);
+  }
+  uniforms.time.value = time;
+
+  // Match airport-3d.js view & projection matrix exactly.
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const camY = cam.y || 0;
+  const viewM = threeCam.matrixWorldInverse;
+  viewM.set(
+   cy, 0, -sy, -(cam.x * cy - cam.z * sy),
+   -sy * sp, cp, -cy * sp, -(-cam.x * sy * sp + camY * cp - cam.z * cy * sp),
+   -sy * cp, -sp, -cy * cp, -(-cam.x * sy * cp - camY * sp - cam.z * cy * cp),
+   0, 0, 0, 1
+  );
+  threeCam.matrixWorld.copy(viewM).invert();
+
+  const k = cam.perspective ? scale / (h * 1.02) : 0;
+  const vx = 2 * scale / w, vy = 2 * scale / h;
+  const projM = threeCam.projectionMatrix;
+  if (k > 0) {
+   const nearD = Math.max(1.2, Math.min(8.0, 0.035 / k)), farD = 12000;
+   const A = (farD + nearD) / (farD - nearD), B = (-2 * nearD * farD) / (farD - nearD);
+   projM.set(
+    vx, 0, 0, 0,
+    0, vy, -0.04 * k, -0.04,
+    0, 0, A * k, A + B * k,
+    0, 0, k, 1
+   );
+  } else {
+   projM.set(
+    vx, 0, 0, 0,
+    0, vy, 0, -0.04,
+    0, 0, 1 / 9500, 0,
+    0, 0, 0, 1
+   );
+  }
+  threeCam.projectionMatrixInverse.copy(projM).invert();
+
+  // Stabilized directional shadow frustum (quantized reach + texel snapping).
+  let reach = 215, sx = 0, sz = 0;
+  if (cam.tracking) {
+   const rawReach = Math.max(96, w / scale, h / (scale * Math.sin(Math.max(0.2, cam.pitch))));
+   reach = Math.min(512, Math.pow(2, Math.ceil(Math.log2(rawReach))));
+   const texel = (2 * reach) / shadowSize;
+   sx = Math.round((cam.x - camY * 1.14) / texel) * texel;
+   sz = Math.round((cam.z + camY * 0.58) / texel) * texel;
+  }
+  sunLight.target.position.set(sx, 0, sz);
+  sunLight.position.set(sx - 820, 720, sz + 420);
+  sunLight.target.updateMatrixWorld();
+  const sCam = sunLight.shadow.camera;
+  sCam.left = -reach; sCam.right = reach;
+  sCam.top = reach; sCam.bottom = -reach;
+  sCam.updateProjectionMatrix();
+
+  const wxCfg = {
+   morning: { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], sDir: [-0.82, 0.48, 0.42], exp: 0.95 },
+   fog: { fogD: 0.0075, fogC: 0xcbd6da, sunC: 0xe2eaee, sunI: 0.55, hemiI: 0.75, zen: [0.66, 0.72, 0.75], hor: [0.80, 0.84, 0.86], sCol: [0.18, 0.19, 0.18], sDir: [-0.6, 0.6, 0.4], exp: 0.92 },
+   crosswind: { fogD: 0.00022, fogC: 0x9fb8c7, sunC: 0xf4f8fc, sunI: 1.05, hemiI: 0.58, zen: [0.14, 0.32, 0.52], hor: [0.58, 0.69, 0.77], sCol: [0.5, 0.48, 0.4], sDir: [-0.75, 0.52, 0.38], exp: 0.95 },
+   dusk: { fogD: 0.00032, fogC: 0xd19a78, sunC: 0xffa45b, sunI: 1.05, hemiI: 0.44, zen: [0.16, 0.18, 0.36], hor: [0.85, 0.52, 0.36], sCol: [0.95, 0.48, 0.2], sDir: [0.85, 0.16, 0.45], exp: 0.95 },
+   night: { fogD: 0.0002, fogC: 0x09111a, sunC: 0x6b84a8, sunI: 0.22, hemiI: 0.16, zen: [0.02, 0.04, 0.09], hor: [0.06, 0.10, 0.17], sCol: [0.12, 0.16, 0.24], sDir: [-0.5, 0.4, 0.3], exp: 0.80 }
+  }[weather] || { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], sDir: [-0.82, 0.48, 0.42], exp: 0.95 };
+  renderer.toneMappingExposure = wxCfg.exp;
+  scene.fog.color.setHex(wxCfg.fogC);
+  scene.fog.density = k > 0 ? wxCfg.fogD : (weather === 'fog' ? 0.0025 : 0);
+  sunLight.color.setHex(wxCfg.sunC);
+  sunLight.intensity = wxCfg.sunI;
+  hemiLight.intensity = wxCfg.hemiI;
+  const apronI = weather === 'night' ? 1.8 : 0;
+  for (const pl of apronLights) pl.intensity = apronI;
+  skyMat.uniforms.zenithCol.value.set(...wxCfg.zen);
+  skyMat.uniforms.horizonCol.value.set(...wxCfg.hor);
+  skyMat.uniforms.sunCol.value.set(...wxCfg.sCol);
+  skyMat.uniforms.sunDir.value.set(...wxCfg.sDir).normalize();
+
+  const nextGroups = new Set();
+  for (const item of items) {
+   const grp = getMeshGroup(item.mesh, item.gears, item.rotors);
+   nextGroups.add(grp);
+   if (grp.parent !== scene) scene.add(grp);
+   grp.matrixAutoUpdate = false;
+   const ca = Math.cos(item.angle || 0), sa = Math.sin(item.angle || 0);
+   const cp2 = Math.cos(item.pitch || 0), sp2 = Math.sin(item.pitch || 0);
+   const cb = Math.cos(item.bank || 0), sb = Math.sin(item.bank || 0);
+   // Compose T * Ry(-angle) * Rz(pitch) * Rx(roll) to match aircraft local coordinates.
+   grp.matrix.makeTranslation(item.x || 0, item.y || 0, item.z || 0);
+   rotM.set(ca, 0, -sa, 0, 0, 1, 0, 0, sa, 0, ca, 0, 0, 0, 0, 1);
+   grp.matrix.multiply(rotM);
+   rotM.set(cp2, -sp2, 0, 0, sp2, cp2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+   grp.matrix.multiply(rotM);
+   rotM.set(1, 0, 0, 0, 0, cb, -sb, 0, 0, sb, cb, 0, 0, 0, 0, 1);
+   grp.matrix.multiply(rotM);
+   grp.matrixWorldNeedsUpdate = true;
+
+   if (grp.userData.gears) {
+    const t = 1 - Math.max(0, Math.min(1, item.gear ?? 1));
+    const s = t * t * (3 - 2 * t);
+    const ang = s * Math.PI * 0.52;
+    for (const g of grp.userData.gears) {
+     g.group.visible = s < 0.99;
+     g.group.rotation.set(0, 0, 0);
+     if (g.axis === 'z') g.group.rotation.z = ang * g.dir;
+     else g.group.rotation.x = ang * g.dir;
+    }
+   }
+   if (grp.userData.rotors) {
+    const rpm = item.engineRpm || 0;
+    for (const r of grp.userData.rotors) {
+     r.group.rotation.x = rpm > 0 ? time * rpm * r.dir : 0;
+    }
+   }
+
+   for (const child of grp.children) {
+    if (child.isMesh && child.userData.origMat) {
+     child.material = cam.clay ? clayMat : child.userData.origMat;
+    }
+   }
+  }
+  for (const prev of activeGroups) {
+   if (!nextGroups.has(prev)) scene.remove(prev);
+  }
+  activeGroups.clear();
+  for (const g of nextGroups) activeGroups.add(g);
+
+  renderer.render(scene, threeCam);
+ };
+ draw.isReady = () => typeof KINMEN_SAT === 'undefined' || uniforms.hasSat.value > 0.5;
+ return draw;
+}
