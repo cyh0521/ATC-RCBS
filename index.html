@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>金門 06 早班 · RCBS 塔台模擬</title>
 <style>
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden;background:#0c1719;color:#e6f2ee;font:13px system-ui,"Microsoft JhengHei",sans-serif}
+html,body{height:100%;height:100dvh;margin:0;overflow:hidden;background:#0c1719;color:#e6f2ee;font:13px system-ui,"Microsoft JhengHei",sans-serif}
 .stage{position:fixed;inset:0;background:linear-gradient(#4b7ea6,#9ec0d1 62%,#b5c8c3)}
 #view,#lit-scene{display:block;width:100%;height:100%;touch-action:none}
 #lit-scene{position:absolute;inset:0;pointer-events:none}
@@ -63,7 +63,7 @@ button:disabled{opacity:.45;cursor:default}
 /* Briefing & Result modals */
 .modal-backdrop{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(7,15,17,.78);pointer-events:auto}
 .modal-backdrop.show{display:flex}
-.modal-card{width:min(520px,100%);padding:20px 22px;border-radius:14px;background:#0e1e22;border:1px solid rgba(129,201,180,.42);box-shadow:0 18px 48px rgba(0,0,0,.65);display:flex;flex-direction:column;gap:14px}
+.modal-card{width:min(520px,100%);max-height:90dvh;overflow-y:auto;padding:20px 22px;border-radius:14px;background:#0e1e22;border:1px solid rgba(129,201,180,.42);box-shadow:0 18px 48px rgba(0,0,0,.65);display:flex;flex-direction:column;gap:14px}
 .modal-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(129,201,180,.2);padding-bottom:10px}
 .modal-head h2{margin:0;font:700 17px "Microsoft JhengHei",system-ui;color:#eefbf6}
 .modal-badge{font:700 11px Consolas,monospace;padding:3px 8px;border-radius:6px;background:#1f485c;color:#8ad4f5}
@@ -189,6 +189,36 @@ button:disabled .led{opacity:.35;box-shadow:none}
 @media(max-width:1080px){
  .hud-left{width:250px}
  #radar-view{height:190px}
+ .action-list{max-width:min(420px,calc(100vw - 290px))}
+}
+@media(max-width:768px){
+ .hud-layer{inset:8px;gap:6px;overflow-y:auto;overflow-x:hidden}
+ .hud-top{flex-direction:column;align-items:stretch;gap:6px}
+ .hud-right{order:-1;width:100%;align-items:stretch}
+ .topbar{padding:5px 8px;gap:5px 7px;border-radius:9px}
+ .sep{display:none}
+ .hud-left{width:100%;gap:5px}
+ #radar-view{height:clamp(120px,18dvh,160px)}
+ .strip{height:36px}
+ .action-list{position:static;width:100%;max-width:100%;margin-top:4px;gap:4px}
+ .action-list::before,.action-list::after{display:none}
+ .action-list button{height:34px;padding:0 10px;font-size:11.5px}
+ .comms-panel{width:100%;gap:2px}
+ .ch-row,.mq-track,.ch{height:22px}
+ .mq-text{font-size:12px}
+}
+@media(max-height:520px) and (max-width:960px){
+ .hud-layer{inset:6px;gap:4px}
+ .hud-top{flex-direction:row;align-items:flex-start}
+ .hud-right{order:0;width:auto;align-items:flex-end}
+ .hud-left{width:225px;gap:4px}
+ #radar-view{height:110px}
+ .strip{height:33px}
+ .action-list{position:absolute;left:calc(100% + 12px);max-width:calc(100vw - 260px)}
+ .action-list::before,.action-list::after{display:block}
+ .action-list button{height:33px;padding:0 9px;font-size:11px}
+ .ch-row,.mq-track,.ch{height:20px}
+ .mq-text{font-size:11.5px}
 }
 </style></head><body>
 <div id="loading-screen" role="status" aria-live="polite"><div class="ld-ring"></div><div class="ld-title">RCBS 金門尚義機場 · 3D 塔台模擬</div><div class="ld-bar"><div class="ld-fill" id="ld-fill"></div></div><div class="ld-sub" id="ld-status">載入 3D 引擎與金門地形圖資…</div></div>
