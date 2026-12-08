@@ -422,11 +422,11 @@ function createAirportRenderer(surface) {
    star8(cx, cy, R * 0.68, R * 0.25, '#00843d');
   } else if (livery === 'uni') {
    g.fillStyle = '#00843d'; g.fillRect(0, 512, 2048, 512);
-   // ATR 72 fin: TE goes from (1816, 1024) to (2048, 512); center at (1540, 750).
+   // Thin white hinge separator + orange rudder zone (matches 立榮尾翼.png).
    g.fillStyle = '#ffffff';
-   g.beginPath(); g.moveTo(1755, 1024); g.lineTo(1985, 512); g.lineTo(2005, 512); g.lineTo(1775, 1024); g.closePath(); g.fill();
+   g.beginPath(); g.moveTo(1480, 1024); g.lineTo(1920, 512); g.lineTo(1950, 512); g.lineTo(1510, 1024); g.closePath(); g.fill();
    g.fillStyle = '#e85a1b';
-   g.beginPath(); g.moveTo(1775, 1024); g.lineTo(2005, 512); g.lineTo(2048, 512); g.lineTo(2048, 1024); g.closePath(); g.fill();
+   g.beginPath(); g.moveTo(1510, 1024); g.lineTo(1950, 512); g.lineTo(2048, 512); g.lineTo(2048, 1024); g.closePath(); g.fill();
    star8(1520, 745, 145, 52, '#ffffff');
   } else {
    g.fillStyle = '#00449e'; g.fillRect(0, 512, 2048, 512);
@@ -606,8 +606,10 @@ function createAirportRenderer(surface) {
      vertices: poly.vertices.map(v => [v[0] - s.pivot[0], v[1] - s.pivot[1], v[2] - s.pivot[2]])
     }));
     const geo = buildGeometry(shifted, false);
-    const obj = new THREE.Mesh(geo, materials[3]);
-    obj.userData.origMat = materials[3];
+    const sTex = s.mesh[0]?.texKey;
+    const sMat = sTex ? getAircraftLiveryMat(sTex) : materials[3];
+    const obj = new THREE.Mesh(geo, sMat);
+    obj.userData.origMat = sMat;
     obj.castShadow = true;
     obj.receiveShadow = true;
     pivotGrp.add(obj);
@@ -627,9 +629,10 @@ function createAirportRenderer(surface) {
  const activeGroups = new Set();
  let lastDrawTime = null;
 
- return function draw(items, cam, w, h, scale, dpr, time = 0, weather = 'morning') {
-  const dt = lastDrawTime === null ? 0 : Math.max(0, Math.min(0.1, time - lastDrawTime));
-  lastDrawTime = time;
+ return function draw(items, cam, w, h, scale, dpr, time = 0, weather = 'morning', paused = false) {
+  const realNow = performance.now() * 0.001;
+  const dt = paused || lastDrawTime === null ? 0 : Math.max(0, Math.min(0.06, realNow - lastDrawTime));
+  lastDrawTime = realNow;
   if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
   const cw = Math.round(w), ch = Math.round(h);
   if (surface.width !== Math.round(cw * dpr) || surface.height !== Math.round(ch * dpr)) {

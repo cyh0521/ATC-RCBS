@@ -103,13 +103,13 @@ function render(){
   const [x,y,z]=worldPoint(f.position);
   const leg=f.path&&f.path[0],legT=leg&&leg.duration?clamp(leg.elapsed/leg.duration,0,1):0;
   let engineRpm=0;
-  if(f.phase==='pushback')engineRpm=legT>.35?12:0;
-  else if(['ready','hold','lined','vacated'].includes(f.phase))engineRpm=14;
-  else if(['taxi','backtrack','turn','exit','parking'].includes(f.phase))engineRpm=(f.path?.length&&!f.held)?18:14;
-  else if(f.phase==='takeoff')engineRpm=14+14*clamp(legT/.15,0,1);
-  else if(f.phase==='roll')engineRpm=26-8*legT;
-  else if(['air','missed','departed'].includes(f.phase))engineRpm=27;
-  else if(['approach','arrival','holding'].includes(f.phase))engineRpm=24;
+  if(f.phase==='pushback')engineRpm=legT>.35?6.5:0;
+  else if(['ready','hold','lined','vacated'].includes(f.phase))engineRpm=7.5;
+  else if(['taxi','backtrack','turn','exit','parking'].includes(f.phase))engineRpm=(f.path?.length&&!f.held)?9.5:7.5;
+  else if(f.phase==='takeoff')engineRpm=7.5+5.7*clamp(legT/.15,0,1);
+  else if(f.phase==='roll')engineRpm=12.5-3.0*legT;
+  else if(['air','missed','departed'].includes(f.phase))engineRpm=13.0;
+  else if(['approach','arrival','holding'].includes(f.phase))engineRpm=11.5;
   // Compute physically accurate control surface deflections (flaps, elevators, rudder, ailerons).
   const altFt=f.position[2]*sceneFeet;
   let flap=0;
@@ -130,7 +130,7 @@ function render(){
   const [sx,sy,,lens]=project([x,y+1,z]);
   if(lens>.03&&sx>0&&sx<w&&sy>0&&sy<h)hits.push({x:sx,y:sy,i});
  });
- if(drawLitScene){try{drawLitScene(items,camera,w,h,scale,dpr,game.time,game.weather)}catch(e){console.error(e);drawLitScene=null}}
+ if(drawLitScene){try{drawLitScene(items,camera,w,h,scale,dpr,game.time,game.weather,game.paused)}catch(e){console.error(e);drawLitScene=null}}
  if(!drawLitScene){
   for(const item of items){
    const c=Math.cos(item.angle||0),s=Math.sin(item.angle||0),cp2=Math.cos(item.pitch||0),sp2=Math.sin(item.pitch||0),cb=Math.cos(item.bank||0),sb=Math.sin(item.bank||0);
@@ -360,16 +360,51 @@ function select(i){
  if(same&&(camera.viewMode===1||camera.viewMode===2))return;
  if(planeInScene(game.planes[i]))setView(camera.viewMode===2?2:1);else render();
 }
-let drag=null;
+let drag=null,pinchDist=0;
+const pointers=new Map();
+canvas.style.touchAction='none';
 canvas.oncontextmenu=e=>e.preventDefault();
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,distance:0,pan:camera.plan||e.shiftKey||e.button===2}};
-canvas.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.distance+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;
+canvas.onpointerdown=e=>{
+ canvas.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===1){
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,distance:0,pan:camera.plan||e.shiftKey||e.button===2};
+  pinchDist=0;
+ }else if(pointers.size===2){
+  const [p1,p2]=[...pointers.values()];
+  pinchDist=Math.hypot(p1.x-p2.x,p1.y-p2.y);
+  drag=null;camAnim=null;
+ }
+};
+canvas.onpointermove=e=>{
+ if(!pointers.has(e.pointerId))return;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===2){
+  const [p1,p2]=[...pointers.values()];
+  const d=Math.hypot(p1.x-p2.x,p1.y-p2.y);
+  if(pinchDist>4&&d>4)zoom(d/pinchDist);
+  pinchDist=d;
+  return;
+ }
+ if(!drag||drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ drag.distance+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;
  if(drag.distance>3)camAnim=null;
  if(drag.pan){camera.tracking=false;camera.viewMode=0;const du=dx/scale,dv=dy/(scale*Math.sin(camera.pitch));camera.x-=du*Math.cos(camera.yaw)+dv*Math.sin(camera.yaw);camera.z-=-du*Math.sin(camera.yaw)+dv*Math.cos(camera.yaw)}
- else{if(camera.viewMode===2)camera.viewMode=0;camera.yaw+=dx*.006;camera.pitch=clamp(camera.pitch+dy*.005,.055,Math.PI/2)}render()};
-canvas.onpointerup=e=>{if(drag&&drag.distance<5){const r=canvas.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;const hit=hits.find(p=>(Math.abs(p.x-cx)<34&&Math.abs(p.y-10-cy)<22)||(p.lw&&cx>=p.lx&&cx<=p.lx+p.lw&&cy>=p.ly&&cy<=p.ly+p.lh));if(hit)select(hit.i);}drag=null};
-canvas.onpointercancel=()=>drag=null;
-function zoom(k){if(camera.viewMode===2)return;camera.zoom=clamp(camera.zoom*k,camera.plan?.66:1,camera.tracking?30:9);render()}
+ else{if(camera.viewMode===2)camera.viewMode=0;camera.yaw+=dx*.006;camera.pitch=clamp(camera.pitch+dy*.005,.055,Math.PI/2)}
+ render();
+};
+const endPointer=e=>{
+ pointers.delete(e.pointerId);
+ if(pointers.size<2)pinchDist=0;
+ if(drag&&drag.id===e.pointerId){
+  if(drag.distance<5){const r=canvas.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;const hit=hits.find(p=>(Math.abs(p.x-cx)<34&&Math.abs(p.y-10-cy)<22)||(p.lw&&cx>=p.lx&&cx<=p.lx+p.lw&&cy>=p.ly&&cy<=p.ly+p.lh));if(hit)select(hit.i);}
+  drag=null;
+ }
+};
+canvas.onpointerup=endPointer;
+canvas.onpointercancel=endPointer;
+function zoom(k){if(camera.viewMode===2)return;camera.zoom=clamp(camera.zoom*k,camera.plan?.66:1,camera.tracking?36:9);render()}
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015))},{passive:false});
 if(get('plus'))get('plus').onclick=()=>zoom(1.4);if(get('minus'))get('minus').onclick=()=>zoom(1/1.4);
 for(let m=1;m<=5;m++)get('view-'+m).onclick=()=>setView(m);

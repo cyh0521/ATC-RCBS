@@ -104,12 +104,18 @@ function buildTailSurfaces(f,vStations,hRoot,hTip,side){
   face([[h0,hRoot.y-hRoot.th*.10,z0],[hRoot.te-.01,hRoot.y,z0],[hTip.te-.01,hTip.y,z1],[h1,hTip.y-hTip.th*.10,z1]],'#8c9c9d',3,3);
  });
 }
-function buildRudderSurface(f,vStations){
+function buildRudderSurface(f,vStations,acType){
  const s0=vStations[0],s2=vStations[vStations.length-1];
+ const minX=s2.te,maxX=s0.le,spanX=maxX-minX||1,minY=s0.y,spanY=s2.y-minY||1;
+ const finUV=([vx,vy])=>f.livery==='uni'?[.96,.25]:[(maxX-vx)/spanX,(vy-minY)/spanY*.5];
  const h0=s0.le+(s0.te-s0.le)*.78,h1=s2.le+(s2.te-s2.le)*.76;
  addSurface(f,'rudder',0,[(h0+h1)*.5,(s0.y+s2.y)*.5,0],'y',()=>{
   for(const side of [-1,1]){
-   face([[h0,s0.y,side*s0.th*.42],[h1,s2.y,side*s2.th*.42],[s2.te-.012,s2.y,0],[s0.te-.012,s0.y,0]],f.color,3,3);
+   const p0=[h0,s0.y,side*s0.th*.42],p1=[h1,s2.y,side*s2.th*.42],p2=[s2.te-.012,s2.y,0],p3=[s0.te-.012,s0.y,0];
+   face([p0,p1,p2,p3],f.livery==='uni'?'#e85a1b':f.color,3,3,{
+    texKey:f.livery+'|'+acType,
+    uvs:[finUV(p0),finUV(p1),finUV(p2),finUV(p3)]
+   });
   }
  });
 }
@@ -299,7 +305,7 @@ function atr72(f){
  const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
  const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
  drawLiveryFin(f,vStations,vProf,vPt,'atr');
- buildRudderSurface(f,vStations);
+ buildRudderSurface(f,vStations,'atr');
  // T-tail bullet fairing at top of vertical fin.
  const bSec=[[-.408*L,.004],[-.425*L,.022],[-.458*L,.026],[-.498*L,.018],[-.516*L,.004]];
  for(let i=1;i<bSec.length;i++)for(let j=0;j<10;j++){
@@ -503,7 +509,7 @@ function b738(f){
  const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
  const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
  drawLiveryFin(f,vStations,vProf,vPt,'b738');
- buildRudderSurface(f,vStations);
+ buildRudderSurface(f,vStations,'b738');
  face(vProf.map(([cx,cz])=>vPt(vStations[2],cx,cz)),f.color,3,3);
  // Dorsal VHF antenna & top/belly anti-collision beacons + nose gear doors.
  box(.14*L,-.004,.055,.008,.038,['#dfe4de','#b8c2c0','#9aa8a8'],.762);
@@ -603,17 +609,17 @@ function a321(f){
     face([wPt(s0,a0[0],a0[1]),wPt(s1,a0[0],a0[1]),wPt(s1,a1[0],a1[1]),wPt(s0,a1[0],a1[1])],col,3,3);
    }
   }
-  // Classic A321-200 compact swept arrow-head Wingtip Fence per A321-200 3-view.
+  // Classic A321-200 swept arrow-head Wingtip Fence (scaled to 1.15m real height per A321-200 3-view).
   const wt=wingStations[2],fc=wt.le-wt.te;
-  for(const dz of [0,side*.004]){
+  for(const dz of [0,side*.008]){
    const fz=side*halfS+dz;
-   // Upper swept fin + lower smaller swept fin forming the Airbus arrow-head fence.
-   face([[wt.le+.012,wt.y+.006,fz],[wt.le-fc*.22,wt.y+.044,fz],[wt.te-.004,wt.y+.038,fz],[wt.te-.008,wt.y+.004,fz]],f.color,3,3);
-   face([[wt.le+.008,wt.y-.004,fz],[wt.te-.008,wt.y-.004,fz],[wt.te-.006,wt.y-.030,fz],[wt.le-fc*.28,wt.y-.034,fz]],f.color,3,3);
+   // Upper swept fin (+0.095) + lower swept fin (-0.065).
+   face([[wt.le+.014,wt.y+.006,fz],[wt.le-fc*.34,wt.y+.095,fz],[wt.te-.008,wt.y+.084,fz],[wt.te-.010,wt.y+.004,fz]],f.color,3,3);
+   face([[wt.le+.010,wt.y-.004,fz],[wt.te-.010,wt.y-.004,fz],[wt.te-.008,wt.y-.056,fz],[wt.le-fc*.38,wt.y-.065,fz]],f.color,3,3);
   }
-  const fz0=side*halfS,fz1=side*(halfS+.004);
-  face([[wt.le+.012,wt.y+.006,fz0],[wt.le-fc*.22,wt.y+.044,fz0],[wt.le-fc*.22,wt.y+.044,fz1],[wt.le+.012,wt.y+.006,fz1]],'#d8e0e2',3,2);
-  face([[wt.le+.008,wt.y-.004,fz0],[wt.le-fc*.28,wt.y-.034,fz0],[wt.le-fc*.28,wt.y-.034,fz1],[wt.le+.008,wt.y-.004,fz1]],'#d8e0e2',3,2);
+  const fz0=side*halfS,fz1=side*(halfS+.008);
+  face([[wt.le+.014,wt.y+.006,fz0],[wt.le-fc*.34,wt.y+.095,fz0],[wt.le-fc*.34,wt.y+.095,fz1],[wt.le+.014,wt.y+.006,fz1]],'#e6ecea',3,2);
+  face([[wt.le+.010,wt.y-.004,fz0],[wt.le-fc*.38,wt.y-.065,fz0],[wt.le-fc*.38,wt.y-.065,fz1],[wt.le+.010,wt.y-.004,fz1]],'#e6ecea',3,2);
   // Wingtip nav light.
   const [wx,wy,wz]=wPt(wt,.15,.4);
   face([[wx+.018,wy+.008,wz],[wx-.028,wy+.008,wz],[wx-.028,wy+.025,wz+side*.016],[wx+.018,wy+.025,wz+side*.016]],side<0?'#ef5350':'#4ce08a',3,6);
@@ -687,7 +693,7 @@ function a321(f){
  const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
  const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
  drawLiveryFin(f,vStations,vProf,vPt,'a321');
- buildRudderSurface(f,vStations);
+ buildRudderSurface(f,vStations,'a321');
  face(vProf.map(([cx,cz])=>vPt(vStations[2],cx,cz)),f.color,3,3);
  // Dual dorsal VHF antennas, top/belly anti-collision beacons & nose gear doors.
  box(.30*L,-.004,.055,.008,.038,['#dfe4de','#b8c2c0','#9aa8a8'],.805);
