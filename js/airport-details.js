@@ -122,6 +122,12 @@ function buildAirportDetails(){
    path([[x-13,z-7],[x-13,z+34],[x+13,z+34],[x+13,z-7]],.45,.115,'#c9cbbd');
   }
   for(let x=1280;x<1550;x+=11)strip([x,330],[x+6,330],.8,.12,white);
+  // White zebra pedestrian crosswalks & red hatched safety zones per Shangyi photos.
+  for(let x=1310;x<1535;x+=3.2)strip([x,294],[x+1.5,294],2.6,.116,white);
+  for(const gx of [1374,1408,1442,1476]){
+   for(let z=296;z<312;z+=2.8)strip([gx-11,z],[gx-11,z+1.4],2.2,.116,white);
+  }
+  for(const rx of [1355,1495])quad([[rx,326],[rx+14,326],[rx+14,335],[rx,335]],.114,'#a8463e');
  });
  siteGroup('Concrete expansion joints and apron service lanes',()=>{
   for(const [x,z,w,d] of [[856,281,135,106],[1080,285,141,102],[1291,284,263,103]]){
@@ -177,7 +183,7 @@ function buildAirportDetails(){
   for(let x=1360;x<1492;x+=12){
    const z=curb(x);
    const bay=[[x,z],[x+12,curb(x+12)],[x+12,curb(x+12)-10],[x,z-10]];
-   quad(bay,1.7,'#bbc8c6',3);
+   quad(bay,1.7,'#85b3a6',3);
    beam([x,z-9,1.63],[x+12,curb(x+12)-9,1.63],.065,'#d5d7ca');
    pole(x+2,z-8,.38,1.62,.08,'#d7dbd1');
    beam([x+2,z-8,1.12],[x+5,z-8,1.66],.05,'#9aa8a5');
@@ -254,9 +260,10 @@ function buildAirportDetails(){
  });
  siteGroup('Ground service vehicles and baggage equipment',()=>{
   for(const [x,z] of [[1301,316],[1321,324],[1454,320],[1536,319],[1009,305],[1237,310]]){
-   block(x,z,4,8,.38,.18,'#e3e1c9');block(x+.2,z+5,3.6,2.7,.32,.56,'#b8d3d4');
+   // Bright yellow GPUs / air-start carts & yellow-blue apron service trucks per Shangyi photos.
+   block(x,z,4,8,.42,.18,'#e8cb38');block(x+.2,z+5,3.6,2.7,.34,.60,'#3b6d8c');
    for(const side of [-.5,3.5])for(const dz of [1,6])block(x+side,z+dz,1,1.5,.3,.08,'#253637');
-   for(let j=0;j<3;j++){block(x+6,z+j*4,3,3,.25,.18,'#b9bcb0');beam([x+7,z+j*4,.4],[x+7,z+j*4+4,.4],.025)}
+   for(let j=0;j<3;j++){block(x+6,z+j*4,3,3,.28,.18,'#e5c838');beam([x+7,z+j*4,.4],[x+7,z+j*4+4,.4],.025)}
   }
  });
  siteGroup('Perimeter fence and coastal maintenance track',()=>{
@@ -265,6 +272,39 @@ function buildAirportDetails(){
    const a=p[i-1],b=p[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/9);
    for(let j=0;j<=n;j++){const t=j/n;pole(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.18,.6,.04,'#929f96',4)}
    for(const h of [.19,.4,.63])beam([...a,h],[...b,h],.012,'#a6b2a5');
+  }
+ });
+ siteGroup('ARFF fire station, windsocks and ILS antennas',()=>{
+  // Fire station red garage bays (Airfield building 5 at [1253..1281, 285..287]) + ARFF crash tenders.
+  for(let i=0;i<3;i++){
+   const gx=1256+i*8,gz=287.2-i*.55;
+   face([sitePoint([gx,gz],.15),sitePoint([gx+5.5,gz-.4],.15),sitePoint([gx+5.5,gz-.4],.95),sitePoint([gx,gz],.95)],'#b5443a',3,3);
+  }
+  for(const fx of [1258,1271]){
+   block(fx,293,5.2,9.5,.48,.16,'#d8de3c');
+   block(fx+.4,299.5,4.4,2.8,.36,.64,'#2b3e44');
+   block(fx+1.0,294.2,3.2,4.5,.28,.64,'#c93e34');
+   for(const s of [-.4,4.8])for(const dz of [1.5,7.2])block(fx+s,293+dz,.9,1.6,.32,.08,'#253637');
+  }
+  // Orange-and-white segmented windsocks near RWY 06 and RWY 24.
+  for(const [wx,wz] of [[315,502],[1588,468]]){
+   pole(wx,wz,.16,1.35,.06,'#dde2dc',8);
+   for(let s=0;s<5;s++){
+    const sx=wx+s*1.2,r=.32-s*.04;
+    block(sx,wz-r*.5,1.15,r,r,1.25-r*.5,s%2===0?'#e6682e':'#f0f2ec');
+   }
+  }
+  // RWY 06 & RWY 24 ILS Localizer antenna arrays + Glide Slope masts.
+  for(const lx of [18,1678]){
+   const lz=544.3-lx*.0062;
+   for(let s=-16;s<=16;s+=4){
+    pole(lx,lz+s,.18,.65,.06,Math.abs(s)%8===0?'#d1483b':'#ecefe8',6);
+   }
+   beam([lx,lz-17,.58],[lx,lz+17,.58],.045,'#d1483b');
+  }
+  for(const [gx,gz] of [[465,485],[1455,478]]){
+   pole(gx,gz,.25,1.8,.06,'#d1483b',6);
+   block(gx-1.8,gz-1.8,3.6,3.6,.45,.06,'#d7dcd6');
   }
  });
 

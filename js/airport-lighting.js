@@ -386,8 +386,23 @@ function createAirportRenderer(surface) {
     obj.castShadow = true;
     obj.receiveShadow = true;
     pivotGrp.add(obj);
+    let blurMat = null, tipBlurMat = null;
+    if (r.blurRadius) {
+     const discGeo = new THREE.RingGeometry(0.048, r.blurRadius * 0.90, 32);
+     discGeo.rotateY(Math.PI / 2);
+     blurMat = new THREE.MeshBasicMaterial({ color: 0xc8d0cc, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+     const disc = new THREE.Mesh(discGeo, blurMat);
+     disc.position.x = r.blurOffset || 0;
+     pivotGrp.add(disc);
+     const tipGeo = new THREE.RingGeometry(r.blurRadius * 0.90, r.blurRadius, 32);
+     tipGeo.rotateY(Math.PI / 2);
+     tipBlurMat = new THREE.MeshBasicMaterial({ color: 0xeadcb8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+     const tipDisc = new THREE.Mesh(tipGeo, tipBlurMat);
+     tipDisc.position.x = r.blurOffset || 0;
+     pivotGrp.add(tipDisc);
+    }
     group.add(pivotGrp);
-    return { group: pivotGrp, dir: r.dir || 1 };
+    return { group: pivotGrp, dir: r.dir || 1, blurMat, tipBlurMat };
    });
   }
   meshCache.set(mesh, group);
@@ -400,8 +415,11 @@ function createAirportRenderer(surface) {
  const rotM = new THREE.Matrix4();
  const tmpM = new THREE.Matrix4();
  const activeGroups = new Set();
+ let lastDrawTime = null;
 
  return function draw(items, cam, w, h, scale, dpr, time = 0, weather = 'morning') {
+  const dt = lastDrawTime === null ? 0 : Math.max(0, Math.min(0.1, time - lastDrawTime));
+  lastDrawTime = time;
   if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
   const cw = Math.round(w), ch = Math.round(h);
   if (surface.width !== Math.round(cw * dpr) || surface.height !== Math.round(ch * dpr)) {
@@ -512,9 +530,18 @@ function createAirportRenderer(surface) {
     }
    }
    if (grp.userData.rotors) {
-    const rpm = item.engineRpm || 0;
+    const targetRpm = item.engineRpm || 0;
+    if (grp.userData.currentRpm === undefined) grp.userData.currentRpm = targetRpm;
+    if (grp.userData.rotorAngle === undefined) grp.userData.rotorAngle = 0;
+    const spoolRate = targetRpm > grp.userData.currentRpm ? 2.2 : 1.5;
+    grp.userData.currentRpm += (targetRpm - grp.userData.currentRpm) * Math.min(1, dt * spoolRate);
+    if (targetRpm === 0 && grp.userData.currentRpm < 0.05) grp.userData.currentRpm = 0;
+    grp.userData.rotorAngle = (grp.userData.rotorAngle + dt * grp.userData.currentRpm) % (Math.PI * 2);
+    const blurAlpha = Math.max(0, Math.min(1, (grp.userData.currentRpm - 10) / 16));
     for (const r of grp.userData.rotors) {
-     r.group.rotation.x = rpm > 0 ? time * rpm * r.dir : 0;
+     r.group.rotation.x = grp.userData.rotorAngle * r.dir;
+     if (r.blurMat) r.blurMat.opacity = blurAlpha * 0.24;
+     if (r.tipBlurMat) r.tipBlurMat.opacity = blurAlpha * 0.22;
     }
    }
 

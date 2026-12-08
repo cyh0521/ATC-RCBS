@@ -99,10 +99,17 @@ function render(){
  const items=[...siteGroups,...apronTraffic(game.time).filter(item=>!item.name.includes('Gate 1'))];
  hits=[];
  game.planes.forEach((f,i)=>{
-  if(Math.hypot(f.position[0]-836,f.position[1]-471)>45000)return;
+  if(Math.hypot(f.position[0]-836,f.position[1]-471)>75000)return;
   const [x,y,z]=worldPoint(f.position);
-  const running=!['gate','cleared','parked'].includes(f.phase);
-  const engineRpm=running?(['takeoff','air','approach','roll','holding','arrival','missed'].includes(f.phase)?44:f.phase==='pushback'?14:24):0;
+  const leg=f.path&&f.path[0],legT=leg&&leg.duration?clamp(leg.elapsed/leg.duration,0,1):0;
+  let engineRpm=0;
+  if(f.phase==='pushback')engineRpm=legT>.35?12:0;
+  else if(['ready','hold','lined','vacated'].includes(f.phase))engineRpm=14;
+  else if(['taxi','backtrack','turn','exit','parking'].includes(f.phase))engineRpm=(f.path?.length&&!f.held)?18:14;
+  else if(f.phase==='takeoff')engineRpm=14+14*clamp(legT/.15,0,1);
+  else if(f.phase==='roll')engineRpm=26-8*legT;
+  else if(['air','missed','departed'].includes(f.phase))engineRpm=27;
+  else if(['approach','arrival','holding'].includes(f.phase))engineRpm=24;
   items.push({mesh:drawLitScene?flights[i].cleanMesh:(f.gear>.5?flights[i].mesh:flights[i].cleanMesh),gears:flights[i].gears,rotors:flights[i].rotors,engineRpm,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
   const [sx,sy,,lens]=project([x,y+1,z]);
   if(lens>.03&&sx>0&&sx<w&&sy>0&&sy<h)hits.push({x:sx,y:sy,i});
@@ -163,7 +170,7 @@ function render(){
  // Aircraft navigation/strobe/landing lights and touchdown tire smoke.
  for(let i=0;i<game.planes.length;i++){
   const f=game.planes[i];
-  if(Math.hypot(f.position[0]-836,f.position[1]-471)>45000)continue;
+  if(Math.hypot(f.position[0]-836,f.position[1]-471)>75000)continue;
   const [wx,wy,wz]=worldPoint(f.position),ca=Math.cos(f.heading),sa=Math.sin(f.heading),cb=Math.cos(f.bank||0),sb=Math.sin(f.bank||0);
   const halfSpan=flights[i].span*.5,halfLen=flights[i].length*.45;
   const pt=(lx,ly,lz)=>{const ry=ly*cb-lz*sb,rz=ly*sb+lz*cb;return project([wx+lx*ca-rz*sa,wy+ry,wz+lx*sa+rz*ca])};
@@ -267,7 +274,7 @@ function render(){
   if(subjectAirborne&&h0.i!==game.selected)continue;
   if(subjectGround&&f.position[2]*sceneFeet>=50)continue;
   const sel=h0.i===game.selected;
-  const isDep=f.id==='NB102'||f.id==='NB306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(f.phase);
+  const isDep=f.id==='AE102'||f.id==='B7306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(f.phase);
   const urgent=typeof isUrgent==='function'&&isUrgent(f);
   const talking=f.busy>game.time;
   const altFt=Math.round(f.position[2]*sceneFeet/50)*50;

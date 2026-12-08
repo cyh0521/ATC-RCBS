@@ -56,18 +56,33 @@ function buildTerrain(){buildLandscape()}
 
 function buildTerminal(){
  const base=[[1324,236],[1524,208],[1534,262],[1323,282]];
- // Separate solid stepped roof volumes with metal caps.
+ // Ground concourse base & 2-story terminal hall matching Kinmen Shangyi Airport photos.
  volume(base,0,1.62,'#a5aca5',false);
  modelSurface(base,1.62,true);
  const hall=[[1353,227],[1519,213],[1523,257],[1354,269]];
- volume(hall,1.62,2.72,'#b5b9b3');
- volume([[1393,222],[1491,215],[1495,252],[1396,256]],2.73,3.02,'#d0cec4');
+ volume(hall,1.62,2.72,'#b8bdb6');
+ volume([[1393,222],[1491,215],[1495,252],[1396,256]],2.73,2.98,'#d0cec4');
+ // Iconic Kinmen Airport A-frame / pyramid steel truss on the eastern terminal roof.
+ const apex=[1475,233],aBase=[[1448,255],[1502,250],[1500,218],[1450,222]];
+ for(const p of aBase){
+  const u0=siteX(p[0]),v0=siteZ(p[1]),u1=siteX(apex[0]),v1=siteZ(apex[1]);
+  face([[u0-.18,2.98,v0-.18],[u0+.18,2.98,v0+.18],[u1+.10,4.55,v1+.10],[u1-.10,4.55,v1-.10]],'#d8cfaf',3,3);
+ }
+ box(siteX(apex[0])-.22,siteZ(apex[1])-.22,.44,.44,.32,['#dcd5b8','#b8af92','#9c947a'],4.45);
+ // Airside "金門航空站 Kinmen Airport" rooftop sign + ROC flag emblem.
+ box(siteX(1476),siteZ(259),3.4,.12,.45,['#1f5fa8','#174b87','#133e70'],2.78);
+ box(siteX(1471),siteZ(259.2),.8,.14,.45,['#c8372d','#1f4e96','#a82b23'],2.78);
+ // Yellow square Stand/Gate number signs along the upper airside fascia.
+ for(let g=0;g<6;g++){
+  const gx=1364+g*28,gz=268-g*1.9;
+  box(siteX(gx),siteZ(gz),.55,.12,.52,['#e6c229','#d4af1f','#b59418'],1.72);
+ }
  volume([[1326,238],[1353,236],[1354,257],[1327,259]],1.63,2.1,'#8e9997');
  const ends=[[1354,269],[1523,257]];
  for(let bay=0;bay<30;bay++){
   const pt=t=>[ends[0][0]+169*t,ends[0][1]-12*t+.15];
   const a=pt(bay/30),b=pt((bay+.94)/30);
-  face([sitePoint(a,1.68),sitePoint(b,1.68),sitePoint(b,2.61),sitePoint(a,2.61)],'#638893',3,2);
+  face([sitePoint(a,1.68),sitePoint(b,1.68),sitePoint(b,2.61),sitePoint(a,2.61)],'#4f7987',3,2);
  }
  for(const [x,y] of [[1426,230],[1437,229],[1445,233]]){
   const u=siteX(x),v=siteZ(y);
@@ -124,15 +139,27 @@ function buildSite(){
  }));
  siteGroup('Kinmen Control Tower and TAR radar',()=>{
   volume([[1292,248],[1310,246],[1314,267],[1292,268]],0,1.7,'#adb5af');
-  volume(footprint(1297,252,11,11),1.7,5.35,'#dde2dc');
-  // Cantilevered dark-green glass cab.
-  const cab=footprint(1294,249,17,17);
+  volume(footprint(1297,252,11,11),1.7,5.25,'#dde2dc');
+  // Exterior catwalk deck & outward-sloped anti-glare tower cab glazing.
+  const deck=footprint(1292.5,247.5,20,20);
+  volume(deck,5.25,5.42,'#cfd6cf');
+  const cabBot=footprint(1294.5,249.5,16,16),cabTop=footprint(1292.5,247.5,20,20);
   for(let i=0;i<4;i++){
-   const a=cab[i],b=cab[(i+1)%4];
-   face([sitePoint(a,5.35),sitePoint(b,5.35),sitePoint(b,6.25),sitePoint(a,6.25)],'#3e6d73',3,2);
+   const j=(i+1)%4;
+   face([sitePoint(cabBot[i],5.42),sitePoint(cabBot[j],5.42),sitePoint(cabTop[j],6.35),sitePoint(cabTop[i],6.35)],'#2d5963',3,2);
   }
-  volume(footprint(1292.5,247.5,20,20),6.25,6.55,'#e3e6de');
-  box(siteX(1301.5),siteZ(256.5),1.2,1.2,1.1,['#c7cfca','#98a5a1','#83908d'],6.55);
+  volume(footprint(1291.5,246.5,22,22),6.35,6.62,'#e3e6de');
+  box(siteX(1301.5),siteZ(256.5),1.2,1.2,1.0,['#c7cfca','#98a5a1','#83908d'],6.62);
+  // Roof whip antennas, radar dome & red aviation obstruction light.
+  for(const [ax,az] of [[1296,251],[1307,251],[1296,262],[1307,262]]){
+   box(siteX(ax),siteZ(az),.06,.06,1.1,['#e6ebe6','#cfd6cf','#aeb8b4'],6.62);
+  }
+  box(siteX(1300.5),siteZ(255.5),.45,.45,.65,['#e6ebe6','#cfd6cf','#aeb8b4'],7.62);
+  face([[siteX(1302.5)-.08,8.32,siteZ(257.5)-.08],[siteX(1302.5)+.08,8.32,siteZ(257.5)-.08],[siteX(1302.5)+.08,8.32,siteZ(257.5)+.08],[siteX(1302.5)-.08,8.32,siteZ(257.5)+.08]],'#ff4d40',3,6);
+  // Adjacent shorter auxiliary / old tower next to main Kinmen Tower (visible in photo 1).
+  volume(footprint(1277,256,8,8),0,3.6,'#c4c8c0');
+  volume(footprint(1275,254,12,12),3.6,4.25,'#3c686e');
+  volume(footprint(1274,253,14,14),4.25,4.48,'#dde2dc');
   // TAR radar tower north of MIL apron.
   volume(footprint(836,238,8,8),0,3.2,'#b7beb8');
   box(siteX(838),siteZ(241),.9,.35,.75,['#dde3dc','#cfd6cf','#95a39e'],3.25);

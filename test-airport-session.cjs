@@ -80,7 +80,7 @@ function park(game, gate) {
 
 function depart(game) {
   command(game, 'TWR', 0, 'backtrack');
-  assert.equal(game.runway, 'NB102');
+  assert.equal(game.runway, 'AE102');
   assert.equal(game.issue('takeoff'), false);
   game.tick(34);
   command(game, 'TWR', 0, 'takeoff');

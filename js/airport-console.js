@@ -116,7 +116,7 @@ function destinationFor(f){
  return f.handoff?.to??f.owner;
 }
 function nextInstruction(f){
- if(game.done)return '關卡完成 · NB102、NB306 已離場交接，NB205、NB208 已停妥。';
+ if(game.done)return '關卡完成 · AE102、B7306 已離場交接，B7205、AE208 已停妥。';
  if(game.paused)return '模擬已暫停，可切席查看。';
  const h=f.handoff;
  if(h){
@@ -126,7 +126,7 @@ function nextInstruction(f){
  }
  if(f.busy>game.time)return '無線電覆誦中…';
  if(game.seat!==f.owner)return '此機由 '+seats[f.owner].label+' 管制，可切席處理。';
- if(f.phase==='hold'&&game.seat==='TWR'&&game.planes[1].land)return 'NB205 已獲落地許可。等待其脫離，再給 NB102 回滑許可。';
+ if(f.phase==='hold'&&game.seat==='TWR'&&game.planes[1].land)return 'B7205 已獲落地許可。等待其脫離，再給 AE102 回滑許可。';
  if(f.phase==='approach'&&game.seat==='TWR'&&game.runway)return '跑道由 '+game.runway+' 占用。等待釋放，或指示重飛。';
  if(f.phase==='hold'&&game.seat==='TWR'&&game.actions(f).length)return '回滑、迴轉與起飛至少占用跑道 75 模擬秒。請對照進場時間再決定。';
  if(game.actions(f).length)return '選擇指令；如要等待，可先處理另一班。';
@@ -151,7 +151,7 @@ function restartSession(){
  render();
 }
 function isDepFlight(p){
- return p.id==='NB102'||p.id==='NB306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(p.phase);
+ return p.id==='AE102'||p.id==='B7306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(p.phase);
 }
 function initConsole(){
  game.planes.forEach((f,i)=>{
@@ -744,9 +744,7 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem})
   });
   const tmaPlaced=[];
   for(const {p,i,x,y,vx,vy} of tmaPlanes){
-   const [bx,by,tw]=placeRadarTag(rCtx,x,y,w,h,vx,-vy,p.id,tmaPlanes,tmaPlaced,tagMem);
-   const lx=bx>x?bx-2:bx+tw+2;
-   if(Math.hypot(lx-x,by-3-y)>26){rCtx.strokeStyle='rgba(143,212,198,0.45)';rCtx.beginPath();rCtx.moveTo(x+(bx>x?4:-4),y);rCtx.lineTo(lx,by-3);rCtx.stroke();}
+   const [bx,by]=placeRadarTag(rCtx,x,y,w,h,vx,-vy,p.id,tmaPlanes,tmaPlaced,tagMem);
    rCtx.fillStyle=i===game.selected?'#ffe69c':'#e6fbf6';rCtx.font='bold 11px Consolas,monospace';
    rCtx.fillText(p.id,bx,by);
   }

@@ -107,10 +107,10 @@ class AirportSession {
   this.time=0;this.realTime=0;this.seat='GND';this.selected=0;this.paused=false;this.done=false;this.crash=null;this.allDoneAt=null;this.runway=null;this.misses=0;this.score=0;this.scoreEvents=[];this.conflict=null;this.weather='morning';this.airportStatus='';this.events=[];this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};this.wind={dir:60,spd:12};this.atisSeq=0;this.atisCodeIdx=0;this.atisKey='';this.atisStarted=true;
   const flight=(id,model,owner,phase,position,airline,route,sched,gear=1)=>({id,model,owner,radio:owner,phase,position,airline,route,sched,actualTime:null,heading:0,pitch:0,bank:0,gear,path:[],busy:0,reported:false,last:'尚無許可',handoff:null,wait:0,idleWait:0,held:false,slowed:false});
   this.planes=[
-   flight('NB102','B737-800','GND','gate',[1476,310,0],'北灣航空','往 台北松山 (TSA)',240,1),
-   flight('NB205','A321-200','APP','arrival',mapFix([38.0,-33.7],7500/sceneFeet),'北灣航空','自 高雄 (KHH)',420,0),
-   flight('NB306','ATR 72-600','GND','gate',[1151,318,0],'北灣航空','往 台北松山 (TSA)',340,1),
-   flight('NB208','B737-800','APP','arrival',mapFix([42.0,-37.5],8500/sceneFeet),'北灣航空','自 高雄 (KHH)',580,0)
+   flight('AE102','B737-800','GND','gate',[1476,310,0],'華信航空','往 台北松山 (TSA)',240,1),
+   flight('B7205','A321-200','APP','arrival',mapFix([38.0,-33.7],7500/sceneFeet),'立榮航空','自 高雄 (KHH)',420,0),
+   flight('B7306','ATR 72-600','GND','gate',[1374,316,0],'立榮航空','往 台北松山 (TSA)',340,1),
+   flight('AE208','ATR 72-600','APP','arrival',mapFix([42.0,-37.5],8500/sceneFeet),'華信航空','自 台中 (RMQ)',580,0)
   ];
   this.planes[0].heading=-Math.PI/2;
   this.planes[0].last='尚未申請離場放行';
@@ -123,23 +123,23 @@ class AirportSession {
   this.route(this.planes[3],'arrival',buildAirLegs(this.planes[3],this.planes[3].position,[[mapFix(fixes.CUBON,7500/sceneFeet),'arrival'],[mapFix(fixes.SPICA,5000/sceneFeet),'arrival']]));
   this.updateAtis();
   const atisEnd=this.chBusy.ATIS;
-  const t1='金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，NB102。';
-  const e1='Kinmen Ground, NB102 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.';
-  const t2='高雄近場，CUBON 1C 到場，已抄收資訊 A，請求進場指示，NB205。';
-  const e2='Kaohsiung Approach, NB205 on CUBON 1C arrival, Information Alpha, request approach.';
-  const t3='金門地面，東遠端機坪，已抄收資訊 A，往台北松山，申請 IFR 離場許可，NB306。';
-  const e3='Kinmen Ground, NB306 at East Apron, Information Alpha, destination Songshan, request IFR clearance.';
-  const t4='高雄近場，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，NB208。';
-  const e4='Kaohsiung Approach, NB208 on CUBON 1C arrival, 7500 feet, Information Alpha, request approach.';
+  const t1='金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，AE102。';
+  const e1='Kinmen Ground, AE102 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.';
+  const t2='高雄近場，CUBON 1C 到場，已抄收資訊 A，請求進場指示，B7205。';
+  const e2='Kaohsiung Approach, B7205 on CUBON 1C arrival, Information Alpha, request approach.';
+  const t3='金門地面，5 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，B7306。';
+  const e3='Kinmen Ground, B7306 at Bay 5, Information Alpha, destination Songshan, request IFR clearance.';
+  const t4='高雄近場，自台中起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，AE208。';
+  const e4='Kaohsiung Approach, AE208 from Taichung on CUBON 1C arrival, 7500 feet, Information Alpha, request approach.';
   const d1=radioDur(t1),d2=radioDur(t2),d3=radioDur(t3),d4=radioDur(t4);
   const at1=atisEnd+1.5,at2=at1+d1+12,at3=at2+d2+15,at4=Math.max(at3+d3+18,(this.planes[3].path[0]?.duration||95)+10);
   this.planes[0].firstCallAt=at1;this.planes[1].firstCallAt=at2;
   this.planes[2].firstCallAt=at3;this.planes[3].firstCallAt=at4;
   this.pendingRadio.push(
-   {at:at1,channel:'GND',who:'NB102',zh:t1,en:e1,dur:d1},
-   {at:at2,channel:'APP',who:'NB205',zh:t2,en:e2,dur:d2},
-   {at:at3,channel:'GND',who:'NB306',zh:t3,en:e3,dur:d3},
-   {at:at4,channel:'APP',who:'NB208',zh:t4,en:e4,dur:d4}
+   {at:at1,channel:'GND',who:'AE102',zh:t1,en:e1,dur:d1},
+   {at:at2,channel:'APP',who:'B7205',zh:t2,en:e2,dur:d2},
+   {at:at3,channel:'GND',who:'B7306',zh:t3,en:e3,dur:d3},
+   {at:at4,channel:'APP',who:'AE208',zh:t4,en:e4,dur:d4}
   );
  }
  t(zh,en){return this.lang==='en'?en:zh}
