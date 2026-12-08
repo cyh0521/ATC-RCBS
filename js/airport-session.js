@@ -113,6 +113,9 @@ class AirportSession {
    flight('AE208','ATR 72-600','APP','arrival',mapFix([42.0,-37.5],8500/sceneFeet),'華信航空','自 台中 (RMQ)',580,0),
    flight('FE308','MD-82','APP','arrival',mapFix([46.0,-41.0],8500/sceneFeet),'遠東航空','自 台北松山 (TSA)',720,0)
   ];
+  this.planes[1].returnRoute='往 高雄 (KHH)';this.planes[1].returnDestZh='高雄';this.planes[1].returnDestEn='Kaohsiung';
+  this.planes[3].returnRoute='往 嘉義 (CYI)';this.planes[3].returnDestZh='嘉義';this.planes[3].returnDestEn='Chiayi';
+  this.planes[4].returnRoute='往 台北松山 (TSA)';this.planes[4].returnDestZh='台北松山';this.planes[4].returnDestEn='Songshan';
   this.planes[0].heading=-Math.PI/2;
   this.planes[0].last='尚未申請離場放行';
   this.planes[1].last='CUBON 1C 至 SPICA';
@@ -470,8 +473,9 @@ class AirportSession {
    if(f.phase==='missed'&&!f.path.length)this.restartApproach(f);return true;
   }
   if(id==='clearance'){
+   const destEn=f.returnDestEn||'Songshan';
    this.say(f,
-    ['許可依 CUBON 1A 離場，初始爬升 6000 呎，應答機 4210。','cleared to Songshan via CUBON 1A departure, climb 6000 feet, squawk 4210.'],
+    ['許可依 CUBON 1A 離場，初始爬升 6000 呎，應答機 4210。','cleared to '+destEn+' via CUBON 1A departure, climb 6000 feet, squawk 4210.'],
     ['許可 CUBON 1A 離場，6000 呎，應答機 4210。','Cleared CUBON 1A, 6000 feet, squawk 4210.']);
    f.phase='cleared';
   }else if(id==='push06'||id==='push24'){
@@ -649,7 +653,17 @@ class AirportSession {
     break;
    case 'roll':this.route(f,'exit',[[[f.exitX,rx(f.exitX)-34,0],6,[f.exitX,rx(f.exitX),0]],[[f.exitX,440,0],Math.max(8,Math.round(2*(rx(f.exitX)-34-440)/9)),null,'brake']]);break;
    case 'exit':if(this.runway===f.id)this.runway=null;f.land=false;f.phase='vacated';this.note('TWR',f.id,'已由 '+f.exitName+' 脫離跑道。','Runway vacated via '+(twyPhonetic[f.exitName]||f.exitName)+', '+f.id+'.');break;
-   case 'parking':f.phase='parked';f.completedAt=this.time;this.addScore(150,f.id+' 停妥機位');this.note('GND',f.id,'已停妥。','Parked at bay, '+f.id+'.');break;
+   case 'parking':
+    f.phase='parked';
+    this.addScore(150,f.id+' 停妥機位');
+    if(f.returnRoute&&!f._turnedAround){
+     f.turnaroundAt=this.time+60;
+     this.note('GND',f.id,'已停妥，整備後將返程'+f.returnRoute+'。','Parked at bay, preparing return flight to '+(f.returnDestEn||'destination')+', '+f.id+'.');
+    }else{
+     f.completedAt=this.time;
+     this.note('GND',f.id,'已停妥。','Parked at bay, '+f.id+'.');
+    }
+    break;
    case 'missed':if(f.owner==='APP'&&!f.handoff)this.restartApproach(f);break;
   }
  }
@@ -669,6 +683,17 @@ class AirportSession {
    this.events.push({time:Math.floor(this.time),channel:item.channel,who:item.who,text:msgText,dur});
   }
   for(const f of this.planes){
+   if(f.phase==='parked'&&f.turnaroundAt&&this.time>=f.turnaroundAt){
+    f._turnedAround=true;f.turnaroundAt=null;f.completedAt=undefined;
+    f.phase='gate';f.owner='GND';f.radio='GND';f.handoff=null;
+    f.route=f.returnRoute;
+    f.land=false;f.exitName=null;f.exitX=null;f.holdName=null;f.holdX=null;f.rwy=null;f.maxAltFt=null;
+    f.last='尚未申請離場放行';f.reported=true;
+    const zh='金門地面，已完成整備，往'+(f.returnDestZh||'目的地')+'，申請 IFR 離場許可，'+f.id+'。';
+    const en='Kinmen Ground, '+f.id+', ready for departure to '+(f.returnDestEn||'destination')+', request IFR clearance.';
+    const callAt=Math.max(this.time,this.chBusy.GND);
+    this.pendingRadio.push({at:callAt,channel:'GND',who:f.id,zh,en,dur:radioDur(zh)});
+   }
    const h=f.handoff;
    if(h?.stage==='tuning'&&f.busy<=this.time){
     const to=h.to;
@@ -830,7 +855,7 @@ class AirportSession {
     }
    }
   }
-  const allFinished=this.planes.every((p,i)=>i===1||i===3||i===4?p.phase==='parked':p.phase==='departed');
+  const allFinished=this.planes.every(p=>p.returnRoute?p.phase==='departed':(p.phase==='departed'||p.phase==='parked'));
   if(allFinished){
    if(this.allDoneAt===null)this.allDoneAt=this.time;
    this.done=this.time-this.allDoneAt>=10;

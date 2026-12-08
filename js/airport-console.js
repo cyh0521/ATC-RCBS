@@ -116,7 +116,7 @@ function destinationFor(f){
  return f.handoff?.to??f.owner;
 }
 function nextInstruction(f){
- if(game.done)return '關卡完成 · AE102、B7306 已離場交接，B7205、AE208、FE308 已停妥。';
+ if(game.done)return '關卡完成 · 全數航班已完成離到場與返程交接。';
  if(game.paused)return '模擬已暫停，可切席查看。';
  const h=f.handoff;
  if(h){
@@ -335,7 +335,7 @@ function updateRadarTip(){
    const b=get('strip-'+i);
    if(!b)return;
    const isDep=isDepFlight(p);
-   const retired=p.completedAt!==undefined&&game.time-p.completedAt>=10;
+   const retired=p.completedAt!==undefined&&(p.phase==='departed'||p.phase==='parked')&&game.time-p.completedAt>=10;
    if(retired){
     if(!b.dataset.retired){
      b.dataset.retired='1';
@@ -350,7 +350,7 @@ function updateRadarTip(){
     return;
    }
    if(isDep)visDep++;else visArr++;
-   b.dataset.retired='';b.style.display='';
+   b.classList.remove('retiring');b.dataset.retired='';b.style.display='';
    if(!b.dataset.shown){
     b.dataset.shown='1';
     b.animate?.([{opacity:0,transform:'translateX(-28px)'},{opacity:1,transform:'translateX(0)'}],{duration:350,easing:'cubic-bezier(.22,1,.36,1)'});
