@@ -176,17 +176,19 @@ function render(){
   const pt=(lx,ly,lz)=>{const ry=ly*cb-lz*sb,rz=ly*sb+lz*cb;return project([wx+lx*ca-rz*sa,wy+ry,wz+lx*sa+rz*ca])};
   const glow=(p,r,col,alpha)=>{
    if(p[3]<=.03||p[0]<-20||p[0]>w+20||p[1]<-20||p[1]>h+20)return;
-   const g=ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],r);
+   const pr=Math.max(.8,r*clamp(p[3],.2,1));
+   const g=ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],pr);
    g.addColorStop(0,`rgba(${col},${alpha})`);g.addColorStop(1,`rgba(${col},0)`);
-   ctx.fillStyle=g;ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(p[0],p[1],pr,0,Math.PI*2);ctx.fill();
   };
   const nightOrFog=game.weather==='night'||game.weather==='fog';
-  const rScale=clamp(scale*.07,2.2,9)*(nightOrFog?1.35:1);
-  glow(pt(-halfLen*.25,.42,-halfSpan),rScale,'255,90,80',.75);
-  glow(pt(-halfLen*.25,.42,halfSpan),rScale,'90,245,150',.75);
-  if(Math.sin(game.time*7+i*2.1)>.55)glow(pt(0,.82,0),rScale*1.25,'255,95,70',.85);
+  const rScale=clamp(scale*.032,1.1,4.0)*(nightOrFog?1.25:.75);
+  const navAlpha=nightOrFog?.58:.26;
+  glow(pt(-halfLen*.25,.42,-halfSpan),rScale,'255,90,80',navAlpha);
+  glow(pt(-halfLen*.25,.42,halfSpan),rScale,'90,245,150',navAlpha);
+  if(!['gate','parked'].includes(f.phase)&&Math.sin(game.time*7+i*2.1)>.62)glow(pt(0,.82,0),rScale*1.15,'255,95,70',nightOrFog?.68:.35);
   if(['takeoff','approach','roll','backtrack','taxi'].includes(f.phase)){
-   glow(pt(halfLen,.18,0),rScale*1.4,'255,244,205',['approach','takeoff'].includes(f.phase)?(nightOrFog?.95:.75):.45);
+   glow(pt(halfLen,.18,0),rScale*1.3,'255,244,205',['approach','takeoff'].includes(f.phase)?(nightOrFog?.80:.42):(nightOrFog?.42:.22));
   }
   if(f.phase==='roll'&&f.path[0]&&f.path[0].elapsed<3.2){
    const k=f.path[0].elapsed/3.2;
@@ -278,7 +280,7 @@ function render(){
   const urgent=typeof isUrgent==='function'&&isUrgent(f);
   const talking=f.busy>game.time;
   const altFt=Math.round(f.position[2]*sceneFeet/50)*50;
-  const subText=isDep?'':(altFt+'ft');
+  const subText=(isDep||altFt<=0)?'':(altFt+'ft');
   const clearY=Math.max(28,Math.min(58,scale*2.2));
   const lx=h0.x,ly=h0.y-clearY;
   ctx.save();

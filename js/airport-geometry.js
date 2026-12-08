@@ -1,7 +1,9 @@
 const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
 const meshes = [];
 let target = meshes;
-function face(vertices,color,layer=3,material=0){target.push({vertices,color,layer,material})}
+function face(vertices,color,layer=3,material=0,opts=null){
+ target.push(opts?{vertices,color,layer,material,...opts}:{vertices,color,layer,material});
+}
 function slab(x,z,w,d,color,layer=1,y=0){
  face([[x,y,z],[x+w,y,z],[x+w,y,z+d],[x,y,z+d]],color,layer);
 }
@@ -13,57 +15,42 @@ function box(x,z,w,d,h,colors,base=0){
 }
 buildSite();
 const flights=[
- {id:'AE102',model:'B737-800',livery:'mandarin',length:5.48,span:4.97,color:'#0b3b82',accent:'#1b87d4',gold:'#f2b705'},
- {id:'B7205',model:'A321-200',livery:'eva',length:6.18,span:4.73,color:'#0b4f34',accent:'#ea6d1f',gold:'#e8f0ec'},
- {id:'B7306',model:'ATR 72-600',livery:'uni',length:3.77,span:3.76,color:'#0b4f34',accent:'#1e7a4c',gold:'#f2f6f4'},
- {id:'AE208',model:'ATR 72-600',livery:'mandarin',length:3.77,span:3.76,color:'#0b3b82',accent:'#1b87d4',gold:'#f2b705'}
+ {id:'AE102',model:'B737-800',livery:'mandarin',length:5.48,span:4.97,color:'#00449e',accent:'#1b87d4',gold:'#f7b500'},
+ {id:'B7205',model:'A321-200',livery:'eva',length:6.18,span:4.73,color:'#00843d',accent:'#e85a1b',gold:'#f4f6f4'},
+ {id:'B7306',model:'ATR 72-600',livery:'uni',length:3.77,span:3.76,color:'#00843d',accent:'#e85a1b',gold:'#ffffff'},
+ {id:'AE208',model:'ATR 72-600',livery:'mandarin',length:3.77,span:3.76,color:'#00449e',accent:'#1b87d4',gold:'#f7b500'}
 ];
 function liveryBand(f,u,ca){
  const aftRise=Math.max(0,-.12-u)*1.45;
  if(f.livery==='eva'){
-  // White upper body, sweeping dark evergreen belly rising to tail, thin orange cheatline.
   const line=-.42+aftRise;
-  return ca<line?'#0b4f34':ca<line+.08?'#ea6d1f':'#f4f5f0';
+  return ca<line?'#00843d':ca<line+.08?'#e85a1b':'#f4f5f0';
  }
  if(f.livery==='uni'){
-  // White fuselage with sleek evergreen/bright-green aft swoosh rising toward tail.
   const line=-.58+aftRise*1.1;
-  if(u<-.16&&ca>line&&ca<line+.22)return '#1e7a4c';
-  return ca<line?'#0b4f34':'#f4f5f0';
+  if(u<-.16&&ca>line&&ca<line+.20)return '#e85a1b';
+  return ca<line?'#00843d':'#f4f5f0';
  }
- // Mandarin Airlines: white fuselage with sky-blue wave ribbon sweeping up into deep blue tail.
  const wave=-.58+.10*Math.sin((u+.15)*5.5)+aftRise*1.15;
  if(ca>wave-.08&&ca<wave+.09&&u<.40)return '#1b87d4';
- if(u<-.26&&ca<wave)return '#0b3b82';
+ if(u<-.26&&ca<wave)return '#00449e';
  return ca<-.74?'#e3e8ea':'#f4f5f2';
 }
-function tailEmblem(f,vStations){
- const s0=vStations[0],s2=vStations[vStations.length-1];
- const mid=(tY,tC)=>{
-  const y=s0.y+(s2.y-s0.y)*tY,le=s0.le+(s2.le-s0.le)*tY,te=s0.te+(s2.te-s0.te)*tY,th=s0.th+(s2.th-s0.th)*tY;
-  return [le+(te-le)*tC,y,th];
- };
- for(const side of [-1,1]){
-  const pt=(tY,tC)=>{const [x,y,th]=mid(tY,tC);return [x,y,side*(th*.90+.005)];};
-  if(f.livery==='mandarin'){
-   // Golden-yellow Hai-Dong-Qing swooping M/wing emblem on deep royal blue tail.
-   face([pt(.34,.22),pt(.62,.36),pt(.56,.48),pt(.28,.34)],'#f2b705',3,3);
-   face([pt(.44,.38),pt(.74,.58),pt(.66,.70),pt(.38,.50)],'#f2b705',3,3);
-   face([pt(.30,.46),pt(.56,.62),pt(.48,.74),pt(.24,.58)],'#1b87d4',3,3);
-  }else if(f.livery==='eva'){
-   // Orange circle + white/light-green 4-point compass star on deep evergreen tail.
-   const [cx,cy,th]=mid(.50,.50);
-   const zE=side*(th*.90+.005);
-   const pts=Array.from({length:16},(_,i)=>{const a=i*2*Math.PI/16;return [cx+.16*Math.cos(a),cy+.16*Math.sin(a),zE];});
-   face(pts,'#ea6d1f',3,3);
-   const zS=zE+side*.002;
-   face([[cx,cy+.13,zS],[cx+.04,cy+.03,zS],[cx+.13,cy,zS],[cx+.04,cy-.03,zS],[cx,cy-.13,zS],[cx-.04,cy-.03,zS],[cx-.13,cy,zS],[cx-.04,cy+.03,zS]],'#e8f0ec',3,3);
-  }else{
-   // UNI Air: crisp white 4-point compass star emblem on deep evergreen tail.
-   const [cx,cy,th]=mid(.50,.52);
-   const zU=side*(th*.90+.006);
-   face([[cx,cy+.15,zU],[cx+.042,cy+.038,zU],[cx+.15,cy,zU],[cx+.042,cy-.038,zU],[cx,cy-.15,zU],[cx-.042,cy-.038,zU],[cx-.15,cy,zU],[cx-.042,cy+.038,zU]],'#f2f6f4',3,3);
-   face([[cx,cy+.06,zU+side*.001],[cx+.06,cy,zU+side*.001],[cx,cy-.06,zU+side*.001],[cx-.06,cy,zU+side*.001]],'#1e7a4c',3,3);
+function fuselageUV(u,a,isPort){
+ const ca=Math.cos(a),vBase=isPort?.75:.50;
+ return [isPort?.5-u:u+.5,vBase+(ca+1)*.125];
+}
+function drawLiveryFin(f,vStations,vProf,vPt){
+ const s0=vStations[0],s2=vStations[vStations.length-1],h=s2.y-s0.y||1;
+ for(let i=1;i<vStations.length;i++){
+  const st0=vStations[i-1],st1=vStations[i];
+  const ty0=(st0.y-s0.y)/h,ty1=(st1.y-s0.y)/h;
+  for(let j=0;j<vProf.length;j++){
+   const a0=vProf[j],a1=vProf[(j+1)%vProf.length];
+   face([vPt(st0,a0[0],a0[1]),vPt(st1,a0[0],a0[1]),vPt(st1,a1[0],a1[1]),vPt(st0,a1[0],a1[1])],f.color,3,3,{
+    texKey:f.livery,
+    uvs:[[a0[0],ty0*.5],[a0[0],ty1*.5],[a1[0],ty1*.5],[a1[0],ty0*.5]]
+   });
   }
  }
 }
@@ -94,8 +81,11 @@ function atr72(f){
  const facets=40,step=2*Math.PI/facets;
  for(let i=1;i<stations.length;i++)for(let j=0;j<facets;j++){
   const a=j*step,b=(j+1)*step,u=stations[i-1][0],v=stations[i][0];
-  const ca=Math.cos((a+b)/2);
-  face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3);
+  const ca=Math.cos((a+b)/2),isPort=Math.sin((a+b)/2)<0;
+  face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3,{
+   texKey:f.livery,smooth:true,
+   uvs:[fuselageUV(u,a,isPort),fuselageUV(v,a,isPort),fuselageUV(v,b,isPort),fuselageUV(u,b,isPort)]
+  });
  }
  // Tailcone end cap.
  const tailCap=Array.from({length:12},(_,j)=>shell(-.502,j*Math.PI/6));
@@ -212,14 +202,27 @@ function atr72(f){
   face([[nFront-nLen*.018,ny-nr*1.02,nz-.028],[nFront-nLen*.018,ny-nr*.68,nz-.028],[nFront-nLen*.018,ny-nr*.68,nz+.028],[nFront-nLen*.018,ny-nr*1.02,nz+.028]],'#13191b',3,3);
   // Side exhaust stub.
   box(nFront-nLen*.62,nz+(side>0?.035:-.055),nLen*.14,.022,.024,['#6a7476','#454e50','#2a3234'],ny-.02);
-  // 6-blade wide paddle/scimitar propeller (Hamilton Standard 568F) + conical spinner.
+  // 6-blade 3D solid wide paddle/scimitar propeller (Hamilton Standard 568F) + conical spinner.
   const rotorTarget=[];
   const rFace=(vertices,color)=>rotorTarget.push({vertices,color,layer:3,material:3});
   for(let j=0;j<6;j++){
    const a=j*Math.PI/3;
    const bl=(len,ang,dx=0)=>[nFront+.025+dx,ny+len*Math.cos(ang),nz+len*Math.sin(ang)];
-   rFace([bl(.028,a-.18,-.008),bl(.13,a-.21,-.010),bl(.23,a-.10,-.006),bl(.273,a+.04),bl(.24,a+.16,.006),bl(.14,a+.23,.010),bl(.032,a+.20,.008)],'#252e30');
-   rFace([bl(.230,a-.09,-.005),bl(.273,a+.04),bl(.242,a+.15,.005),bl(.222,a+.10,.003)],'#eadcb8');
+   const prof=[
+    [.028,a-.18,.006],[.13,a-.21,.005],[.23,a-.10,.0035],[.273,a+.04,.0025],
+    [.24,a+.16,.003],[.14,a+.23,.0045],[.032,a+.20,.0055]
+   ];
+   const frontPts=prof.map(([len,ang,t])=>bl(len,ang,t));
+   const backPts=prof.map(([len,ang,t])=>bl(len,ang,-t));
+   rFace(frontPts,'#252e30');
+   rFace([...backPts].reverse(),'#1e2527');
+   for(let k=0;k<prof.length;k++){
+    const nk=(k+1)%prof.length;
+    rFace([frontPts[k],frontPts[nk],backPts[nk],backPts[k]],'#343f42');
+   }
+   for(const sign of [1,-1]){
+    rFace([bl(.230,a-.09,sign*.0038),bl(.273,a+.04,sign*.0028),bl(.242,a+.15,sign*.0033),bl(.222,a+.10,sign*.0036)],'#eadcb8');
+   }
   }
   const hub=Array.from({length:12},(_,j)=>nPt(0,.58,0,j*Math.PI/6));
   for(let i=0;i<hub.length;i++)rFace([hub[i],hub[(i+1)%hub.length],[nFront+.105,ny,nz]],'#d4dcd9');
@@ -244,14 +247,7 @@ function atr72(f){
  ];
  const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
  const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
- for(let i=1;i<vStations.length;i++){
-  const s0=vStations[i-1],s1=vStations[i];
-  for(let j=0;j<vProf.length;j++){
-   const a0=vProf[j],a1=vProf[(j+1)%vProf.length];
-   face([vPt(s0,a0[0],a0[1]),vPt(s1,a0[0],a0[1]),vPt(s1,a1[0],a1[1]),vPt(s0,a1[0],a1[1])],f.color,3,3);
-  }
- }
- tailEmblem(f,vStations);
+ drawLiveryFin(f,vStations,vProf,vPt);
  // T-tail bullet fairing at top of vertical fin.
  const bSec=[[-.408*L,.004],[-.425*L,.022],[-.458*L,.026],[-.498*L,.018],[-.516*L,.004]];
  for(let i=1;i<bSec.length;i++)for(let j=0;j<10;j++){
@@ -312,8 +308,11 @@ function b738(f){
  const facets=40,step=2*Math.PI/facets;
  for(let i=1;i<stations.length;i++)for(let j=0;j<facets;j++){
   const a=j*step,b=(j+1)*step,u=stations[i-1][0],v=stations[i][0];
-  const ca=Math.cos((a+b)/2);
-  face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3);
+  const ca=Math.cos((a+b)/2),isPort=Math.sin((a+b)/2)<0;
+  face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3,{
+   texKey:f.livery,smooth:true,
+   uvs:[fuselageUV(u,a,isPort),fuselageUV(v,a,isPort),fuselageUV(v,b,isPort),fuselageUV(u,b,isPort)]
+  });
  }
  // APU exhaust cone at tailcone tip.
  const apu=Array.from({length:12},(_,j)=>shell(-.502,j*Math.PI/6,.003));
@@ -328,7 +327,7 @@ function b738(f){
   for(let j=0;j<10;j++){
    const a0=-Math.PI/2+j*Math.PI/10,a1=a0+Math.PI/10;
    const p=(u,w,yb,a)=>[u*L,.30-(.30-yb)*Math.cos(a),w*Math.sin(a)];
-   face([p(u0,w0,y0,a0),p(u1,w1,y1,a0),p(u1,w1,y1,a1),p(u0,w0,y0,a1)],f.livery==='eva'?'#0b4f34':'#b8c5c6',3,3);
+   face([p(u0,w0,y0,a0),p(u1,w1,y1,a0),p(u1,w1,y1,a1),p(u0,w0,y0,a1)],f.livery==='eva'?'#00843d':'#b8c5c6',3,3);
   }
  }
  function skin(pts,side,color,lift=.004){
@@ -462,14 +461,7 @@ function b738(f){
  ];
  const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
  const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
- for(let i=1;i<vStations.length;i++){
-  const s0=vStations[i-1],s1=vStations[i];
-  for(let j=0;j<vProf.length;j++){
-   const a0=vProf[j],a1=vProf[(j+1)%vProf.length];
-   face([vPt(s0,a0[0],a0[1]),vPt(s1,a0[0],a0[1]),vPt(s1,a1[0],a1[1]),vPt(s0,a1[0],a1[1])],f.color,3,3);
-  }
- }
- tailEmblem(f,vStations);
+ drawLiveryFin(f,vStations,vProf,vPt);
  face(vProf.map(([cx,cz])=>vPt(vStations[2],cx,cz)),f.color,3,3);
  // Dorsal VHF antenna & top/belly anti-collision beacons + nose gear doors.
  box(.14*L,-.004,.055,.008,.038,['#dfe4de','#b8c2c0','#9aa8a8'],.762);
@@ -521,8 +513,11 @@ function a321(f){
  const facets=40,step=2*Math.PI/facets;
  for(let i=1;i<stations.length;i++)for(let j=0;j<facets;j++){
   const a=j*step,b=(j+1)*step,u=stations[i-1][0],v=stations[i][0];
-  const ca=Math.cos((a+b)/2);
-  face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3);
+  const ca=Math.cos((a+b)/2),isPort=Math.sin((a+b)/2)<0;
+  face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3,{
+   texKey:f.livery,smooth:true,
+   uvs:[fuselageUV(u,a,isPort),fuselageUV(v,a,isPort),fuselageUV(v,b,isPort),fuselageUV(u,b,isPort)]
+  });
  }
  // APU exhaust cone at tailcone tip.
  face(Array.from({length:12},(_,j)=>shell(-.502,j*Math.PI/6,.003)),'#2a3437',3,3);
@@ -536,7 +531,7 @@ function a321(f){
   for(let j=0;j<10;j++){
    const a0=-Math.PI/2+j*Math.PI/10,a1=a0+Math.PI/10;
    const p=(u,w,yb,a)=>[u*L,.33-(.33-yb)*Math.cos(a),w*Math.sin(a)];
-   face([p(u0,w0,y0,a0),p(u1,w1,y1,a0),p(u1,w1,y1,a1),p(u0,w0,y0,a1)],f.livery==='eva'?'#0b4f34':'#b8c5c6',3,3);
+   face([p(u0,w0,y0,a0),p(u1,w1,y1,a0),p(u1,w1,y1,a1),p(u0,w0,y0,a1)],f.livery==='eva'?'#00843d':'#b8c5c6',3,3);
   }
  }
  function skin(pts,side,color,lift=.004){
@@ -649,14 +644,7 @@ function a321(f){
  ];
  const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
  const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
- for(let i=1;i<vStations.length;i++){
-  const s0=vStations[i-1],s1=vStations[i];
-  for(let j=0;j<vProf.length;j++){
-   const a0=vProf[j],a1=vProf[(j+1)%vProf.length];
-   face([vPt(s0,a0[0],a0[1]),vPt(s1,a0[0],a0[1]),vPt(s1,a1[0],a1[1]),vPt(s0,a1[0],a1[1])],f.color,3,3);
-  }
- }
- tailEmblem(f,vStations);
+ drawLiveryFin(f,vStations,vProf,vPt);
  face(vProf.map(([cx,cz])=>vPt(vStations[2],cx,cz)),f.color,3,3);
  // Dual dorsal VHF antennas, top/belly anti-collision beacons & nose gear doors.
  box(.30*L,-.004,.055,.008,.038,['#dfe4de','#b8c2c0','#9aa8a8'],.805);

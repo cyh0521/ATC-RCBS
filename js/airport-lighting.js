@@ -286,9 +286,148 @@ function createAirportRenderer(surface) {
   return pl;
  });
  const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8bcb9, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide });
+ const liveryMats = new Map();
+ function getAircraftLiveryMat(livery) {
+  if (liveryMats.has(livery)) return liveryMats.get(livery);
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 512;
+  const g = cv.getContext('2d');
+  // Top half (y: 0..256): Fuselage Port (0..128) & Starboard (128..256).
+  // Bottom half (y: 256..512): Vertical Tail Fin (u: 0=LE .. 1=TE, v: 0=root .. 0.5=top).
+  const drawFuselage = (y0, isPort) => {
+   g.save();
+   g.beginPath(); g.rect(0, y0, 1024, 128); g.clip();
+   g.fillStyle = '#f5f6f3'; g.fillRect(0, y0, 1024, 128);
+   const noseX = isPort ? 1024 : 0, dir = isPort ? -1 : 1;
+   const px = u => isPort ? (0.5 - u) * 1024 : (u + 0.5) * 1024;
+   if (livery === 'eva') {
+    // White upper body, sweeping evergreen belly rising to tail, crisp orange stripe.
+    g.fillStyle = '#00843d';
+    g.beginPath();
+    g.moveTo(px(-0.5), y0 + 128);
+    g.lineTo(px(-0.5), y0 + 16);
+    g.bezierCurveTo(px(-0.28), y0 + 55, px(-0.12), y0 + 96, px(0.5), y0 + 96);
+    g.lineTo(px(0.5), y0 + 128);
+    g.closePath(); g.fill();
+    g.strokeStyle = '#e85a1b'; g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(px(-0.5), y0 + 16);
+    g.bezierCurveTo(px(-0.28), y0 + 55, px(-0.12), y0 + 96, px(0.5), y0 + 96);
+    g.stroke();
+    g.fillStyle = '#00843d'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center';
+    g.fillText('EVA AIR', px(0.14), y0 + 42);
+   } else if (livery === 'uni') {
+    // White fuselage with evergreen & bright green aft swoosh + orange accent.
+    g.fillStyle = '#00843d';
+    g.beginPath();
+    g.moveTo(px(-0.5), y0 + 128);
+    g.lineTo(px(-0.5), y0 + 22);
+    g.bezierCurveTo(px(-0.28), y0 + 68, px(-0.14), y0 + 106, px(0.5), y0 + 108);
+    g.lineTo(px(0.5), y0 + 128);
+    g.closePath(); g.fill();
+    g.strokeStyle = '#e85a1b'; g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(px(-0.5), y0 + 22);
+    g.bezierCurveTo(px(-0.28), y0 + 68, px(-0.14), y0 + 106, px(0.5), y0 + 108);
+    g.stroke();
+    g.fillStyle = '#00843d'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center';
+    g.fillText('立榮航空 UNI AIR', px(0.14), y0 + 42);
+   } else {
+    // Mandarin Airlines: white fuselage, sweeping sky-blue wave rising into royal blue tail.
+    g.fillStyle = '#00449e';
+    g.beginPath();
+    g.moveTo(px(-0.5), y0 + 128);
+    g.lineTo(px(-0.5), y0 + 24);
+    g.bezierCurveTo(px(-0.34), y0 + 60, px(-0.26), y0 + 95, px(-0.22), y0 + 128);
+    g.closePath(); g.fill();
+    g.strokeStyle = '#1b87d4'; g.lineWidth = 10;
+    g.beginPath();
+    g.moveTo(px(-0.5), y0 + 28);
+    g.bezierCurveTo(px(-0.26), y0 + 82, px(-0.04), y0 + 108, px(0.44), y0 + 100);
+    g.stroke();
+    g.fillStyle = '#00449e'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center';
+    g.fillText('華信航空 MANDARIN AIRLINES', px(0.10), y0 + 42);
+   }
+   g.restore();
+  };
+  drawFuselage(0, true);
+  drawFuselage(128, false);
+  // Bottom half (y: 256..512): Vertical Tail Fin.
+  g.save();
+  g.beginPath(); g.rect(0, 256, 1024, 256); g.clip();
+  const star8 = (cx, cy, rL, rS, col) => {
+   g.fillStyle = col; g.beginPath();
+   for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8, r = i % 2 === 0 ? rL : rS;
+    const x = cx + r * Math.sin(a), y = cy - r * Math.cos(a);
+    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+   }
+   g.closePath(); g.fill();
+  };
+  if (livery === 'eva') {
+   g.fillStyle = '#00843d'; g.fillRect(0, 256, 1024, 256);
+   const cx = 480, cy = 394, R = 96;
+   g.fillStyle = '#e85a1b'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+   g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx, cy, R * 0.91, 0, Math.PI * 2); g.fill();
+   g.save(); g.beginPath(); g.arc(cx, cy, R * 0.91, 0, Math.PI * 2); g.clip();
+   g.strokeStyle = '#e85a1b'; g.lineWidth = 4;
+   for (const rx of [0.35, 0.70]) {
+    g.beginPath(); g.ellipse(cx, cy, R * rx, R * 0.95, 0, 0, Math.PI * 2); g.stroke();
+   }
+   for (const ry of [-0.48, 0, 0.48]) {
+    g.beginPath(); g.moveTo(cx - R, cy + R * ry); g.quadraticCurveTo(cx, cy + R * (ry * 1.15), cx + R, cy + R * ry); g.stroke();
+   }
+   g.restore();
+   star8(cx, cy, R * 0.68, R * 0.25, '#00843d');
+  } else if (livery === 'uni') {
+   g.fillStyle = '#00843d'; g.fillRect(0, 256, 1024, 256);
+   g.fillStyle = '#ffffff'; g.fillRect(890, 256, 16, 256);
+   g.fillStyle = '#e85a1b'; g.fillRect(906, 256, 118, 256);
+   star8(460, 386, 86, 32, '#ffffff');
+  } else {
+   g.fillStyle = '#00449e'; g.fillRect(0, 256, 1024, 256);
+   // Golden Hai-Dong-Qing swooping "m" bird matching Mandarin Airlines tail image.
+   const grad = g.createLinearGradient(340, 320, 680, 440);
+   grad.addColorStop(0, '#ffd000'); grad.addColorStop(1, '#f29f05');
+   g.fillStyle = grad;
+   // Left curl/wing.
+   g.beginPath();
+   g.moveTo(350, 370);
+   g.bezierCurveTo(320, 330, 400, 315, 445, 365);
+   g.bezierCurveTo(470, 395, 495, 428, 535, 434);
+   g.bezierCurveTo(470, 448, 420, 422, 390, 390);
+   g.bezierCurveTo(375, 375, 362, 385, 350, 370);
+   g.fill();
+   // Center crest/wing.
+   g.beginPath();
+   g.moveTo(435, 345);
+   g.bezierCurveTo(475, 305, 535, 335, 565, 385);
+   g.bezierCurveTo(585, 415, 610, 430, 640, 432);
+   g.bezierCurveTo(575, 445, 535, 418, 505, 378);
+   g.bezierCurveTo(485, 352, 455, 355, 435, 345);
+   g.fill();
+   // Right arch/wing.
+   g.beginPath();
+   g.moveTo(525, 342);
+   g.bezierCurveTo(575, 295, 650, 325, 665, 380);
+   g.bezierCurveTo(672, 405, 695, 418, 725, 420);
+   g.bezierCurveTo(665, 432, 625, 408, 602, 372);
+   g.bezierCurveTo(585, 346, 550, 348, 525, 342);
+   g.fill();
+  }
+  g.restore();
+  const tex = new THREE.CanvasTexture(cv);
+  if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.16, side: THREE.DoubleSide });
+  liveryMats.set(livery, mat);
+  return mat;
+ }
 
  function buildGeometry(polys, smooth, matId = 0) {
-  const pos = [], nrm = [], col = [];
+  const pos = [], nrm = [], col = [], uvs = [];
+  const hasUV = polys.some(p => p.uvs);
+  const prec = smooth && !hasUV && matId > 6.5 ? 2 : 3;
   const vNorms = smooth ? new Map() : null;
   if (smooth) {
    for (const { vertices: v } of polys) {
@@ -299,7 +438,7 @@ function createAirportRenderer(surface) {
      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
      const len = Math.hypot(nx, ny, nz) || 1;
      for (const p of [a, b, c]) {
-      const key = p[0].toFixed(2) + ',' + p[1].toFixed(2) + ',' + p[2].toFixed(2);
+      const key = p[0].toFixed(prec) + ',' + p[1].toFixed(prec) + ',' + p[2].toFixed(prec);
       let acc = vNorms.get(key);
       if (!acc) { acc = [0, 0, 0]; vNorms.set(key, acc); }
       acc[0] += nx / len; acc[1] += ny / len; acc[2] += nz / len;
@@ -308,21 +447,27 @@ function createAirportRenderer(surface) {
    }
   }
   const cObj = new THREE.Color();
-  for (const { vertices: v, color, layer } of polys) {
+  for (const { vertices: v, color, layer, uvs: pUv } of polys) {
    cObj.set(color).convertSRGBToLinear();
    for (let i = 1; i < v.length - 1; i++) {
+    const idxs = [0, i, i + 1];
     const a = v[0], b = v[i], c = v[i + 1];
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
     const fn = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
     const fl = Math.hypot(fn[0], fn[1], fn[2]) || 1;
     fn[0] /= fl; fn[1] /= fl; fn[2] /= fl;
-    for (const p of [a, b, c]) {
-     let n = smooth ? vNorms.get(p[0].toFixed(2) + ',' + p[1].toFixed(2) + ',' + p[2].toFixed(2)) || fn : fn;
+    for (const k of idxs) {
+     const p = v[k];
+     let n = smooth ? vNorms.get(p[0].toFixed(prec) + ',' + p[1].toFixed(prec) + ',' + p[2].toFixed(prec)) || fn : fn;
      const nl = Math.hypot(n[0], n[1], n[2]) || 1;
      pos.push(p[0], p[1] + (layer < 3 ? layer * 0.032 : 0), p[2]);
      nrm.push(n[0] / nl, n[1] / nl, n[2] / nl);
      col.push(cObj.r, cObj.g, cObj.b);
+     if (hasUV) {
+      const uv = pUv ? pUv[k] : [0, 0];
+      uvs.push(uv[0], uv[1]);
+     }
     }
    }
   }
@@ -330,6 +475,7 @@ function createAirportRenderer(surface) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  if (hasUV) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   return geo;
  }
 
@@ -340,13 +486,14 @@ function createAirportRenderer(surface) {
   const buckets = new Map();
   for (const poly of mesh) {
    const m = poly.material || 0;
-   if (!buckets.has(m)) buckets.set(m, []);
-   buckets.get(m).push(poly);
+   const key = m + '|' + (poly.texKey || '') + '|' + (poly.smooth ? 1 : 0);
+   if (!buckets.has(key)) buckets.set(key, { m, texKey: poly.texKey || '', smooth: !!poly.smooth, polys: [] });
+   buckets.get(key).polys.push(poly);
   }
-  for (const [m, polys] of buckets) {
+  for (const { m, texKey, smooth, polys } of buckets.values()) {
    const isTerrain = m > 6.5;
-   const geo = buildGeometry(polys, isTerrain, m);
-   const mat = materials[m] || materials[0];
+   const geo = buildGeometry(polys, isTerrain || smooth, m);
+   const mat = texKey ? getAircraftLiveryMat(texKey) : (materials[m] || materials[0]);
    const obj = new THREE.Mesh(geo, mat);
    obj.userData.origMat = mat;
    const isFlatGround = polys.every(p => p.vertices.every(v => v[1] < 0.35));
