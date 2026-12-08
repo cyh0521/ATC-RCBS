@@ -18,9 +18,13 @@ const flights=[
  {id:'AE102',model:'B737-800',livery:'mandarin',length:5.48,span:4.97,color:'#00449e',accent:'#1b87d4',gold:'#f7b500'},
  {id:'B7205',model:'A321-200',livery:'eva',length:6.18,span:4.73,color:'#00843d',accent:'#e85a1b',gold:'#f4f6f4'},
  {id:'B7306',model:'ATR 72-600',livery:'uni',length:3.77,span:3.76,color:'#00843d',accent:'#e85a1b',gold:'#ffffff'},
- {id:'AE208',model:'ATR 72-600',livery:'mandarin',length:3.77,span:3.76,color:'#00449e',accent:'#1b87d4',gold:'#f7b500'}
+ {id:'AE208',model:'ATR 72-600',livery:'mandarin',length:3.77,span:3.76,color:'#00449e',accent:'#1b87d4',gold:'#f7b500'},
+ {id:'FE308',model:'MD-82',livery:'fat',length:6.25,span:4.55,color:'#d91e26',accent:'#ffffff',gold:'#f5f6f3'}
 ];
 function liveryBand(f,u,ca){
+ if(f.livery==='fat'){
+  return ca<-.36?'#d91e26':ca<-.26?'#f5f6f3':ca<-.18?'#d91e26':'#f5f6f3';
+ }
  const aftRise=Math.max(0,-.12-u)*1.45;
  if(f.livery==='eva'){
   const line=-.42+aftRise;
@@ -107,12 +111,12 @@ function buildTailSurfaces(f,vStations,hRoot,hTip,side){
 function buildRudderSurface(f,vStations,acType){
  const s0=vStations[0],s2=vStations[vStations.length-1];
  const minX=s2.te,maxX=s0.le,spanX=maxX-minX||1,minY=s0.y,spanY=s2.y-minY||1;
- const finUV=([vx,vy])=>f.livery==='uni'?[.96,.25]:[(maxX-vx)/spanX,(vy-minY)/spanY*.5];
+ const finUV=([vx,vy])=>[(maxX-vx)/spanX,(vy-minY)/spanY*.5];
  const h0=s0.le+(s0.te-s0.le)*.78,h1=s2.le+(s2.te-s2.le)*.76;
  addSurface(f,'rudder',0,[(h0+h1)*.5,(s0.y+s2.y)*.5,0],'y',()=>{
   for(const side of [-1,1]){
    const p0=[h0,s0.y,side*s0.th*.42],p1=[h1,s2.y,side*s2.th*.42],p2=[s2.te-.012,s2.y,0],p3=[s0.te-.012,s0.y,0];
-   face([p0,p1,p2,p3],f.livery==='uni'?'#e85a1b':f.color,3,3,{
+   face([p0,p1,p2,p3],f.color,3,3,{
     texKey:f.livery+'|'+acType,
     uvs:[finUV(p0),finUV(p1),finUV(p2),finUV(p3)]
    });
@@ -725,11 +729,168 @@ function a321(f){
  }
  const result=target;target=saved;return result;
 }
+function md82(f){
+ const saved=target;target=[];f.rotors=[];f.gears=[];f.surfaces=[];
+ const L=f.length,S=f.span,W=.232,axis=.410;
+ // [u, widthScale, heightScale, centerY] matched to McDonnell Douglas MD-82 3-view.
+ const stations=refineStations([
+  [-.500,.05,.18,.495],[-.455,.24,.40,.478],[-.380,.55,.66,.448],
+  [-.300,.82,.86,.425],[-.230,.96,.97,.414],[-.170,1,1,axis],
+  [.385,1,1,axis],[.415,.93,.91,.398],[.445,.76,.72,.374],
+  [.472,.52,.48,.344],[.490,.28,.26,.322],[.500,.06,.06,.310]
+ ]);
+ function shell(u,a,offset=0){
+  const i=stations.findIndex(r=>r[0]>=u);
+  const b=stations[i<0?stations.length-1:i],c=stations[Math.max(0,i-1)];
+  const t=(u-c[0])/(b[0]-c[0]||1);
+  const sw=c[1]+(b[1]-c[1])*t,sh=c[2]+(b[2]-c[2])*t,cy=c[3]+(b[3]-c[3])*t;
+  const ca=Math.cos(a),sa=Math.sin(a);
+  return [u*L,cy+(.250*sh+offset)*ca,(W*sw+offset)*sa];
+ }
+ const facets=40,step=2*Math.PI/facets;
+ for(let i=1;i<stations.length;i++)for(let j=0;j<facets;j++){
+  const a=j*step,b=(j+1)*step,u=stations[i-1][0],v=stations[i][0];
+  const ca=Math.cos((a+b)/2),isPort=Math.sin((a+b)/2)<0;
+  face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3,{
+   texKey:f.livery+'|md82',smooth:true,
+   uvs:[fuselageUV(u,a,isPort),fuselageUV(v,a,isPort),fuselageUV(v,b,isPort),fuselageUV(u,b,isPort)]
+  });
+ }
+ face(Array.from({length:12},(_,j)=>shell(-.502,j*Math.PI/6,.003)),'#343e40',3,3);
+ // Streamlined belly wing-body fairing.
+ const wb=[
+  [.070,.02,.185],[.020,.17,.152],[-.055,.22,.148],
+  [-.130,.20,.152],[-.185,.12,.166],[-.220,.03,.190]
+ ];
+ for(let i=1;i<wb.length;i++){
+  const [u0,w0,y0]=wb[i-1],[u1,w1,y1]=wb[i];
+  for(let j=0;j<10;j++){
+   const a0=-Math.PI/2+j*Math.PI/10,a1=a0+Math.PI/10;
+   const p=(u,w,yb,a)=>[u*L,.28-(.28-yb)*Math.cos(a),w*Math.sin(a)];
+   face([p(u0,w0,y0,a0),p(u1,w1,y1,a0),p(u1,w1,y1,a1),p(u0,w0,y0,a1)],'#d91e26',3,3);
+  }
+ }
+ function skin(pts,side,color,lift=.004){
+  face(pts.map(([u,a])=>shell(u,side*a,lift)),color,3,3);
+ }
+ const airfoil=[[0,0],[.08,.55],[.28,.95],[.58,.65],[1,0],[.55,-.15],[.20,-.22],[.05,-.18]];
+ for(const side of [-1,1]){
+  // Classic MD-80 6-pane wraparound cockpit windshield.
+  skin([[.452,.022],[.446,.42],[.418,.38],[.422,.022]],side,'#1f3947',.0055);
+  skin([[.445,.45],[.436,.78],[.412,.72],[.418,.41]],side,'#244150',.0055);
+  skin([[.434,.81],[.414,1.10],[.392,1.05],[.410,.76]],side,'#264554',.0055);
+  // Low-mounted swept wing positioned aft (with Yehudi trailing-edge kink, no winglets).
+  const halfS=S*.5;
+  const wingStations=[
+   {z:.16,le:.045*L,te:-.135*L,y:.235,th:.056},
+   {z:.30*halfS,le:-.025*L,te:-.155*L,y:.262,th:.042},
+   {z:halfS,le:-.195*L,te:-.242*L,y:.335,th:.016}
+  ];
+  const wPt=(ws,cx,cy)=>[ws.le+(ws.te-ws.le)*cx,ws.y+ws.th*cy,side*ws.z];
+  for(let i=1;i<wingStations.length;i++){
+   const s0=wingStations[i-1],s1=wingStations[i];
+   for(let j=0;j<airfoil.length;j++){
+    const a0=airfoil[j],a1=airfoil[(j+1)%airfoil.length];
+    const col=j===0||j===7?'#e0e5df':j<4?'#cad4d5':'#96a6a7';
+    face([wPt(s0,a0[0],a0[1]),wPt(s1,a0[0],a0[1]),wPt(s1,a1[0],a1[1]),wPt(s0,a1[0],a1[1])],col,3,3);
+   }
+  }
+  const wt=wingStations[2];
+  face(airfoil.map(([cx,cy])=>wPt(wt,cx,cy)),'#b5c2c4',3,3);
+  const [wx,wy,wz]=wPt(wt,.15,.4);
+  face([[wx+.015,wy+.008,wz],[wx-.025,wy+.008,wz],[wx-.025,wy+.022,wz+side*.016],[wx+.015,wy+.022,wz+side*.016]],side<0?'#ef5350':'#4ce08a',3,6);
+  const getMdLE=s=>(s<=.30?.045+(-.025-.045)*s/.30:-.025+(-.195+.025)*(s-.30)/.70)*L;
+  const getMdTE=s=>(s<=.30?-.135+(-.155+.135)*s/.30:-.155+(-.242+.155)*(s-.30)/.70)*L;
+  buildWingSurfaces(f,side,halfS,getMdLE,getMdTE,s=>.235+.10*s,.052,.018);
+  // 4 small flap track fairings under each wing.
+  for(const fs of [.22,.40,.58,.76]){
+   const zF=side*fs*halfS,leF=getMdLE(fs),teF=getMdTE(fs);
+   const fx=leF+(teF-leF)*.76,fy=.235+.10*fs-.022;
+   box(fx-.08,zF-.012,.12,.024,.024,['#9aa8a8','#7d8b8b','#6f7d7e'],fy-.022);
+  }
+  // Rear-fuselage mounted JT8D-217A engine nacelle (white top, red bottom + white stripe).
+  const nz=side*.345,ny=.455,nr=.092,nFront=-.215*L,nLen=.165*L;
+  const nSec=[[0,.86],[.08,.99],[.28,1.02],[.76,.92],[.98,.72],[.97,.54],[.70,.50]];
+  const nPt=(d,sc,a)=>[nFront-nLen*d,ny+nr*sc*Math.cos(a),nz+nr*sc*Math.sin(a)];
+  for(let i=1;i<nSec.length;i++)for(let j=0;j<20;j++){
+   const a0=j*Math.PI/10,a1=(j+1)*Math.PI/10,ca=Math.cos((a0+a1)/2);
+   const cowCol=i===1?'#d8e0e2':i<5?(ca<-.22?'#d91e26':ca<-.04?'#f5f6f3':ca<.08?'#d91e26':'#f5f6f3'):i===5?'#525f62':'#242e30';
+   face([nPt(...nSec[i-1],a0),nPt(...nSec[i],a0),nPt(...nSec[i],a1),nPt(...nSec[i-1],a1)],cowCol,3,i===1?2:3);
+  }
+  for(let j=0;j<16;j++){
+   const a0=j*Math.PI/8,a1=(j+1)*Math.PI/8;
+   face([nPt(.98,.72,a0),nPt(1.14,.52,a0),nPt(1.14,.52,a1),nPt(.98,.72,a1)],'#6d7b80',3,2);
+   face([nPt(1.04,.34,a0),[nFront-nLen*1.20,ny,nz],nPt(1.04,.34,a1)],'#4f5b5e',3,2);
+  }
+  face(Array.from({length:20},(_,j)=>nPt(.01,.85,j*Math.PI/10)),'#1e272c',3,3);
+  const rotorTarget=[];
+  const rFace=(vertices,color)=>rotorTarget.push({vertices,color,layer:3,material:3});
+  for(let j=0;j<18;j++){const a=j*Math.PI/9;rFace([nPt(-.002,.16,a),nPt(-.002,.81,a+.24),nPt(-.002,.81,a+.33)],'#5f6d71')}
+  const hub=Array.from({length:12},(_,j)=>nPt(-.012,.22,j*Math.PI/6));
+  for(let i=0;i<hub.length;i++)rFace([hub[i],hub[(i+1)%hub.length],[nFront+.034,ny,nz]],'#c5cecb');
+  f.rotors.push({mesh:rotorTarget,pivot:[nFront,ny,nz],dir:1});
+  // Horizontal pylon attaching rear engine to aft fuselage.
+  box(nFront-nLen*.85,side>0?.19:-.31,nLen*.72,.12,.042,['#cfd6d3','#aeb8b8','#8e9b9c'],ny-.020);
+  // Swept T-tail horizontal stabilizer at top of vertical fin.
+  const hRoot={z:0,le:-.462*L,te:-.522*L,y:1.225,th:.020},hTip={z:S*.195,le:-.515*L,te:-.548*L,y:1.195,th:.010};
+  const hPt=(hs,cx,cy)=>[hs.le+(hs.te-hs.le)*cx,hs.y+hs.th*cy,side*hs.z];
+  for(let j=0;j<airfoil.length;j++){
+   const a0=airfoil[j],a1=airfoil[(j+1)%airfoil.length];
+   face([hPt(hRoot,a0[0],a0[1]),hPt(hTip,a0[0],a0[1]),hPt(hTip,a1[0],a1[1]),hPt(hRoot,a1[0],a1[1])],j<4?'#e0e5df':'#a8b4b5',3,3);
+  }
+  face(airfoil.map(([cx,cy])=>hPt(hTip,cx,cy)),'#b5c2c4',3,3);
+  buildTailSurfaces(f,null,hRoot,hTip,side);
+ }
+ // Swept MD-82 vertical stabilizer (T-tail) with Far Eastern livery.
+ const vStations=[
+  {y:.560,le:-.330*L,te:-.448*L,th:.038},
+  {y:.720,le:-.368*L,te:-.464*L,th:.034},
+  {y:1.252,le:-.478*L,te:-.515*L,th:.016}
+ ];
+ const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
+ const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
+ drawLiveryFin(f,vStations,vProf,vPt,'md82');
+ buildRudderSurface(f,vStations,'md82');
+ face(vProf.map(([cx,cz])=>vPt(vStations[2],cx,cz)),f.color,3,3);
+ // T-tail bullet fairing & VHF antennas / beacons.
+ const bSec=[[-.445*L,.004],[-.465*L,.022],[-.495*L,.024],[-.528*L,.015],[-.545*L,.004]];
+ for(let i=1;i<bSec.length;i++)for(let j=0;j<10;j++){
+  const a0=j*Math.PI/5,a1=(j+1)*Math.PI/5;
+  const bp=(x,r,a)=>[x,1.225+r*Math.cos(a),r*Math.sin(a)];
+  face([bp(bSec[i-1][0],bSec[i-1][1],a0),bp(bSec[i][0],bSec[i][1],a0),bp(bSec[i][0],bSec[i][1],a1),bp(bSec[i-1][0],bSec[i-1][1],a1)],'#d91e26',3,3);
+ }
+ box(.22*L,-.004,.045,.008,.032,['#dfe4de','#b8c2c0','#9aa8a8'],.655);
+ face([[-.03*L,.665,-.018],[.02*L,.665,-.018],[.02*L,.665,.018],[-.03*L,.665,.018]],'#ff6347',3,6);
+ face([[-.02*L,.156,-.018],[.02*L,.156,-.018],[.02*L,.156,.018],[-.02*L,.156,.018]],'#ff6347',3,6);
+ f.cleanMesh=target.slice();
+ for(const r of f.rotors)target.push(...r.mesh);
+ for(const s of f.surfaces)target.push(...s.mesh);
+ function wheel(x,z,r,width){
+  const p=(a,d,scale=1)=>[x+Math.cos(a)*r*scale,r+Math.sin(a)*r*scale,z+d];
+  for(let j=0;j<12;j++){
+   const a=j*Math.PI/6,b=(j+1)*Math.PI/6;
+   face([p(a,-width),p(a,width),p(b,width),p(b,-width)],'#273032');
+   for(const sign of [-1,1]){
+    face([p(a,sign*width),p(b,sign*width),p(b,sign*width,.47),p(a,sign*width,.47)],'#364042');
+    face([p(a,sign*width,.47),p(b,sign*width,.47),[x,r,z+sign*width]],'#a3afaf');
+   }
+  }
+ }
+ for(const [x,z,r,topY] of [[L*.422,0,.040,.22],[-L*.055,-.352,.068,.24],[-L*.055,.352,.068,.24]]){
+  const startIdx=target.length;
+  box(x-.020,z-.016,.040,.032,topY-r,['#ced5d2','#a6b4b3','#829393'],r);
+  box(x-.012,z-.010,.024,.020,(topY-r)*.40,['#e6ecea','#d2dad8','#b8c2c0'],r);
+  for(const side of [-1,1])wheel(x,z+side*r*.54,r,r*.35);
+  f.gears.push({mesh:target.slice(startIdx),pivot:[x,topY,z],axis:z===0?'z':'x',dir:z===0?1:(z<0?-1:1)});
+ }
+ const result=target;target=saved;return result;
+}
 // Local X points through the nose; stations are fractions of fuselage length.
 function aircraft(f){
  if(f.model.startsWith('ATR 72'))return atr72(f);
  if(f.model==='B737-800')return b738(f);
  if(f.model==='A321-200')return a321(f);
+ if(f.model==='MD-82')return md82(f);
  const saved=target;target=[];f.rotors=[];
  const L=f.length,S=f.span,atr=f.model.startsWith('ATR 72'),boeing=f.model==='B737-800';
  const radius=atr?.20:boeing?.261:.275, axis=atr?.28:boeing?.50:.52;

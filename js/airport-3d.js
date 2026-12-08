@@ -99,7 +99,7 @@ function render(){
  const items=[...siteGroups,...apronTraffic(game.time).filter(item=>!item.name.includes('Gate 1'))];
  hits=[];
  game.planes.forEach((f,i)=>{
-  if(Math.hypot(f.position[0]-836,f.position[1]-471)>75000)return;
+  if((f.moveAfter&&f.moveAfter>game.time)||Math.hypot(f.position[0]-836,f.position[1]-471)>75000)return;
   const [x,y,z]=worldPoint(f.position);
   const leg=f.path&&f.path[0],legT=leg&&leg.duration?clamp(leg.elapsed/leg.duration,0,1):0;
   let engineRpm=0;
@@ -186,7 +186,7 @@ function render(){
  // Aircraft navigation/strobe/landing lights and touchdown tire smoke.
  for(let i=0;i<game.planes.length;i++){
   const f=game.planes[i];
-  if(Math.hypot(f.position[0]-836,f.position[1]-471)>75000)continue;
+  if((f.moveAfter&&f.moveAfter>game.time)||Math.hypot(f.position[0]-836,f.position[1]-471)>75000)continue;
   const [wx,wy,wz]=worldPoint(f.position),ca=Math.cos(f.heading),sa=Math.sin(f.heading),cb=Math.cos(f.bank||0),sb=Math.sin(f.bank||0);
   const halfSpan=flights[i].span*.5,halfLen=flights[i].length*.45;
   const pt=(lx,ly,lz)=>{const ry=ly*cb-lz*sb,rz=ly*sb+lz*cb;return project([wx+lx*ca-rz*sa,wy+ry,wz+lx*sa+rz*ca])};

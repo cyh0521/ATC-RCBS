@@ -337,6 +337,15 @@ function createAirportRenderer(surface) {
     g.stroke();
     g.fillStyle = '#00843d'; g.font = 'bold 34px "Microsoft JhengHei","Segoe UI",sans-serif'; g.textAlign = 'center';
     g.fillText('立榮航空  UNI AIR', px(0.10), y0 + 50);
+   } else if (livery === 'fat') {
+    // Far Eastern Air Transport: white upper fuselage, red belly + red/white cheatline stripes.
+    g.fillStyle = '#d91e26'; g.fillRect(0, y0 + 186, 2048, 70);
+    g.fillStyle = '#f5f6f3'; g.fillRect(0, y0 + 174, 2048, 12);
+    g.fillStyle = '#d91e26'; g.fillRect(0, y0 + 162, 2048, 12);
+    g.fillStyle = '#1b2631'; g.font = 'bold 28px "Microsoft JhengHei","Segoe UI",sans-serif'; g.textAlign = 'center';
+    g.fillText('遠東航空公司  Far Eastern Air Transport', px(0.14), y0 + 48);
+    g.font = 'bold 16px "Segoe UI",Arial,sans-serif';
+    g.fillText('B-28031', px(0.36), y0 + 150);
    } else {
     // Mandarin Airlines: white fuselage, sky-blue wave ribbon rising into royal blue tail.
     g.fillStyle = '#00449e';
@@ -359,7 +368,7 @@ function createAirportRenderer(surface) {
    for (const su of [-0.24, -0.08, 0.08, 0.24]) {
     g.beginPath(); g.moveTo(px(su), y0 + 36); g.lineTo(px(su), y0 + 220); g.stroke();
    }
-   const doors = acType === 'atr' ? [-0.224, 0.262] : acType === 'b738' ? [-0.325, 0.315] : [-0.340, -0.095, 0.160, 0.345];
+   const doors = acType === 'atr' ? [-0.224, 0.262] : acType === 'b738' ? [-0.325, 0.315] : acType === 'md82' ? [-0.180, 0.365] : [-0.340, -0.095, 0.160, 0.345];
    const doorW = acType === 'atr' ? 34 : 26;
    for (const du of doors) {
     const x0 = px(du) - doorW * 0.5, dy0 = py(0.52), dh = py(-0.25) - dy0;
@@ -367,21 +376,23 @@ function createAirportRenderer(surface) {
     g.strokeRect(x0, dy0, doorW, dh);
     g.fillStyle = '#1f3947'; g.fillRect(x0 + doorW * 0.32, dy0 + 14, doorW * 0.36, 18);
    }
-   if (acType === 'b738') {
-    for (const eu of [0.022, 0.058]) {
+   if (acType === 'b738' || acType === 'md82') {
+    const exits = acType === 'md82' ? [-0.045, -0.010] : [0.022, 0.058];
+    for (const eu of exits) {
      const ex = px(eu) - 10, ey = py(0.45);
      g.strokeStyle = '#a8382e'; g.lineWidth = 2; g.strokeRect(ex, ey, 20, 34);
      g.fillStyle = '#1f3947'; g.fillRect(ex + 4, ey + 8, 12, 16);
     }
    }
-   const winCount = acType === 'atr' ? 20 : acType === 'b738' ? 34 : 42;
-   const uStart = acType === 'atr' ? -0.19 : acType === 'b738' ? -0.295 : -0.315;
-   const uEnd = acType === 'atr' ? 0.22 : acType === 'b738' ? 0.285 : 0.315;
+   const winCount = acType === 'atr' ? 20 : acType === 'b738' ? 34 : acType === 'md82' ? 44 : 42;
+   const uStart = acType === 'atr' ? -0.19 : acType === 'b738' ? -0.295 : acType === 'md82' ? -0.220 : -0.315;
+   const uEnd = acType === 'atr' ? 0.22 : acType === 'b738' ? 0.285 : acType === 'md82' ? 0.340 : 0.315;
    const wy = py(0.42);
    for (let i = 0; i < winCount; i++) {
     const u = uStart + (uEnd - uStart) * i / (winCount - 1);
     if (doors.some(d => Math.abs(u - d) < 0.022)) continue;
     if (acType === 'b738' && (Math.abs(u - 0.022) < 0.014 || Math.abs(u - 0.058) < 0.014)) continue;
+    if (acType === 'md82' && (Math.abs(u + 0.045) < 0.014 || Math.abs(u + 0.010) < 0.014)) continue;
     const wx = px(u);
     g.fillStyle = '#8fa4ab';
     g.beginPath(); g.roundRect(wx - 7.2, wy - 10.4, 14.4, 20.8, 5.5); g.fill();
@@ -406,8 +417,8 @@ function createAirportRenderer(surface) {
   };
   if (livery === 'eva') {
    g.fillStyle = '#00843d'; g.fillRect(0, 512, 2048, 512);
-   // A321 fin mid-chord at y=778 is x=1320 (spans ~780..1860).
-   const cx = 1350, cy = 792, R = 174;
+   // A321 fin LE passes ~195px from (990, 770); R=255 clips the upper-left globe arc per 長榮尾翼.jpg.
+   const cx = 990, cy = 770, R = 255;
    g.fillStyle = '#e85a1b'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx, cy, R * 0.91, 0, Math.PI * 2); g.fill();
    g.save(); g.beginPath(); g.arc(cx, cy, R * 0.91, 0, Math.PI * 2); g.clip();
@@ -422,12 +433,22 @@ function createAirportRenderer(surface) {
    star8(cx, cy, R * 0.68, R * 0.25, '#00843d');
   } else if (livery === 'uni') {
    g.fillStyle = '#00843d'; g.fillRect(0, 512, 2048, 512);
-   // Thin white hinge separator + orange rudder zone (matches 立榮尾翼.png).
-   g.fillStyle = '#ffffff';
-   g.beginPath(); g.moveTo(1480, 1024); g.lineTo(1920, 512); g.lineTo(1950, 512); g.lineTo(1510, 1024); g.closePath(); g.fill();
+   // Thin orange trailing-edge stripe directly on green fin (no white line).
    g.fillStyle = '#e85a1b';
-   g.beginPath(); g.moveTo(1510, 1024); g.lineTo(1950, 512); g.lineTo(2048, 512); g.lineTo(2048, 1024); g.closePath(); g.fill();
+   g.beginPath(); g.moveTo(1764, 1024); g.lineTo(1996, 512); g.lineTo(2048, 512); g.lineTo(2048, 1024); g.closePath(); g.fill();
    star8(1520, 745, 145, 52, '#ffffff');
+  } else if (livery === 'fat') {
+   // Far Eastern Air Transport tail (matches 遠東尾翼.png): white base, 2 red stripes, red upper tail + bold italic FAT.
+   g.fillStyle = '#d91e26'; g.fillRect(0, 512, 2048, 512);
+   g.fillStyle = '#f5f6f3'; g.fillRect(0, 902, 2048, 122);
+   g.fillRect(0, 868, 2048, 16);
+   g.fillRect(0, 822, 2048, 28);
+   g.save();
+   g.fillStyle = '#ffffff';
+   g.font = 'italic 900 132px Georgia,"Times New Roman",serif';
+   g.textAlign = 'center'; g.textBaseline = 'middle';
+   g.fillText('F A T', 1240, 715);
+   g.restore();
   } else {
    g.fillStyle = '#00449e'; g.fillRect(0, 512, 2048, 512);
    // Both B738 (mid-chord ~1500) and ATR (mid-chord ~1560) have dorsal fins; center "m" at x=1510, y=755.

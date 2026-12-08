@@ -116,7 +116,7 @@ function destinationFor(f){
  return f.handoff?.to??f.owner;
 }
 function nextInstruction(f){
- if(game.done)return '關卡完成 · AE102、B7306 已離場交接，B7205、AE208 已停妥。';
+ if(game.done)return '關卡完成 · AE102、B7306 已離場交接，B7205、AE208、FE308 已停妥。';
  if(game.paused)return '模擬已暫停，可切席查看。';
  const h=f.handoff;
  if(h){
@@ -331,6 +331,7 @@ function updateRadarTip(){
   }
   let visDep=0,visArr=0;
   game.planes.forEach((p,i)=>{
+   if(p.moveAfter&&p.moveAfter>game.time)return;
    const b=get('strip-'+i);
    if(!b)return;
    const isDep=isDepFlight(p);
@@ -357,7 +358,7 @@ function updateRadarTip(){
    const phaseText=p.held?'原地等待':p.phase==='exit'?'由 '+p.exitName+' 脫離':p.phase==='holding'?(p.holdFix||'SPICA')+' '+(p.holdAltFt||(p.holdFix==='SANDY'?3000:4000))+'\'':phaseLabel(p);
    const tx=p.busy>game.time;
    const seatText=tx?'通話':p.handoff?(p.owner+'→'+p.handoff.to):p.owner;
-   const shortModel=p.model.replace('B737-800','B738').replace('A321-200','A321').replace('ATR 72-600','AT72');
+   const shortModel=p.model.replace('B737-800','B738').replace('A321-200','A321').replace('ATR 72-600','AT72').replace('MD-82','MD82');
    const shortRoute=isDep?'松山 TSA':'高雄 KHH';
    const fixText=isDep
     ?(p.holdName?(p.rwy||'06')+'/'+p.holdName:(p.rwy?'RWY '+p.rwy:'CUBON 1A'))
@@ -535,6 +536,7 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem}){
  if(showPlanes){
   const smrPlanes=[];
   game.planes.forEach((p,i)=>{
+   if(p.moveAfter&&p.moveAfter>game.time)return;
    const [px0,py0,pz0]=p.position;
    if(px0<-200||px0>1900||py0<100||py0>720)return;
    const [x,y]=sp([px0,py0]);
@@ -724,6 +726,7 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem})
  if(showPlanes){
   const tmaPlanes=[];
   game.planes.forEach((p,i)=>{
+   if(p.moveAfter&&p.moveAfter>game.time)return;
    if(!['arrival','holding','approach','missed','air'].includes(p.phase)&&!(p.phase==='departed'&&p.path.length))return;
    const pos=radarPoint(...p.position),[x,y]=px(pos);
    if(x<0||x>w||y<0||y>h)return;
