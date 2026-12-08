@@ -39,9 +39,6 @@ button:disabled{opacity:.45;cursor:default}
 .status.rwy-open{background:rgba(24,88,68,.88);border-color:#4ade80;color:#dcfce7;box-shadow:0 0 8px rgba(74,222,128,.35)}
 .status.rwy-app{background:rgba(110,76,20,.9);border-color:#fbbf24;color:#fef3c7;box-shadow:0 0 8px rgba(251,191,36,.35)}
 .status.rwy-busy{background:rgba(118,32,26,.92);border-color:#f87171;color:#fee2e2;box-shadow:0 0 8px rgba(248,113,113,.4)}
-.eff{display:inline-flex;align-items:center;gap:6px;font:600 11px Consolas,"Microsoft JhengHei",system-ui;color:#b8d6cd;white-space:nowrap}
-.eff-bar{width:54px;height:5px;background:#1a3236;border-radius:3px;overflow:hidden}
-.eff-fill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4eb89a,#7bf0c2);transition:width .3s ease}
 .score-pill{display:inline-flex;align-items:center;gap:3px;padding:0 2px;background:transparent;border:none;border-radius:0;font:700 12px Consolas,"Microsoft JhengHei",system-ui;color:#ffd891;white-space:nowrap}
 .bar-lbl{font:600 11px "Microsoft JhengHei",system-ui;color:#8eb0a7;white-space:nowrap}
 .tools{display:flex;align-items:center;gap:6px;color:#c1d5cd;font-size:12px}
@@ -81,24 +78,41 @@ button:disabled{opacity:.45;cursor:default}
 .btn-primary{background:linear-gradient(#257054,#19523d);border-color:#54c497;color:#fff;font-weight:700;padding:8px 18px}
 .btn-primary:hover{background:linear-gradient(#2d8766,#1f664c)}
 
-/* Style C: Eurocat / Phosphor Green Radar Card (top-left) */
-.radar-panel{position:relative;width:100%;display:flex;flex-direction:column;border-radius:6px;overflow:hidden;background:rgba(5,20,12,.9);border:1px solid rgba(52,211,153,.42);box-shadow:none}
-.radar-panel.active{border-color:rgba(74,222,128,.82);box-shadow:0 0 0 1px rgba(74,222,128,.25)}
-.radar-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;padding:5px 8px;background:rgba(4,16,9,.65);border-bottom:1px solid rgba(52,211,153,.22);font-size:11px}
-.radar-head strong{color:#6ee7b7;font:700 11px Consolas,monospace;letter-spacing:.4px;white-space:nowrap}
+/* Teal Glass modern radar card (top-left) */
+.radar-panel{position:relative;width:100%;display:flex;flex-direction:column;border-radius:6px;overflow:visible;background:rgba(18,42,50,.85);border:1px solid rgba(91,163,156,.42);box-shadow:none}
+.radar-panel.active{border-color:rgba(94,234,212,.82);box-shadow:none}
+.radar-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;padding:6px 9px;background:rgba(22,52,61,.92);border-bottom:1px solid rgba(91,163,156,.25);border-radius:5px 5px 0 0;font-size:11px}
+.radar-head strong{color:#d9f2ec;font:700 11px Consolas,"Microsoft JhengHei",system-ui;letter-spacing:.4px;white-space:nowrap}
 .radar-tools{display:flex;align-items:center;gap:2px}
-.radar-tools button{display:inline-flex;align-items:center;gap:4px;padding:2px 5px;font:600 10px Consolas,system-ui;white-space:nowrap;background:transparent;border:none;border-radius:4px;color:#6ee7b7}
-.radar-tools button:hover{background:rgba(52,211,153,.14);color:#d1fae5}
-.radar-tools button[aria-pressed=true]{background:rgba(52,211,153,.18);color:#ecfdf5}
+.radar-tools button{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;font:600 10px Consolas,system-ui;white-space:nowrap;background:transparent;border:none;border-radius:4px;color:#8fd4c6}
+.radar-tools button:hover{background:rgba(94,234,212,.14);color:#ecfdf5}
+.radar-tools button[aria-pressed=true]{background:rgba(94,234,212,.18);color:#e6fbf6}
 .radar-tools svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.led{width:6px;height:6px;border-radius:50%;background:#1e4d35;transition:background .2s,box-shadow .2s}
-button[aria-pressed=true] .led{background:#4ade80;box-shadow:0 0 6px #4ade80aa}
-#radar-mode[aria-pressed=true] .led{background:#ffd166;box-shadow:0 0 6px #ffd166aa}
+.led{width:6px;height:6px;border-radius:50%;background:#2b5760;transition:background .2s}
+button[aria-pressed=true] .led{background:#5eead4;box-shadow:none}
+#radar-mode[aria-pressed=true] .led,#big-radar-mode[aria-pressed=true] .led{background:#ffd166;box-shadow:none}
 button:disabled .led{opacity:.35;box-shadow:none}
-#radar-view{display:block;width:100%;height:clamp(165px,24vh,230px);cursor:pointer;background:radial-gradient(circle at center,#071910 0%,#04110a 100%)}
+#radar-view{display:block;width:100%;height:clamp(230px,30vh,290px);border-radius:0 0 5px 5px;cursor:pointer;background:#122a32}
 .radar-panel.folded #radar-view{display:none}
-.radar-tip{position:absolute;z-index:40;pointer-events:none;display:none;min-width:170px;padding:7px 9px;background:#061a10f5;border:1px solid #4ade80;border-radius:7px;font:12px/1.45 system-ui,"Microsoft JhengHei",sans-serif;color:#dcfce7;box-shadow:0 6px 18px #00000088}
-.radar-tip strong{color:#ffd891;font:700 12px Consolas,system-ui}
+.radar-tip{position:absolute;left:calc(100% + 8px);bottom:0;z-index:40;pointer-events:none;display:none;min-width:195px;max-width:260px;padding:8px 10px;background:rgba(16,40,48,.96);border:1px solid rgba(94,234,212,.5);border-radius:6px;font:12px/1.45 system-ui,"Microsoft JhengHei",sans-serif;color:#d9f2ec;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.radar-tip strong{color:#ffd166;font:700 12px Consolas,system-ui}
+.radar-modal-card{width:min(720px,94vw);background:#10262e;border-color:rgba(91,163,156,.45);gap:10px;padding:14px 16px}
+.radar-modal-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:600 12px "Microsoft JhengHei",system-ui;color:#b8e6dc}
+.radar-chk{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+.radar-chk:has(input:disabled){opacity:.4;cursor:default}
+.radar-chk input{accent-color:#5eead4;width:14px;height:14px;cursor:pointer}
+.radar-chk input:disabled{cursor:default}
+#big-radar-mode{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;font:600 11px Consolas,system-ui}
+.radar-big-wrap{position:relative;width:100%}
+#radar-big-view{display:block;width:100%;height:min(500px,64dvh);border-radius:5px;border:1px solid rgba(91,163,156,.3);background:#122a32;cursor:pointer}
+.radar-route-legend{position:absolute;left:10px;bottom:26px;z-index:5;display:flex;flex-direction:column;gap:3px;padding:0;background:transparent;border:none;font:10.5px/1.25 Consolas,"Microsoft JhengHei",sans-serif;color:#d9f2ec;text-shadow:0 1px 3px rgba(0,0,0,.85);max-width:calc(100% - 20px)}
+.radar-route-legend.hidden{display:none}
+.rleg-row{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;white-space:nowrap}
+.rleg-row input{margin:0;width:12px;height:12px;accent-color:#5eead4;cursor:pointer;flex-shrink:0}
+.rleg-swatch{width:14px;height:0;border-top:2px dashed #5eead4;flex-shrink:0}
+.rleg-name{font-weight:700;min-width:74px;color:#e6fbf6}
+.rleg-seq{color:#8fd4c6;font-size:10px;overflow:hidden;text-overflow:ellipsis}
+.radar-big-info{min-height:18px;font:12px/1.3 Consolas,"Microsoft JhengHei",sans-serif;color:#8fd4c6}
 
 /* View bar inside topbar (boxless) */
 .view-bar{display:inline-flex;align-items:center;gap:3px;padding:0;background:transparent;border:none;border-radius:0}
@@ -117,13 +131,11 @@ button:disabled .led{opacity:.35;box-shadow:none}
 .strip-col-list{display:flex;flex-direction:column;gap:4px;min-width:0}
 .strip{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.7fr) minmax(0,1.18fr);width:100%;height:40px;align-items:stretch;padding:0;border:none;border-left:4px solid #0284c7;border-radius:3px;position:relative;overflow:hidden;text-align:left;box-shadow:none;transition:opacity .35s ease,transform .35s cubic-bezier(.4,0,1,1),background .15s ease,border-color .15s ease}
 .strip.retiring{opacity:0;transform:translateX(-28px);pointer-events:none}
-.strip.dep{background:#dce8f2;color:#0f172a;border-left-color:#0284c7}
-.strip.arr{background:#fef3c7;color:#1e1b18;border-left-color:#d97706}
+.strip.dep{background:rgba(220,232,242,.82);color:#0f172a;border-left-color:#0284c7}
+.strip.arr{background:rgba(254,243,199,.82);color:#1e1b18;border-left-color:#d97706}
 .strip:hover{filter:brightness(1.03)}
-.strip.dep[aria-pressed=true]{background:#c5ddf0;border-left-width:6px;border-left-color:#0369a1}
-.strip.arr[aria-pressed=true]{background:#fde68a;border-left-width:6px;border-left-color:#b45309}
-.strip.alert.dep{background:#dbeafe}
-.strip.alert.arr{background:#fef08a}
+.strip.dep[aria-pressed=true]{background:rgba(224,239,250,.94);border-left-color:#0369a1}
+.strip.arr[aria-pressed=true]{background:rgba(253,230,138,.92);border-left-color:#b45309}
 .efsts-cell{display:flex;flex-direction:column;justify-content:center;padding:4px 6px 5px;min-width:0}
 .efsts-call{border-right:1px solid rgba(15,23,42,.15)}
 .efsts-fix{border-right:1px solid rgba(15,23,42,.15);align-items:center;text-align:center}
@@ -138,7 +150,8 @@ button:disabled .led{opacity:.35;box-shadow:none}
 .strip-phase{font:700 11.5px/1.2 "Microsoft JhengHei",system-ui;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .strip-seat{font:800 10px/1 Consolas,system-ui;padding:2px 5px;border-radius:2px;white-space:nowrap;flex-shrink:0}
 .strip-seat.s-GND{background:#065f46;color:#d1fae5}.strip-seat.s-TWR{background:#9f1239;color:#ffe4e6}.strip-seat.s-APP{background:#4c1d95;color:#ede9fe}
-.strip.alert .strip-seat{background:#b91c1c;color:#fef2f2}
+.strip.alert .strip-seat{animation:seat-blink 1s ease-in-out infinite}
+@keyframes seat-blink{0%,100%{opacity:1}50%{opacity:.4}}
 .strip.talking .strip-seat{background:#0369a1;color:#e0f2fe}
 .strip-track{position:absolute;left:0;right:0;bottom:0;height:2.5px;background:rgba(15,23,42,.12);overflow:hidden}
 .strip-fill{display:block;height:100%;transition:width .25s ease}
@@ -151,7 +164,7 @@ button:disabled .led{opacity:.35;box-shadow:none}
 .ch-row.active .mq-track{opacity:1}
 .mq-text{display:inline-block;font:13px/1 system-ui,"Microsoft JhengHei",sans-serif;color:#e6f5f0;white-space:nowrap;will-change:transform}
 .ch{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;min-width:40px;height:26px;font:700 11px/1 Consolas,system-ui;padding:0 6px;border-radius:4px;letter-spacing:.2px}
-.ch-GND{background:#1f4a3c;color:#8ee0be}.ch-TWR{background:#5c2635;color:#ffa6bc}.ch-APP{background:#3d325c;color:#c9b8ff}.ch-ACFT{background:#1a4f6e;color:#7ed8ff}.ch-ATIS{background:#4a3b18;color:#ffd980}
+.ch-GND{background:#1f4a3c;color:#8ee0be}.ch-TWR{background:#5c2635;color:#ffa6bc}.ch-APP{background:#3d325c;color:#c9b8ff}.ch-ATIS{background:#4a3b18;color:#ffd980}
 .lang-bar{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:4px;background:rgba(12,24,28,.84);border:1px solid rgba(129,201,180,.24);pointer-events:auto}
 .lang-lbl{font:700 10px/1 Consolas,system-ui;color:#8eb0a7;padding:0 5px;letter-spacing:.4px}
 .lang-bar button{padding:3px 8px;font:700 10.5px/1 Consolas,system-ui;border:none;border-radius:3px;background:transparent;color:#8eb0a7;letter-spacing:.4px}
@@ -159,7 +172,8 @@ button:disabled .led{opacity:.35;box-shadow:none}
 .lang-bar button[aria-pressed=true]{background:#25544d;color:#eefbf6}
 
 /* Boxless clearance buttons docked to the right of the selected strip */
-.action-list{position:absolute;left:calc(100% + 14px);top:0;z-index:30;display:flex;flex-wrap:wrap;gap:5px;align-items:center;width:max-content;max-width:min(460px,calc(100vw - 368px));padding:0;background:transparent;border:none;box-shadow:none;transition:top .15s ease}
+.action-list{position:absolute;left:calc(100% + 14px);top:0;z-index:30;display:grid;grid-template-columns:repeat(2,max-content);gap:5px;align-items:stretch;width:max-content;max-width:none;padding:0;background:transparent;border:none;box-shadow:none;transition:top .15s ease}
+.action-list.cols-4{grid-template-columns:repeat(4,max-content)}
 .action-list::before{content:"";position:absolute;left:-10px;top:6px;width:2px;height:28px;border-radius:1px;background:rgba(255,255,255,.35);box-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none}
 .action-list::after{content:"";position:absolute;left:-7px;top:14px;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:6px solid #ffd891;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65));pointer-events:none}
 .action-list:empty{display:none}
@@ -188,7 +202,7 @@ button:disabled .led{opacity:.35;box-shadow:none}
 
 @media(max-width:1080px){
  .hud-left{width:250px}
- #radar-view{height:190px}
+ #radar-view{height:220px}
  .action-list{max-width:min(420px,calc(100vw - 290px))}
 }
 @media(max-width:768px){
@@ -199,6 +213,7 @@ button:disabled .led{opacity:.35;box-shadow:none}
  .sep{display:none}
  .hud-left{width:100%;gap:5px}
  #radar-view{height:clamp(120px,18dvh,160px)}
+ .radar-tip{left:auto;right:6px;bottom:6px}
  .strip{height:36px}
  .action-list{position:static;width:100%;max-width:100%;margin-top:4px;gap:4px}
  .action-list::before,.action-list::after{display:none}
@@ -235,7 +250,7 @@ button:disabled .led{opacity:.35;box-shadow:none}
  <div class="radar-head">
   <strong id="radar-title">終端雷達 · KINMEN TMA</strong>
   <div class="radar-tools">
-   <button id="radar-nav" aria-pressed="true" title="顯示或隱藏航路與定位點"><span class="led" aria-hidden="true"></span><svg viewBox="0 0 16 16"><circle cx="3" cy="12" r="1.5"/><circle cx="13" cy="4" r="1.5"/><path d="M4.2 10.8L7.5 7.5M9.5 6.5L11.8 5.2" stroke-dasharray="2 2"/></svg>航路</button>
+   <button id="radar-expand" title="放大檢視完整雷達圖" aria-label="放大檢視完整雷達圖"><svg viewBox="0 0 16 16"><path d="M10 2h4v4M14 2l-4.5 4.5M6 14H2v-4M2 14l4.5-4.5"/></svg></button>
    <button id="radar-mode" aria-pressed="false" title="切換 TMA 與機場地面雷達"><span class="led" aria-hidden="true"></span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 8l3.5-3.5M8 2.5v2M13.5 8h-2"/></svg>地面</button>
    <button id="radar-fold" title="收合或展開雷達視窗">收合</button>
   </div>
@@ -259,7 +274,6 @@ button:disabled .led{opacity:.35;box-shadow:none}
   <span id="rwy-06" class="status rwy-open" title="RWY 06 (063°)">06</span>
   <span id="rwy-24" class="status" title="RWY 24 (243°)">24</span>
  </span>
- <span class="eff" title="塔台管制效率">效率 <span class="eff-bar"><span class="eff-fill" id="eff-fill"></span></span> <strong id="eff-val">100%</strong></span>
  <span class="score-pill" title="管制績效分數"><span id="score-val">0</span> pts</span>
  <span class="sep" aria-hidden="true"></span>
  <div id="views" class="view-bar" role="group" aria-label="視角切換">
@@ -288,7 +302,6 @@ button:disabled .led{opacity:.35;box-shadow:none}
    <div class="ch-row"><span class="ch ch-TWR">TWR</span><div class="mq-track"><span class="mq-text" id="ch-msg-TWR">—</span></div></div>
    <div class="ch-row"><span class="ch ch-GND">GND</span><div class="mq-track"><span class="mq-text" id="ch-msg-GND">—</span></div></div>
    <div class="ch-row"><span class="ch ch-APP">APP</span><div class="mq-track"><span class="mq-text" id="ch-msg-APP">—</span></div></div>
-   <div class="ch-row"><span class="ch ch-ACFT" title="航機 (Aircraft)">A/C</span><div class="mq-track"><span class="mq-text" id="ch-msg-ACFT">—</span></div></div>
   </section>
   <div class="lang-bar" id="lang-bar" role="group" aria-label="無線電語言切換">
    <button id="lang-zh" aria-pressed="true" title="切換為中文航管通話">CH</button>
@@ -310,9 +323,9 @@ button:disabled .led{opacity:.35;box-shadow:none}
   </div>
   <div class="brief-flights">
    <div class="brief-row"><strong>NB102 · B737-800</strong><span>2 號機位 → 台北松山 (TSA)</span></div>
-   <div class="brief-row arr"><strong>NB205 · A321-200</strong><span>高雄小港 (KHH) → CUBON 1C 進場</span></div>
+   <div class="brief-row arr"><strong>NB205 · A321-200</strong><span>高雄 (KHH) → CUBON 1C 進場</span></div>
    <div class="brief-row"><strong>NB306 · ATR 72-600</strong><span>東遠端機坪 → 台北松山 (TSA)</span></div>
-   <div class="brief-row arr"><strong>NB208 · B737-800</strong><span>高雄小港 (KHH) → CUBON 1C 進場</span></div>
+   <div class="brief-row arr"><strong>NB208 · B737-800</strong><span>高雄 (KHH) → CUBON 1C 進場</span></div>
   </div>
   <div style="font-size:12px;color:#a8cdc3;line-height:1.5">點選 3D 畫面航機標籤、雷達或下方管制條即可切換管制。兩班共用單跑道且需回滑，請留意進場剩餘時間與地面間隔；可隨時於上方切換氣象與 1x–4x 倍率。</div>
   <div class="modal-actions"><button id="start-shift" class="btn-primary">開始執勤</button></div>
@@ -344,13 +357,39 @@ button:disabled .led{opacity:.35;box-shadow:none}
  </div>
 </div>
 
+<div id="radar-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="radar-modal-title">
+ <div class="modal-card radar-modal-card">
+  <div class="modal-head">
+   <h2 id="radar-modal-title">終端雷達放大檢視 · KINMEN TMA</h2>
+   <div class="radar-modal-tools">
+    <button id="big-radar-mode" aria-pressed="false" title="切換 TMA 與機場地面雷達"><span class="led" aria-hidden="true"></span>地面</button>
+    <label class="radar-chk"><input type="checkbox" id="big-show-routes" checked>航路</label>
+    <label class="radar-chk"><input type="checkbox" id="big-show-fixes" checked>航點</label>
+    <label class="radar-chk"><input type="checkbox" id="big-show-planes" checked>航班</label>
+    <button id="radar-close" title="關閉放大雷達">關閉</button>
+   </div>
+  </div>
+  <div class="radar-big-wrap">
+   <canvas id="radar-big-view" aria-label="放大終端雷達圖"></canvas>
+   <div class="radar-route-legend" id="radar-route-legend">
+    <label class="rleg-row"><input type="checkbox" id="rt-arr06" checked><span class="rleg-swatch" style="border-color:#5eead4"></span><span class="rleg-name">ILS 06 進場</span><span class="rleg-seq">CUBON→SPICA→SKIRT→06</span></label>
+    <label class="rleg-row"><input type="checkbox" id="rt-arr24" checked><span class="rleg-swatch" style="border-color:#38bdf8"></span><span class="rleg-name">ILS 24 進場</span><span class="rleg-seq">CUBON→POSTY→MELOG→INDOK→24</span></label>
+    <label class="rleg-row"><input type="checkbox" id="rt-dep06" checked><span class="rleg-swatch" style="border-color:#fbbf24"></span><span class="rleg-name">RWY 06 離場</span><span class="rleg-seq">06→BS001→INDIA→CUBON</span></label>
+    <label class="rleg-row"><input type="checkbox" id="rt-dep24" checked><span class="rleg-swatch" style="border-color:#fb923c"></span><span class="rleg-name">RWY 24 離場</span><span class="rleg-seq">24→BS002→SANDY→CUBON</span></label>
+    <label class="rleg-row"><input type="checkbox" id="rt-ga06" checked><span class="rleg-swatch" style="border-color:#fb7185"></span><span class="rleg-name">RWY 06 重飛</span><span class="rleg-seq">SANDY→SPICA→SKIRT→06</span></label>
+    <label class="rleg-row"><input type="checkbox" id="rt-ga24" checked><span class="rleg-swatch" style="border-color:#c084fc"></span><span class="rleg-name">RWY 24 重飛</span><span class="rleg-seq">SANDY→AMTIK→MELOG→INDOK→24</span></label>
+   </div>
+  </div>
+  <div class="radar-big-info" id="radar-big-info">點選航機可切換管制，滑鼠移至目標可檢視高度與席位。</div>
+ </div>
+</div>
+
 <div id="result-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="res-title">
  <div class="modal-card">
   <div class="modal-head"><h2 id="res-title">班後結算評價 · RCBS 塔台</h2><span class="modal-badge">SHIFT COMPLETE</span></div>
   <div class="rank-badge"><div class="rank-letter" id="res-rank">S</div><div class="rank-sub" id="res-comment">完美調度，零失誤！</div></div>
-  <div class="modal-grid">
+  <div class="modal-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
    <div class="stat-box"><span>總分</span><strong id="res-score">0 pts</strong></div>
-   <div class="stat-box"><span>管制效率</span><strong id="res-eff">100%</strong></div>
    <div class="stat-box"><span>執勤用時</span><strong id="res-time">00:00</strong></div>
    <div class="stat-box"><span>重飛次數</span><strong id="res-misses">0 次</strong></div>
   </div>

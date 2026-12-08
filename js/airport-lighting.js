@@ -27,8 +27,8 @@ function createAirportRenderer(surface) {
  const shadowSize = Math.min(2048, renderer.capabilities.maxTextureSize || 2048);
  sunLight.shadow.mapSize.width = shadowSize;
  sunLight.shadow.mapSize.height = shadowSize;
- sunLight.shadow.bias = -0.0002;
- sunLight.shadow.normalBias = 0.008;
+ sunLight.shadow.bias = -0.0012;
+ sunLight.shadow.normalBias = 0.03;
  sunLight.shadow.camera.near = 50;
  sunLight.shadow.camera.far = 3200;
  scene.add(sunLight);
@@ -274,8 +274,11 @@ function createAirportRenderer(surface) {
   5: runwayMat,
   6: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
   7: terrainMat,
-  8: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  8: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
  };
+ terrainMat.polygonOffset = true;
+ terrainMat.polygonOffsetFactor = 1;
+ terrainMat.polygonOffsetUnits = 1;
  const apronLights = [[-45, 5, -24], [0, 5, -24], [55, 5, -24]].map(([x, y, z]) => {
   const pl = new THREE.PointLight(0xffe6b3, 0, 95, 1.4);
   pl.position.set(x, y, z);
@@ -346,7 +349,8 @@ function createAirportRenderer(surface) {
    const mat = materials[m] || materials[0];
    const obj = new THREE.Mesh(geo, mat);
    obj.userData.origMat = mat;
-   obj.castShadow = m !== 4 && m !== 5 && m !== 6 && m !== 7;
+   const isFlatGround = polys.every(p => p.vertices.every(v => v[1] < 0.35));
+   obj.castShadow = !isFlatGround && m !== 4 && m !== 5 && m !== 6 && m !== 7;
    obj.receiveShadow = m !== 6;
    group.add(obj);
   }
@@ -422,7 +426,7 @@ function createAirportRenderer(surface) {
   const vx = 2 * scale / w, vy = 2 * scale / h;
   const projM = threeCam.projectionMatrix;
   if (k > 0) {
-   const nearD = Math.max(1.2, Math.min(8.0, 0.035 / k)), farD = 12000;
+   const nearD = Math.max(2.0, Math.min(12.0, 0.05 / k)), farD = 6500;
    const A = (farD + nearD) / (farD - nearD), B = (-2 * nearD * farD) / (farD - nearD);
    projM.set(
     vx, 0, 0, 0,
@@ -441,8 +445,8 @@ function createAirportRenderer(surface) {
   threeCam.projectionMatrixInverse.copy(projM).invert();
 
   // Stabilized directional shadow frustum (quantized reach + texel snapping).
-  let reach = 215, sx = 0, sz = 0;
-  if (cam.tracking) {
+  let reach = 256, sx = 0, sz = 0;
+  if (cam.tracking && cam.viewMode !== 2) {
    const rawReach = Math.max(96, w / scale, h / (scale * Math.sin(Math.max(0.2, cam.pitch))));
    reach = Math.min(512, Math.pow(2, Math.ceil(Math.log2(rawReach))));
    const texel = (2 * reach) / shadowSize;

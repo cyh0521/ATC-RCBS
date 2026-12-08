@@ -1,8 +1,8 @@
 const simClock=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');
 const wallClock=t=>{const m=9*60+20+Math.floor(t/60);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
-const uiCache=new Map(),radarTrails=new Map();
+const uiCache=new Map(),radarTagOffset=new Map();
 let soundOn=true,atcLang='zh',audioCtx=null,lastEventCount=0,lastMarqueeIdx=0,lastScoreCount=0,lastAlertMsg='',resultShown=false,previewRoute=null,savedViewBeforeHold=null,wasPausedBeforeTools=false;
-const marqueeQueue={TWR:[],GND:[],APP:[],ACFT:[]},marqueePlaying={TWR:false,GND:false,APP:false,ACFT:false},marqueeHideTimer={TWR:null,GND:null,APP:null,ACFT:null};
+const marqueeQueue={TWR:[],GND:[],APP:[]},marqueePlaying={TWR:false,GND:false,APP:false},marqueeHideTimer={TWR:null,GND:null,APP:null};
 let atisBarTimer=null;
 function showAtisBar(text,durSec){
  const bar=get('atis-bar'),el=get('atis-bar-msg');
@@ -50,20 +50,45 @@ function playNextMarquee(ch){
  if(anim)anim.onfinish=finish;
  else finish();
 }
-function placeRadarTag(rCtx,x,y,w,h,vx,vy,id){
+function placeRadarTag(rCtx,x,y,w,h,vx,vy,id,symbols=[],placed=[],tagMem=radarTagOffset){
  rCtx.font='bold 11px Consolas,monospace';
  const tw=rCtx.measureText(id).width+2;
- const candidates=[[x+12,y-10],[x-12-tw,y-10],[x+12,y+14],[x-12-tw,y+14]];
- const score=([bx,by])=>{
-  if(bx<6||bx+tw>w-6||by-11<6||by+6>h-18)return 1e9;
-  const cx=bx+tw/2,cy=by;
+ const boxOf=(bx,by)=>[bx-2,by-10,bx+tw+2,by+3];
+ const hitsRect=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+ const candidates=[];
+ const rings=[
+  [12,-10],[-(12+tw),-10],[12,15],[-(12+tw),15],
+  [-tw/2,-16],[-tw/2,20],[15,3],[-(15+tw),3],
+  [22,-16],[-(22+tw),-16],[22,20],[-(22+tw),20],
+  [30,-10],[-(30+tw),-10],[30,15],[-(30+tw),15]
+ ];
+ const prev=tagMem.get(id);
+ for(let idx=0;idx<rings.length;idx++){
+  const [dx,dy]=rings[idx];
+  candidates.push({bx:x+dx,by:y+dy,idx});
+ }
+ const score=({bx,by,idx})=>{
+  if(bx<4||bx+tw>w-4||by-11<4||by+3>h-18)return 1e9;
+  const r=boxOf(bx,by);
+  let pen=0;
+  for(const s of symbols){
+   if(hitsRect(r,[s.x-10,s.y-10,s.x+10,s.y+10]))pen+=1e6;
+  }
+  for(const p of placed){
+   if(hitsRect(r,p))pen+=1e4;
+  }
+  const cx=bx+tw/2,cy=by-3;
   const distSym=Math.hypot(cx-x,cy-y);
   const dotVec=vx||vy?(cx-x)*vx+(cy-y)*vy:0;
-  return (dotVec>0?40:0)-distSym;
+  const sticky=prev===idx?-32:0;
+  return pen+Math.max(0,dotVec)*.6+distSym+sticky;
  };
  candidates.sort((a,b)=>score(a)-score(b));
- const [bx,by]=candidates[0];
- return [clamp(bx,6,Math.max(6,w-tw-6)),clamp(by,14,Math.max(14,h-20)),tw];
+ const best=candidates[0];
+ tagMem.set(id,best.idx);
+ const fx=clamp(best.bx,4,Math.max(4,w-tw-4)),fy=clamp(best.by,13,Math.max(13,h-19));
+ placed.push(boxOf(fx,fy));
+ return [fx,fy,tw];
 }
 function previewLegsFor(f,key){
  if(!f||f.position[2]*sceneFeet>=50)return null;
@@ -113,15 +138,16 @@ function restartSession(){
  if(game.events[0]?.who==='ATIS')game.events[0].text=game.lastAtisText;
  game.rate=Number(get('rate')?.value||1);
  game.setWeather(get('weather')?.value||'morning');
- Object.assign(camera,planView);savedViewBeforeHold=null;previous=null;uiCache.clear();radarTrails.clear();
+ Object.assign(camera,planView);savedViewBeforeHold=null;previous=null;uiCache.clear();radarTagOffset.clear();
  lastEventCount=game.events.length;lastMarqueeIdx=0;lastScoreCount=0;lastAlertMsg='';resultShown=false;
  get('result-modal')?.classList.remove('show');
  get('tools-modal')?.classList.remove('show');
+ get('radar-modal')?.classList.remove('show');
  get('alert-banner')?.classList.remove('show');
  if(get('score-toast'))get('score-toast').replaceChildren();
  game.planes.forEach((_,i)=>{const b=get('strip-'+i);if(b){b.classList.remove('retiring');b.dataset.retired='';b.dataset.shown='';b.style.display=''}});
  clearTimeout(atisBarTimer);atisBarTimer=null;get('atis-bar')?.classList.remove('show');if(get('atis-bar-msg'))get('atis-bar-msg').textContent='';
- for(const ch of ['TWR','GND','APP','ACFT']){clearTimeout(marqueeHideTimer[ch]);marqueeHideTimer[ch]=null;marqueeQueue[ch].length=0;marqueePlaying[ch]=false;const el=get('ch-msg-'+ch);if(el){el.closest('.ch-row')?.classList.remove('active');el.getAnimations?.().forEach(a=>a.cancel());el.style.transform='';el.textContent=''}}
+ for(const ch of ['TWR','GND','APP']){clearTimeout(marqueeHideTimer[ch]);marqueeHideTimer[ch]=null;marqueeQueue[ch].length=0;marqueePlaying[ch]=false;const el=get('ch-msg-'+ch);if(el){el.closest('.ch-row')?.classList.remove('active');el.getAnimations?.().forEach(a=>a.cancel());el.style.transform='';el.textContent=''}}
  render();
 }
 function isDepFlight(p){
@@ -129,7 +155,7 @@ function isDepFlight(p){
 }
 function initConsole(){
  game.planes.forEach((f,i)=>{
-  const b=document.createElement('button');b.id='strip-'+i;b.onpointerdown=()=>select(i);b.onclick=()=>select(i);
+  const b=document.createElement('button');b.id='strip-'+i;b.onclick=()=>select(i);
   (get(isDepFlight(f)?'roster-dep':'roster-arr')||get('roster'))?.append(b);
  });
  if(get('briefing-modal')?.classList.contains('show'))game.paused=true;
@@ -159,7 +185,7 @@ function initConsole(){
  });
  get('tools-close')?.addEventListener('click',closeTools);
  toolsModal?.addEventListener('click',e=>{if(e.target===toolsModal)closeTools();});
- window.addEventListener('keydown',e=>{if(e.key==='Escape')closeTools();});
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTools();get('radar-modal')?.classList.remove('show');}});
  if(get('sound'))get('sound').onclick=()=>{soundOn=!soundOn;get('sound').setAttribute('aria-pressed',soundOn);get('sound').textContent=soundOn?'音效開':'靜音';if(soundOn)ping(660,.06)};
  const setAtcLang=lang=>{
   atcLang=lang==='en'?'en':'zh';
@@ -176,13 +202,58 @@ function initConsole(){
   rc.onpointermove=e=>{const r=rc.getBoundingClientRect();radarHover={x:e.clientX-r.left,y:e.clientY-r.top};updateRadarTip()};
   rc.onpointerleave=()=>{radarHover=null;updateRadarTip()};
  }
- const rNav=get('radar-nav'),rMode=get('radar-mode'),rTitle=get('radar-title'),rFold=get('radar-fold');
- if(rNav)rNav.onclick=()=>{radarShowNav=!radarShowNav;rNav.setAttribute('aria-pressed',radarShowNav);drawRadar()};
+ const rExpand=get('radar-expand'),rMode=get('radar-mode'),rTitle=get('radar-title'),rFold=get('radar-fold');
+ const rModal=get('radar-modal'),rClose=get('radar-close'),rBig=get('radar-big-view'),rBigInfo=get('radar-big-info'),rBigMode=get('big-radar-mode'),rBigTitle=get('radar-modal-title'),rLeg=get('radar-route-legend');
+ const routeIds=['rt-arr06','rt-arr24','rt-dep06','rt-dep24','rt-ga06','rt-ga24'];
+ const syncBigModeUi=()=>{
+  const smr=bigRadarMode==='smr';
+  rBigMode?.setAttribute('aria-pressed',smr);
+  if(rBigTitle)rBigTitle.textContent=smr?'地面雷達放大檢視 · RCBS SMR':'終端雷達放大檢視 · KINMEN TMA';
+  if(get('big-show-routes'))get('big-show-routes').disabled=smr;
+  if(get('big-show-fixes'))get('big-show-fixes').disabled=smr;
+  rLeg?.classList.toggle('hidden',smr);
+ };
+ const updateBigInfo=()=>{
+  if(!rBigInfo)return;
+  if(!bigRadarHover){rBigInfo.textContent='點選航機可切換管制，滑鼠移至目標可檢視高度與席位。';return}
+  const hit=bigRadarHits.find(h=>Math.hypot(h.x-bigRadarHover.x,h.y-bigRadarHover.y)<22);
+  if(!hit){rBigInfo.textContent='點選航機可切換管制，滑鼠移至目標可檢視高度與席位。';if(rBig)rBig.style.cursor='default';return}
+  if(rBig)rBig.style.cursor='pointer';
+  const p=game.planes[hit.i],altText=hit.altFt<50?'地面 (GND)':hit.altFt+' ft (A'+hit.code+')';
+  rBigInfo.textContent=`${p.id} · ${p.model} ｜ ${p.airline} ${p.route} ｜ 高度：${altText} ｜ 席位：${p.owner}${p.handoff?'→'+p.handoff.to:''} · ${phaseLabel(p)}`;
+ };
+ if(rExpand)rExpand.onclick=()=>{bigRadarMode=radarMode;syncBigModeUi();rModal?.classList.add('show');drawRadar();};
+ if(rBigMode)rBigMode.onclick=()=>{bigRadarMode=bigRadarMode==='tma'?'smr':'tma';syncBigModeUi();drawRadar();};
+ if(rClose)rClose.onclick=()=>rModal?.classList.remove('show');
+ rModal?.addEventListener('click',e=>{if(e.target===rModal)rModal.classList.remove('show');});
+ get('big-show-routes')?.addEventListener('change',e=>{
+  const on=e.target.checked;
+  for(const id of routeIds){const el=get(id);if(el)el.checked=on;}
+  drawRadar();
+ });
+ for(const id of routeIds){
+  get(id)?.addEventListener('change',()=>{
+   const master=get('big-show-routes');
+   if(master)master.checked=routeIds.some(rid=>get(rid)?.checked);
+   drawRadar();
+  });
+ }
+ for(const id of ['big-show-fixes','big-show-planes']){
+  get(id)?.addEventListener('change',()=>drawRadar());
+ }
+ if(rBig){
+  rBig.onpointermove=e=>{const r=rBig.getBoundingClientRect();bigRadarHover={x:e.clientX-r.left,y:e.clientY-r.top};updateBigInfo()};
+  rBig.onpointerleave=()=>{bigRadarHover=null;updateBigInfo()};
+  rBig.onpointerup=e=>{
+   const r=rBig.getBoundingClientRect();
+   const hit=bigRadarHits.find(h=>Math.hypot(h.x-(e.clientX-r.left),h.y-(e.clientY-r.top))<22);
+   if(hit&&typeof select==='function')select(hit.i);
+  };
+ }
  if(rMode)rMode.onclick=()=>{
   radarMode=radarMode==='tma'?'smr':'tma';
   const smr=radarMode==='smr';
   rMode.setAttribute('aria-pressed',smr);
-  if(rNav)rNav.disabled=smr;
   if(rTitle)rTitle.textContent=smr?'地面雷達 · RCBS SMR':'終端雷達 · KINMEN TMA';
   drawRadar();
  };
@@ -193,7 +264,8 @@ function initConsole(){
   if(!folded)drawRadar();
  };
 }
- let radarHits=[],radarHover=null,radarShowNav=true,radarMode='tma';
+ let radarHits=[],bigRadarHits=[],radarHover=null,bigRadarHover=null,radarMode='tma',bigRadarMode='tma';
+ const bigRadarTagOffset=new Map();
 function updateRadarTip(){
  const tip=get('radar-tip'),rc=get('radar-view');
  if(!tip||!rc||!radarHover){if(tip)tip.style.display='none';return}
@@ -204,16 +276,11 @@ function updateRadarTip(){
  const altText=hit.altFt<50?'地面 (GND)':hit.altFt+' ft (A'+hit.code+')';
  tip.innerHTML=`<strong>${p.id} · ${p.model}</strong><br>${p.airline} · ${p.route}<br>高度：${altText}<br>席位：${p.owner}${p.handoff?'→'+p.handoff.to:''} · ${phaseLabel(p)}`;
  tip.style.display='block';
- const panel=get('radar-panel');
- const pw=panel.clientWidth,ph=panel.clientHeight,tw=tip.offsetWidth||180,th=tip.offsetHeight||78;
- const left=clamp(hit.x+rc.offsetLeft+14,8,Math.max(8,pw-tw-8));
- const top=clamp(hit.y+rc.offsetTop-th/2,36,Math.max(36,ph-th-8));
- tip.style.left=left+'px';tip.style.top=top+'px';
 }
  function isUrgent(p){
   if(!p.reported||p.busy>game.time||game.done)return false;
   if(p.handoff)return p.handoff.stage!=='tuning';
-  return !!(game.targetSeat(p)||['ready','holding','arrival','lined'].includes(p.phase)||
+  return !!(game.targetSeat(p)||['gate','cleared','ready','holding','arrival','lined'].includes(p.phase)||
    (p.owner==='TWR'&&(p.phase==='hold'||p.phase==='approach'&&!p.land))||
    (p.phase==='air'&&p.owner==='APP')||(p.phase==='vacated'&&p.owner==='GND'));
  }
@@ -277,7 +344,7 @@ function updateRadarTip(){
    const tx=p.busy>game.time;
    const seatText=tx?'通話':p.handoff?(p.owner+'→'+p.handoff.to):p.owner;
    const shortModel=p.model.replace('B737-800','B738').replace('A321-200','A321').replace('ATR 72-600','AT72');
-   const shortRoute=isDep?'松山 TSA':'小港 KHH';
+   const shortRoute=isDep?'松山 TSA':'高雄 KHH';
    const fixText=isDep
     ?(p.holdName?(p.rwy||'06')+'/'+p.holdName:(p.rwy?'RWY '+p.rwy:'CUBON 1A'))
     :(p.phase==='holding'?(p.holdFix||'SPICA'):p.phase==='approach'?(p.rwy==='24'?'RWY 24':'ILS 06'):p.exitName&&['roll','exit','vacated','parking','parked'].includes(p.phase)?(p.rwy||'06')+'/'+p.exitName:'CUBON 1C');
@@ -304,10 +371,6 @@ function updateRadarTip(){
   const r06=get('rwy-06'),r24=get('rwy-24');
   if(r06)r06.className='status'+(rwyOk(63)?(game.runway?' rwy-busy':inbound.land?' rwy-app':' rwy-open'):'');
   if(r24)r24.className='status'+(rwyOk(243)?(game.runway?' rwy-busy':inbound.land?' rwy-app':' rwy-open'):'');
-  const totalWait=game.planes.reduce((n,p)=>n+p.wait,0);
-  const eff=clamp(Math.round(100-game.misses*15-Math.max(0,totalWait-120)/8),0,100);
-  if(get('eff-fill'))get('eff-fill').style.width=eff+'%';
-  if(get('eff-val'))get('eff-val').textContent=eff+'%';
   if(get('score-val'))get('score-val').textContent=game.score;
   const banner=get('alert-banner');
   if(banner){
@@ -330,12 +393,14 @@ function updateRadarTip(){
   }
   if(game.done&&!resultShown){
    resultShown=true;
-   const rank=game.misses===0&&eff>=90?'S':game.misses===0&&eff>=75?'A':game.misses<=1&&eff>=55?'B':'C';
-   const comments={S:'完美調度，塔台傳奇表現！',A:'流程順暢，安全準點達成！',B:'順利完班，仍有優化空間。',C:'驚險過關，請多留意跑道間隔。'};
+   const rank=game.crash?'F':(game.misses===0&&game.score>=1400?'S':game.misses===0&&game.score>=1100?'A':game.misses<=1&&game.score>=800?'B':'C');
+   const comments={S:'完美調度，塔台傳奇表現！',A:'流程順暢，安全準點達成！',B:'順利完班，仍有優化空間。',C:'驚險過關，請多留意無線電回應與間隔。',F:game.crash||'發生嚴重飛安碰撞事故，執勤中止。'};
+   const resTitle=get('res-title'),resBadge=document.querySelector('#result-modal .modal-badge');
+   if(resTitle)resTitle.textContent=game.crash?'飛安事故 · 任務結束':'班後結算評價 · RCBS 塔台';
+   if(resBadge)resBadge.textContent=game.crash?'COLLISION':'SHIFT COMPLETE';
    if(get('res-rank'))get('res-rank').textContent=rank;
    if(get('res-comment'))get('res-comment').textContent=comments[rank];
    if(get('res-score'))get('res-score').textContent=game.score+' pts';
-   if(get('res-eff'))get('res-eff').textContent=eff+'%';
    if(get('res-time'))get('res-time').textContent=simClock(game.time);
    if(get('res-misses'))get('res-misses').textContent=game.misses+' 次';
    get('result-modal')?.classList.add('show');
@@ -350,6 +415,7 @@ function updateRadarTip(){
  }
  if(changed('actions',[game.selected,game.seat,busy,...actions.map(a=>a[0])].join('|'))){
   previewRoute=null;
+  if(actBox)actBox.classList.toggle('cols-4',actions.some(([k])=>k.startsWith('taxi')));
   if(!busy&&actions.some(([k])=>k.startsWith('taxi'))&&typeof setView==='function'){
    if(savedViewBeforeHold===null&&typeof camera!=='undefined')savedViewBeforeHold=camera.viewMode;
    if(camera.viewMode!==5)setView(5);
@@ -399,12 +465,85 @@ function updateRadarTip(){
    const e=game.events[idx];
    if(e.channel==='協調')continue;
    if(e.who==='ATIS'){showAtisBar(e.text,e.dur);continue;}
-   const ch=(e.who==='TWR'||e.who==='GND'||e.who==='APP')?e.who:'ACFT';
+   const ch=['TWR','GND','APP'].includes(e.channel)?e.channel:(e.who==='TWR'||e.who==='GND'||e.who==='APP'?e.who:null);
+   if(!ch)continue;
    marqueeQueue[ch].push({text:e.text,dur:e.dur});
    playNextMarquee(ch);
   }
   lastMarqueeIdx=game.events.length;
  }
+}
+function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem}){
+ const sk=Math.min((w-24)/1720,(h-36)/560),ox=w/2-840*sk,oy=h/2-420*sk;
+ const sp=([x,z])=>[ox+x*sk,oy+z*sk];
+ const sPoly=(pts,fill,stroke)=>{
+  rCtx.beginPath();pts.forEach((p,i)=>i?rCtx.lineTo(...sp(p)):rCtx.moveTo(...sp(p)));rCtx.closePath();
+  if(fill){rCtx.fillStyle=fill;rCtx.fill()}if(stroke){rCtx.strokeStyle=stroke;rCtx.stroke()}
+ };
+ // Coastline south of airfield (Teal Glass).
+ rCtx.strokeStyle='#2c5d66';rCtx.lineWidth=1;rCtx.beginPath();
+ for(let x=0;x<=1672;x+=40){const [sx,sy]=sp([x,coastLine(x)]);x?rCtx.lineTo(sx,sy):rCtx.moveTo(sx,sy)}
+ rCtx.stroke();
+ // Aprons, terminal & runway 06-24 + taxiways.
+ sPoly([[856,279],[991,276],[998,389],[851,391]],'#183842','#376b73');
+ sPoly([[1075,327],[1105,280],[1195,279],[1224,329],[1224,389],[1075,389]],'#183842','#376b73');
+ sPoly([[1290,270],[1547,252],[1555,316],[1596,329],[1633,374],[1636,389],[1253,391],[1253,349],[1290,327]],'#183842','#376b73');
+ sPoly([[1324,236],[1524,208],[1534,262],[1323,282]],'#1f4752','#4ea899');
+ sPoly([[742,375],[1608,371],[1613,404],[742,405]],'#1b3f49','#3e7880');
+ for(const tx of [780,1027,1410,1623]){
+  sPoly([[tx-14,388],[tx+14,388],[tx+14,536],[tx-14,536]],'#1b3f49','#3e7880');
+ }
+ sPoly([[29,515],[1638,505],[1642,558],[27,574]],'#214b57','#5eead4');
+ rCtx.strokeStyle='#8fd4c6';rCtx.setLineDash([6,5]);rCtx.beginPath();
+ rCtx.moveTo(...sp([286,rx(286)]));rCtx.lineTo(...sp([1639,rx(1639)]));rCtx.stroke();rCtx.setLineDash([]);
+ rCtx.fillStyle='#a7dad4';rCtx.font='bold 10px Consolas,monospace';rCtx.textAlign='center';
+ for(const [lbl,lx,lz] of [['06',312,rx(312)+4],['24',1612,rx(1612)+4],['N',1000,368],['D',780,452],['C',1027,452],['B',1410,452],['A',1623,452]]){
+  rCtx.fillText(lbl,...sp([lx,lz]));
+ }
+ rCtx.textAlign='left';
+ if(previewRoute?.legs?.length){
+  rCtx.save();rCtx.strokeStyle='#5eead4';rCtx.lineWidth=2;rCtx.setLineDash([5,4]);rCtx.lineDashOffset=-game.time*18;
+  rCtx.beginPath();rCtx.moveTo(...sp([previewRoute.origin[0],previewRoute.origin[1]]));
+  let lastPt=previewRoute.origin;
+  for(const l of previewRoute.legs){
+   const [tx,ty]=sp([l[0][0],l[0][1]]);
+   if(l[2]){const [cx,cy]=sp([l[2][0],l[2][1]]);rCtx.quadraticCurveTo(cx,cy,tx,ty);}
+   else rCtx.lineTo(tx,ty);
+   lastPt=l[0];
+  }
+  rCtx.stroke();rCtx.setLineDash([]);
+  const [ex,ey]=sp([lastPt[0],lastPt[1]]);
+  rCtx.fillStyle='rgba(94,234,212,0.22)';rCtx.beginPath();rCtx.arc(ex,ey,6,0,2*Math.PI);rCtx.fill();
+  rCtx.strokeStyle='#5eead4';rCtx.lineWidth=1.5;rCtx.beginPath();rCtx.arc(ex,ey,6,0,2*Math.PI);rCtx.stroke();
+  rCtx.restore();
+ }
+ hitsOut.length=0;
+ if(showPlanes){
+  const smrPlanes=[];
+  game.planes.forEach((p,i)=>{
+   const [px0,py0,pz0]=p.position;
+   if(px0<-200||px0>1900||py0<100||py0>720)return;
+   const [x,y]=sp([px0,py0]);
+   const altFt=Math.max(0,Math.round(pz0*sceneFeet/50)*50);
+   const code=String(Math.max(0,Math.round(pz0*sceneFeet/100))).padStart(3,'0');
+   hitsOut.push({x,y,i,altFt,code});
+   smrPlanes.push({p,i,x,y,vx:Math.cos(p.heading),vy:Math.sin(p.heading)});
+  });
+  for(const {p,i,x,y,vx,vy} of smrPlanes){
+   const col=i===game.selected?'#ffd166':'#5eead4';
+   rCtx.strokeStyle=col;rCtx.lineWidth=1.6;
+   rCtx.beginPath();rCtx.moveTo(x,y);rCtx.lineTo(x+vx*13,y+vy*13);rCtx.stroke();
+   rCtx.fillStyle=col;rCtx.beginPath();rCtx.arc(x,y,3.5,0,2*Math.PI);rCtx.fill();rCtx.lineWidth=1;
+  }
+  const smrPlaced=[];
+  for(const {p,i,x,y,vx,vy} of smrPlanes){
+   const col=i===game.selected?'#ffe69c':'#e6fbf6';
+   const [bx,by]=placeRadarTag(rCtx,x,y,w,h,vx,vy,p.id,smrPlanes,smrPlaced,tagMem);
+   rCtx.fillStyle=col;rCtx.font='bold 11px Consolas,monospace';rCtx.fillText(p.id,bx,by);
+  }
+ }
+ rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
+ rCtx.fillText('RCBS SMR · 機場地面監視雷達',10,h-10);
 }
 function drawRadar(){
  const rc=get('radar-view');
@@ -417,83 +556,44 @@ function drawRadar(){
  rCtx.setTransform(dpr,0,0,dpr,0,0);
  rCtx.clearRect(0,0,w,h);
  if(radarMode==='smr'){
-  const sk=Math.min((w-24)/1720,(h-36)/560),ox=w/2-840*sk,oy=h/2-420*sk;
-  const sp=([x,z])=>[ox+x*sk,oy+z*sk];
-  const sPoly=(pts,fill,stroke)=>{
-   rCtx.beginPath();pts.forEach((p,i)=>i?rCtx.lineTo(...sp(p)):rCtx.moveTo(...sp(p)));rCtx.closePath();
-   if(fill){rCtx.fillStyle=fill;rCtx.fill()}if(stroke){rCtx.strokeStyle=stroke;rCtx.stroke()}
-  };
-  // Coastline south of airfield.
-  rCtx.strokeStyle='#15472b';rCtx.lineWidth=1;rCtx.beginPath();
-  for(let x=0;x<=1672;x+=40){const [sx,sy]=sp([x,coastLine(x)]);x?rCtx.lineTo(sx,sy):rCtx.moveTo(sx,sy)}
-  rCtx.stroke();
-  // Aprons, terminal & runway 06-24 + taxiways.
-  sPoly([[856,279],[991,276],[998,389],[851,391]],'#0b2416','#1d5e3a');
-  sPoly([[1075,327],[1105,280],[1195,279],[1224,329],[1224,389],[1075,389]],'#0b2416','#1d5e3a');
-  sPoly([[1290,270],[1547,252],[1555,316],[1596,329],[1633,374],[1636,389],[1253,391],[1253,349],[1290,327]],'#0b2416','#1d5e3a');
-  sPoly([[1324,236],[1524,208],[1534,262],[1323,282]],'#103220','#29784c');
-  sPoly([[742,375],[1608,371],[1613,404],[742,405]],'#0d2b1b','#216840');
-  for(const tx of [780,1027,1410,1623]){
-   sPoly([[tx-14,388],[tx+14,388],[tx+14,536],[tx-14,536]],'#0d2b1b','#216840');
-  }
-  sPoly([[29,515],[1638,505],[1642,558],[27,574]],'#0f3320','#34d399');
-  rCtx.strokeStyle='#4ade80';rCtx.setLineDash([6,5]);rCtx.beginPath();
-  rCtx.moveTo(...sp([286,rx(286)]));rCtx.lineTo(...sp([1639,rx(1639)]));rCtx.stroke();rCtx.setLineDash([]);
-  rCtx.fillStyle='#6ee7b7';rCtx.font='bold 10px Consolas,monospace';rCtx.textAlign='center';
-  for(const [lbl,lx,lz] of [['06',312,rx(312)+4],['24',1612,rx(1612)+4],['N',1000,368],['D',780,452],['C',1027,452],['B',1410,452],['A',1623,452]]){
-   rCtx.fillText(lbl,...sp([lx,lz]));
-  }
-  rCtx.textAlign='left';
-  {
-   const p=game.planes[game.selected];
-   if(p&&p.path.length&&['pushback','taxi','backtrack','parking'].includes(p.phase)){
-    rCtx.save();rCtx.strokeStyle='rgba(110,242,184,0.78)';rCtx.lineWidth=2;
-    rCtx.beginPath();rCtx.moveTo(...sp([p.position[0],p.position[1]]));
-    for(const l of p.path){
-     const [tx,ty]=sp([l.to[0],l.to[1]]);
-     if(l.control){const [cx,cy]=sp([l.control[0],l.control[1]]);rCtx.quadraticCurveTo(cx,cy,tx,ty);}
-     else rCtx.lineTo(tx,ty);
-    }
-    rCtx.stroke();rCtx.restore();
-   }
-  }
-  if(previewRoute?.legs?.length){
-   rCtx.save();rCtx.strokeStyle='#6ef2b8';rCtx.lineWidth=2.2;rCtx.setLineDash([5,4]);rCtx.lineDashOffset=-game.time*18;
-   rCtx.beginPath();rCtx.moveTo(...sp([previewRoute.origin[0],previewRoute.origin[1]]));
-   let lastPt=previewRoute.origin;
-   for(const l of previewRoute.legs){
-    const [tx,ty]=sp([l[0][0],l[0][1]]);
-    if(l[2]){const [cx,cy]=sp([l[2][0],l[2][1]]);rCtx.quadraticCurveTo(cx,cy,tx,ty);}
-    else rCtx.lineTo(tx,ty);
-    lastPt=l[0];
-   }
-   rCtx.stroke();rCtx.setLineDash([]);
-   const [ex,ey]=sp([lastPt[0],lastPt[1]]);
-   rCtx.fillStyle='rgba(110,242,184,0.22)';rCtx.beginPath();rCtx.arc(ex,ey,6,0,2*Math.PI);rCtx.fill();
-   rCtx.strokeStyle='#6ef2b8';rCtx.lineWidth=1.5;rCtx.beginPath();rCtx.arc(ex,ey,6,0,2*Math.PI);rCtx.stroke();
-   rCtx.restore();
-  }
-  radarHits=[];
-  game.planes.forEach((p,i)=>{
-   const [px0,py0,pz0]=p.position;
-   if(px0<-200||px0>1900||py0<100||py0>720)return;
-   const [x,y]=sp([px0,py0]);
-   const altFt=Math.max(0,Math.round(pz0*sceneFeet/50)*50);
-   const code=String(Math.max(0,Math.round(pz0*sceneFeet/100))).padStart(3,'0');
-   radarHits.push({x,y,i,altFt,code});
-   const col=i===game.selected?'#ffd891':'#4ade80';
-   rCtx.strokeStyle=col;rCtx.lineWidth=1.6;
-   rCtx.beginPath();rCtx.moveTo(x,y);rCtx.lineTo(x+Math.cos(p.heading)*13,y+Math.sin(p.heading)*13);rCtx.stroke();
-   rCtx.fillStyle=col;rCtx.beginPath();rCtx.arc(x,y,3.5,0,2*Math.PI);rCtx.fill();rCtx.lineWidth=1;
-   const altText=altFt<50?'GND':altFt+' ft';
-   const [bx,by]=placeRadarTag(rCtx,x,y,w,h,Math.cos(p.heading),Math.sin(p.heading),p.id);
-   rCtx.fillStyle=col;rCtx.font='bold 11px Consolas,monospace';rCtx.fillText(p.id,bx,by);
-  });
-  updateRadarTip();
-  rCtx.fillStyle='#34d399';rCtx.font='10px Consolas,monospace';
-  rCtx.fillText('RCBS SMR · 機場地面監視雷達',10,h-10);
-  return;
+  drawSmrScope(rCtx,w,h,{showPlanes:true,hitsOut:radarHits,tagMem:radarTagOffset});
+ }else{
+  drawTmaScope(rCtx,w,h,{showRoutes:false,showFixes:false,showPlanes:true,hitsOut:radarHits,tagMem:radarTagOffset});
  }
+ updateRadarTip();
+ drawBigRadar();
+}
+function drawBigRadar(){
+ const modal=get('radar-modal'),rc=get('radar-big-view');
+ if(!modal?.classList.contains('show')||!rc)return;
+ const w=rc.clientWidth,h=rc.clientHeight;
+ if(!w||!h)return;
+ const dpr=Math.min(devicePixelRatio,2);
+ if(rc.width!==Math.round(w*dpr)||rc.height!==Math.round(h*dpr)){rc.width=Math.round(w*dpr);rc.height=Math.round(h*dpr)}
+ const bCtx=rc.getContext('2d');
+ bCtx.setTransform(dpr,0,0,dpr,0,0);
+ bCtx.clearRect(0,0,w,h);
+ const showPlanes=get('big-show-planes')?.checked??true;
+ if(bigRadarMode==='smr'){
+  drawSmrScope(bCtx,w,h,{showPlanes,hitsOut:bigRadarHits,tagMem:bigRadarTagOffset});
+ }else{
+  drawTmaScope(bCtx,w,h,{
+   showRoutes:{
+    arr06:get('rt-arr06')?.checked??true,
+    arr24:get('rt-arr24')?.checked??true,
+    dep06:get('rt-dep06')?.checked??true,
+    dep24:get('rt-dep24')?.checked??true,
+    ga06:get('rt-ga06')?.checked??true,
+    ga24:get('rt-ga24')?.checked??true
+   },
+   showFixes:get('big-show-fixes')?.checked??true,
+   showPlanes,
+   hitsOut:bigRadarHits,
+   tagMem:bigRadarTagOffset
+  });
+ }
+}
+function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem}){
  const k=Math.min((w-28)/44,(h-38)/40);
  const px=([e,n])=>[w/2+(e-11.5)*k,h/2-(n+11.5)*k];
  const [ox,oy]=px([0,0]);
@@ -501,19 +601,19 @@ function drawRadar(){
   rCtx.beginPath();points.forEach((p,i)=>i?rCtx.lineTo(...px(p)):rCtx.moveTo(...px(p)));rCtx.closePath();
   if(fill){rCtx.fillStyle=fill;rCtx.fill()}if(stroke){rCtx.strokeStyle=stroke;rCtx.stroke()}
  }
- // Kinmen TMA boundary & SMAC sectors (Style C: Phosphor Green).
- rCtx.lineWidth=1;rCtx.setLineDash([7,5]);
- poly([[-14,-4],[-6,8],[6,8],[28,-6],[16,-24],[-8,-17]],null,'#175232');
+ // Kinmen TMA boundary & SMAC sectors (Teal Glass).
+ rCtx.lineWidth=1;rCtx.setLineDash([6,4]);
+ poly([[-14,-4],[-6,8],[6,8],[28,-6],[16,-24],[-8,-17]],null,'#2c5d66');
  rCtx.setLineDash([]);
- rCtx.strokeStyle='#144229';
+ rCtx.strokeStyle='#254f59';
  for(let r=10;r<=40;r+=10){
   rCtx.beginPath();rCtx.arc(ox,oy,k*r,0,2*Math.PI);rCtx.stroke();
-  rCtx.fillStyle='#2f855a';rCtx.font='10px Consolas,monospace';rCtx.fillText(r+'NM',ox+k*r*.71+3,oy-k*r*.71);
+  rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';rCtx.fillText(r+'NM',ox+k*r*.71+3,oy-k*r*.71);
  }
  // Mainland China (Xiamen/Fujian) coastal silhouette from DEM.
  if(typeof KINMEN_DEM!=='undefined'){
   const {e0,n0,de,dn,cols,rows,data}=KINMEN_DEM;
-  rCtx.fillStyle='#092114';
+  rCtx.fillStyle='#17353e';
   for(let r=0;r<rows-1;r++)for(let c=0;c<cols-1;c++){
    const e=e0+c*de,n=n0+r*dn;
    if(e>=-7.8&&e<=5.6&&n>=-1.8&&n<=3.9)continue;
@@ -521,6 +621,10 @@ function drawRadar(){
    const [x0,y0]=px([e,n+dn]),[x1,y1]=px([e+de,n]);
    rCtx.beginPath();rCtx.moveTo(x0,y0);rCtx.lineTo(...px([e+de,n+dn]));rCtx.lineTo(x1,y1);rCtx.lineTo(...px([e,n]));rCtx.closePath();rCtx.fill();
   }
+  // Seamless Fujian coastal extension beyond KINMEN_DEM bounds (preserving Xiamen as an island separated by Xiamen West Harbor).
+  poly([[13.8,6.6],[15.2,6.8],[16.6,8.2],[18.5,7.6],[20.2,6.4],[22.0,7.4],[24.5,9.8],[28.5,13.5],[36.0,18.5],[46.0,22.0],[-28.0,22.0],[-28.0,11.8],[13.8,11.8]],'#17353e',null);
+  poly([[-15.8,0.8],[-16.8,1.6],[-16.8,3.8],[-15.8,4.8]],'#17353e',null);
+  poly([[-15.8,8.4],[-18.2,7.6],[-18.6,2.8],[-18.2,1.2],[-16.0,-1.8],[-17.5,-2.5],[-19.0,-5.5],[-21.5,-9.5],[-24.5,-14.5],[-28.0,-19.0],[-28.0,12.0],[-15.8,12.0]],'#17353e',null);
  }
  // Kinmen Island & Lieyu coastline (real OSM vectors when available) + RCBS runway axis.
  const radarCoasts=typeof KINMEN_OSM!=='undefined'&&KINMEN_OSM.radarIslands?.length
@@ -529,39 +633,68 @@ function drawRadar(){
    [[-4.8,.2],[-2.5,2.8],[-.2,3.2],[3.6,3.6],[4.2,1.8],[2.2,.3],[.4,-.3],[-1.2,-.7]],
    [[-6.8,-1.3],[-5.2,-1.6],[-5.5,-.3],[-6.7,-.4]]
   ];
- for(const coast of radarCoasts)poly(coast,'#0c2a1a','#1e663f');
- rCtx.strokeStyle='#1b5e3a';rCtx.beginPath();rCtx.arc(...px([0,1.0]),k*4.2,0,2*Math.PI);rCtx.stroke();
- rCtx.fillStyle='#349965';rCtx.font='10px Consolas,monospace';
+ for(const coast of radarCoasts)poly(coast,'#1d444d','#4ea899');
+ rCtx.strokeStyle='#2c5d66';rCtx.beginPath();rCtx.arc(...px([0,1.0]),k*4.2,0,2*Math.PI);rCtx.stroke();
+ rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
  rCtx.fillText('2000',ox-12,oy-k*2.4);rCtx.fillText('1500',ox-k*6.5,oy+k*4.5);
  function path(points,color,dashed){
-  rCtx.strokeStyle=color;rCtx.setLineDash(dashed?[4,5]:[]);rCtx.beginPath();
+  rCtx.strokeStyle=color;rCtx.setLineDash(dashed?[4,4]:[]);rCtx.beginPath();
   points.forEach((p,i)=>i?rCtx.lineTo(...px(p)):rCtx.moveTo(...px(p)));rCtx.stroke();rCtx.setLineDash([]);
  }
- path([[-14,-5.9],[4,1.7]],'#267349',false);
- if(radarShowNav){
-  // ILS 06 approach corridor cone & 45s Tower handoff threshold marker.
-  rCtx.fillStyle='rgba(74,222,128,0.07)';rCtx.beginPath();
-  rCtx.moveTo(...px([-.61,-.31]));rCtx.lineTo(...px([-8.5,-3.0]));rCtx.lineTo(...px([-7.6,-5.1]));rCtx.closePath();rCtx.fill();
-  const [gx,gy]=px([-8.33,-3.48]);
-  rCtx.strokeStyle='#4ade80';rCtx.beginPath();rCtx.arc(gx,gy,6,0,2*Math.PI);rCtx.stroke();
-  rCtx.fillStyle='#6ee7b7';rCtx.font='9px Consolas,monospace';rCtx.fillText('TWR 交接',gx-22,gy-9);
-  path([fixes.CUBON,fixes.SPICA,fixes.SKIRT,fixes.RCBS],'#2d8a5b',true);
-  path([fixes.RCBS,[16.72,-7.77],[27.12,-19.66],fixes.CUBON],'#226643',true);
+ rCtx.lineWidth=2;path([[-0.85,-0.42],[0.75,0.38]],'#8fd4c6',false);rCtx.lineWidth=1;
+ if(showRoutes){
+  const rt=typeof showRoutes==='object'?showRoutes:{arr06:true,arr24:true,dep06:true,dep24:true,ga06:true,ga24:true};
+  const curve=(pts,col)=>{
+   rCtx.strokeStyle=col;rCtx.setLineDash([4,4]);rCtx.beginPath();
+   rCtx.moveTo(...px(pts[0]));
+   for(let i=1;i<pts.length;i++){
+    const pt=pts[i];
+    if(pt.ctrl)rCtx.quadraticCurveTo(...px(pt.ctrl),...px(pt.to));
+    else rCtx.lineTo(...px(pt));
+   }
+   rCtx.stroke();rCtx.setLineDash([]);
+  };
+  if(rt.arr06){
+   rCtx.fillStyle='rgba(94,234,212,0.08)';rCtx.beginPath();
+   rCtx.moveTo(...px([-.61,-.31]));rCtx.lineTo(...px([-8.5,-3.0]));rCtx.lineTo(...px([-7.6,-5.1]));rCtx.closePath();rCtx.fill();
+   curve([fixes.CUBON,fixes.SPICA,{to:fixes.SKIRT,ctrl:[-10.2,-5.5]},fixes.RCBS],'rgba(94,234,212,0.58)');
+  }
+  if(rt.arr24){
+   curve([fixes.CUBON,fixes.POSTY,fixes.MELOG,{to:fixes.INDOK,ctrl:[8.8,0.6]},fixes.RCBS],'rgba(56,189,248,0.58)');
+   path([fixes.SANDY,fixes.AMTIK,fixes.MELOG],'rgba(56,189,248,0.32)',true);
+  }
+  if(rt.dep06){
+   curve([[0.75,0.38],{to:[16.72,-7.77],ctrl:[5.5,2.2]},[27.12,-19.66],fixes.CUBON],'rgba(251,191,36,0.52)');
+  }
+  if(rt.dep24){
+   curve([[-0.85,-0.42],{to:[-4.64,-8.09],ctrl:[-4.5,-2.2]},fixes.SANDY,fixes.CUBON],'rgba(251,146,60,0.52)');
+  }
+  if(rt.ga06){
+   curve([[0.75,0.38],[2.5,1.1],{to:fixes.SANDY,ctrl:[8,1]},fixes.SPICA,{to:fixes.SKIRT,ctrl:[-10.2,-5.5]},fixes.RCBS],'rgba(251,113,133,0.62)');
+  }
+  if(rt.ga24){
+   curve([[-0.85,-0.42],[-2.2,-1.0],{to:fixes.SANDY,ctrl:[-4.2,-5.8]},fixes.AMTIK,fixes.MELOG,{to:fixes.INDOK,ctrl:[8.8,0.6]},fixes.RCBS],'rgba(192,132,252,0.62)');
+  }
+ }
+ if(showFixes){
   // North-side terrain obstacles (per 120-ILS RWY06 / 180-SMAC).
   rCtx.font='9px Consolas,monospace';
   for(const [oe,on,elev] of [[1.3,1.2,"445'"],[1.9,1.8,"551'"],[2.3,2.3,"932'"]]){
-   const [x,y]=px([oe,on]);rCtx.strokeStyle='#52a878';
+   const [x,y]=px([oe,on]);rCtx.strokeStyle='#68b0a8';
    rCtx.beginPath();rCtx.moveTo(x-3,y+2);rCtx.lineTo(x,y-3);rCtx.lineTo(x+3,y+2);rCtx.stroke();
-   rCtx.fillStyle='#4ade80';rCtx.fillText(elev,x+4,y+2);
+   rCtx.fillStyle='#8fd4c6';rCtx.fillText(elev,x+4,y+2);
   }
   rCtx.font='10px Consolas,monospace';rCtx.textAlign='left';
-  for(const [name,p] of Object.entries({...fixes,FAP_06:[-3.49,-1.75],BS001:[16.72,-7.77],INDIA:[27.12,-19.66]})){
-   const [x,y]=px(p);rCtx.strokeStyle='#4ade80';rCtx.beginPath();rCtx.moveTo(x,y-4);rCtx.lineTo(x-4,y+3);rCtx.lineTo(x+4,y+3);rCtx.closePath();rCtx.stroke();
-   rCtx.fillStyle='#6ee7b7';rCtx.fillText(name,x+6,y+10);
+  for(const [name,p] of Object.entries({...fixes,FAP_06:[-3.49,-1.75],FAP_24:[3.25,1.33],BS001:[16.72,-7.77],BS002:[-4.64,-8.09],INDIA:[27.12,-19.66]})){
+   const [x,y]=px(p);rCtx.strokeStyle='#68b0a8';rCtx.beginPath();rCtx.moveTo(x,y-4);rCtx.lineTo(x-4,y+3);rCtx.lineTo(x+4,y+3);rCtx.closePath();rCtx.stroke();
+   rCtx.fillStyle='#a7dad4';
+   if(name==='AMTIK')rCtx.fillText(name,x+6,y-2);
+   else if(name==='MELOG')rCtx.fillText(name,x-36,y+11);
+   else rCtx.fillText(name,x+6,y+10);
   }
  }
  if(previewRoute?.legs?.length){
-  rCtx.save();rCtx.strokeStyle='#6ef2b8';rCtx.lineWidth=2;rCtx.setLineDash([5,4]);rCtx.lineDashOffset=-game.time*18;
+  rCtx.save();rCtx.strokeStyle='#5eead4';rCtx.lineWidth=2;rCtx.setLineDash([5,4]);rCtx.lineDashOffset=-game.time*18;
   rCtx.beginPath();rCtx.moveTo(...px(radarPoint(...previewRoute.origin)));
   let lastPt=previewRoute.origin;
   for(const l of previewRoute.legs){
@@ -570,42 +703,39 @@ function drawRadar(){
   }
   rCtx.stroke();rCtx.setLineDash([]);
   const [ex,ey]=px(radarPoint(...lastPt));
-  rCtx.strokeStyle='#6ef2b8';rCtx.lineWidth=1.5;rCtx.beginPath();rCtx.arc(ex,ey,5,0,2*Math.PI);rCtx.stroke();
+  rCtx.strokeStyle='#5eead4';rCtx.lineWidth=1.5;rCtx.beginPath();rCtx.arc(ex,ey,5,0,2*Math.PI);rCtx.stroke();
   rCtx.restore();
  }
- radarHits=[];
- game.planes.forEach((p,i)=>{
-  if(!['arrival','holding','approach','missed','air'].includes(p.phase)&&!(p.phase==='departed'&&p.path.length))return;
-  const pos=radarPoint(...p.position),[x,y]=px(pos);
-  const altFt=Math.max(0,Math.round(p.position[2]*sceneFeet/50)*50);
-  const code=String(Math.max(0,Math.round(p.position[2]*sceneFeet/100))).padStart(3,'0');
-  if(p.phase!=='departed')radarHits.push({x,y,i,altFt,code});
-  let trail=radarTrails.get(p.id);
-  if(!trail){trail=[];radarTrails.set(p.id,trail)}
-  if(!trail.length||game.time-trail[trail.length-1].t>=2){
-   trail.push({pos,t:game.time});if(trail.length>5)trail.shift();
-  }
-  trail.slice(0,-1).forEach((pt,idx)=>{
-   const [tx,ty]=px(pt.pos);rCtx.fillStyle=`rgba(74,222,128,${.14+.12*idx})`;
-   rCtx.beginPath();rCtx.arc(tx,ty,1.3+idx*.25,0,2*Math.PI);rCtx.fill();
+ hitsOut.length=0;
+ if(showPlanes){
+  const tmaPlanes=[];
+  game.planes.forEach((p,i)=>{
+   if(!['arrival','holding','approach','missed','air'].includes(p.phase)&&!(p.phase==='departed'&&p.path.length))return;
+   const pos=radarPoint(...p.position),[x,y]=px(pos);
+   const altFt=Math.max(0,Math.round(p.position[2]*sceneFeet/50)*50);
+   const code=String(Math.max(0,Math.round(p.position[2]*sceneFeet/100))).padStart(3,'0');
+   if(p.phase!=='departed')hitsOut.push({x,y,i,altFt,code});
+   let vx=0,vy=0;
+   // Velocity vector toward next waypoint.
+   if(p.path.length){
+    const next=radarPoint(...p.path[0].to),dx=next[0]-pos[0],dy=next[1]-pos[1],d=Math.hypot(dx,dy);
+    if(d>.01){vx=dx/d;vy=dy/d;rCtx.strokeStyle=i===game.selected?'#ffd166':'#5eead4';rCtx.beginPath();rCtx.moveTo(x,y);rCtx.lineTo(x+vx*20,y-vy*20);rCtx.stroke()}
+   }
+   const urgent=p.handoff?.stage==='reported'||(p.phase==='approach'&&p.owner==='APP'&&p.path.length<=2);
+   if(urgent){rCtx.strokeStyle='#f59e0b';rCtx.beginPath();rCtx.arc(x,y,9,0,2*Math.PI);rCtx.stroke()}
+   rCtx.strokeStyle=i===game.selected?'#ffd166':'#5eead4';rCtx.lineWidth=1.6;
+   rCtx.beginPath();rCtx.moveTo(x,y-4);rCtx.lineTo(x+4,y);rCtx.lineTo(x,y+4);rCtx.lineTo(x-4,y);rCtx.closePath();rCtx.stroke();rCtx.lineWidth=1;
+   tmaPlanes.push({p,i,x,y,vx,vy});
   });
-  let vx=0,vy=0;
-  // Velocity vector toward next waypoint.
-  if(p.path.length){
-   const next=radarPoint(...p.path[0].to),dx=next[0]-pos[0],dy=next[1]-pos[1],d=Math.hypot(dx,dy);
-   if(d>.01){vx=dx/d;vy=dy/d;rCtx.strokeStyle=i===game.selected?'#ffd891':'#4ade80';rCtx.beginPath();rCtx.moveTo(x,y);rCtx.lineTo(x+vx*20,y-vy*20);rCtx.stroke()}
+  const tmaPlaced=[];
+  for(const {p,i,x,y,vx,vy} of tmaPlanes){
+   const [bx,by,tw]=placeRadarTag(rCtx,x,y,w,h,vx,-vy,p.id,tmaPlanes,tmaPlaced,tagMem);
+   const lx=bx>x?bx-2:bx+tw+2;
+   rCtx.strokeStyle='rgba(143,212,198,0.45)';rCtx.beginPath();rCtx.moveTo(x+(bx>x?4:-4),y);rCtx.lineTo(lx,by-3);rCtx.stroke();
+   rCtx.fillStyle=i===game.selected?'#ffe69c':'#e6fbf6';rCtx.font='bold 11px Consolas,monospace';
+   rCtx.fillText(p.id,bx,by);
   }
-  const urgent=p.handoff?.stage==='reported'||(p.phase==='approach'&&p.owner==='APP'&&p.path.length<=2);
-  if(urgent){rCtx.strokeStyle='#f0b965';rCtx.beginPath();rCtx.arc(x,y,9,0,2*Math.PI);rCtx.stroke()}
-  rCtx.strokeStyle=i===game.selected?'#ffd891':'#4ade80';rCtx.lineWidth=1.5;
-  rCtx.beginPath();rCtx.moveTo(x,y-4);rCtx.lineTo(x+4,y);rCtx.lineTo(x,y+4);rCtx.lineTo(x-4,y);rCtx.closePath();rCtx.stroke();rCtx.lineWidth=1;
-  const [bx,by,tw]=placeRadarTag(rCtx,x,y,w,h,vx,-vy,p.id);
-  const lx=bx>x?bx-2:bx+tw+2;
-  rCtx.strokeStyle='#2d8a5b';rCtx.beginPath();rCtx.moveTo(x+(bx>x?4:-4),y);rCtx.lineTo(lx,by-3);rCtx.stroke();
-  rCtx.fillStyle=i===game.selected?'#ffd891':'#86efac';rCtx.font='bold 11px Consolas,monospace';
-  rCtx.fillText(p.id,bx,by);
- });
- updateRadarTip();
- rCtx.fillStyle='#34d399';rCtx.font='10px Consolas,monospace';
+ }
+ rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
  rCtx.fillText('N ↑　KINMEN TMA · SMAC (ft) · 10 NM',10,h-10);
 }

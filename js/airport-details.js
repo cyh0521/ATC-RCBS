@@ -35,14 +35,38 @@ function buildAirportDetails(){
     const xx=end?1640-d:286+d;strip([xx,center(xx)+side*16],[xx+23,center(xx+23)+side*16],d===160?7.8:2.4,.101,white);
    }
   }
+  function ribbon(rawPts,width,h,c,closed=false){
+   const pts=rawPts.filter((p,i)=>i===0||Math.hypot(p[0]-rawPts[i-1][0],p[1]-rawPts[i-1][1])>1e-4);
+   if(closed&&pts.length>1&&Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1])<1e-4)pts.pop();
+   const n=pts.length;if(n<2)return;
+   const norm=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;return [-dz/l,dx/l];};
+   const L=[],R=[];
+   for(let i=0;i<n;i++){
+    const prev=i>0?pts[i-1]:(closed?pts[n-1]:null);
+    const next=i<n-1?pts[i+1]:(closed?pts[0]:null);
+    const n1=prev?norm(prev,pts[i]):norm(pts[i],next);
+    const n2=next?norm(pts[i],next):n1;
+    let mx=n1[0]+n2[0],mz=n1[1]+n2[1],ml=Math.hypot(mx,mz);
+    if(ml<1e-4){mx=n2[0];mz=n2[1];ml=1;}
+    mx/=ml;mz/=ml;
+    const s=(width/2)/Math.max(.55,mx*n2[0]+mz*n2[1]);
+    L.push([pts[i][0]+mx*s,pts[i][1]+mz*s]);
+    R.push([pts[i][0]-mx*s,pts[i][1]-mz*s]);
+   }
+   const segs=closed?n:n-1;
+   for(let i=0;i<segs;i++){
+    const j=(i+1)%n;
+    quad([L[i],L[j],R[j],R[i]],h,c);
+   }
+  }
   const strokes={
-   0:[[[1,2],[2.5,0],[6,0],[7,2],[7,15],[5.5,17],[2.5,17],[1,15],[1,2]]],
-   6:[[[6.6,0],[1,8],[1,15],[2.5,17],[5.6,17],[7,15],[7,10],[5.8,8],[1,8]]],
-   2:[[[.8,3],[2.3,0],[5.7,0],[7,2],[7,5],[1,15],[1,17],[7.4,17]]],
-   4:[[[5.8,0],[.7,11],[8,11]],[[6,0],[6,17]]]
+   0:[{closed:true,pts:[...curve([1,3.5],[1,0],[4,0],14),...curve([4,0],[7,0],[7,3.5],14),...curve([7,13.5],[7,17],[4,17],14),...curve([4,17],[1,17],[1,13.5],14)]}],
+   6:[{closed:false,pts:[...curve([6.5,1.2],[4.5,-.2],[2.2,1.5],12),...curve([2.2,1.5],[1,4],[1,10],14),...curve([1,10],[1,17],[4,17],14),...curve([4,17],[7,17],[7,12.5],14),...curve([7,12.5],[7,8],[4,8],14),...curve([4,8],[1.5,8],[1,10],10)]}],
+   2:[{closed:false,pts:[...curve([1,3.6],[1,0],[4,0],14),...curve([4,0],[7,0],[7,3.8],14),...curve([7,3.8],[7,7],[1,16.2],18),[1,17],[7.3,17]]}],
+   4:[{closed:false,pts:[[5.8,0],[.9,11.2],[7.8,11.2]]},{closed:false,pts:[[5.9,0],[5.9,17]]}]
   };
-  for(const [x,label,sign] of [[324,'06',1],[1595,'24',-1]])for(let d=0;d<2;d++)for(const line of strokes[label[d]]){
-   path(line.map(([u,v])=>[x+sign*(17-v),center(x)+sign*(u+d*11-9)]),1.9,.11,white);
+  for(const [x,label,sign] of [[324,'06',1],[1595,'24',-1]])for(let d=0;d<2;d++)for(const s of strokes[label[d]]){
+   ribbon(s.pts.map(([u,v])=>[x+sign*(17-v),center(x)+sign*(u+d*11-9)]),1.9,.11,white,s.closed);
   }
   quad([[270,554],[276,575],[320,574],[327,551]],.082,'#485451');
   strip([284,center(284)-25],[284,center(284)+25],2.2,.106,white);
