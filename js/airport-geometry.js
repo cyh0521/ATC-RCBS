@@ -235,7 +235,7 @@ function atr72(f){
    box(fx-.075,zF-.010,.115,.020,.024,['#9aa8a8','#7d8b8b','#6f7d7e'],fy-.028);
   }
   // PW127M Turboprop nacelle (positioned close to fuselage per ATR 72 front/section view).
-  const nz=side*S*.138,ny=.435,nr=.076,nFront=.205*L,nLen=.255*L;
+  const nz=side*S*.138,ny=.442,nr=.076,nFront=.205*L,nLen=.255*L;
   const nacSec=[
    [0,.62,0],[.06,.92,0],[.18,1.02,-.004],[.42,.98,-.008],
    [.68,.84,.005],[.88,.54,.018],[1.0,.14,.026]
@@ -329,9 +329,10 @@ function atr72(f){
    }
   }
  }
- for(const [x,z,r,topY] of [[L*.405,0,.042,.15],[-L*.032,-.235,.062,.16],[-L*.032,.235,.062,.16]]){
+ for(const [x,z,r,topY] of [[L*.415,0,.036,.15],[-L*.032,-.235,.052,.16],[-L*.032,.235,.052,.16]]){
   const startIdx=target.length;
-  box(x-.018,z-.016,.036,.032,topY-r,['#ced5d2','#a6b4b3','#829393'],r);
+  box(x-.016,z-.014,.032,.028,topY-r,['#ced5d2','#a6b4b3','#829393'],r);
+  box(x-.010,z-.009,.020,.018,(topY-r)*.45,['#e6ecea','#d2dad8','#b8c2c0'],r,3,2);
   for(const side of [-1,1])wheel(x,z+side*r*.56,r,r*.34);
   f.gears.push({mesh:target.slice(startIdx),pivot:[x,topY,z],axis:z===0?'z':'x',dir:z===0?1:(z<0?-1:1)});
  }
@@ -408,12 +409,12 @@ function b738(f){
     face([wPt(s0,a0[0],a0[1]),wPt(s1,a0[0],a0[1]),wPt(s1,a1[0],a1[1]),wPt(s0,a1[0],a1[1])],col,3,3);
    }
   }
-  // Blended Winglet (curved transition from wingtip upward).
+  // Blended Winglet (compact tapered proportions matched to B737-800 3-view).
   const wlStations=[
-   {z:.975*halfS,le:-.155*L,te:-.220*L,y:.615,th:.018},
-   {z:.996*halfS,le:-.164*L,te:-.222*L,y:.645,th:.014},
-   {z:1.015*halfS,le:-.176*L,te:-.226*L,y:.745,th:.010},
-   {z:1.032*halfS,le:-.190*L,te:-.232*L,y:.935,th:.007}
+   {z:.975*halfS,le:-.155*L,te:-.218*L,y:.615,th:.016},
+   {z:.990*halfS,le:-.168*L,te:-.220*L,y:.638,th:.012},
+   {z:1.002*halfS,le:-.186*L,te:-.222*L,y:.718,th:.008},
+   {z:1.012*halfS,le:-.206*L,te:-.224*L,y:.835,th:.005}
   ];
   for(let i=1;i<wlStations.length;i++){
    const s0=wlStations[i-1],s1=wlStations[i];
@@ -453,7 +454,7 @@ function b738(f){
    }
   }
   // CFM56-7B "Hamster Pouch" flat-bottom nacelle (short realistic length per B737-800 3-view).
-  const nz=side*S*.176,ny=.228,nr=.146,nFront=.120*L,nLen=.112*L;
+  const nz=side*S*.172,ny=.232,nr=.142,nFront=.120*L,nLen=.110*L;
   const nSec=[[0,.86],[.08,.99],[.28,1.02],[.74,.90],[.98,.66],[.97,.50],[.70,.48]];
   const nPt=(d,sc,a)=>{
    const flat=Math.cos(a)<0?Math.max(-.80,Math.cos(a)):Math.cos(a);
@@ -525,9 +526,10 @@ function b738(f){
    }
   }
  }
- for(const [x,z,r,topY] of [[L*.382,0,.055,.32],[-L*.028,-.385,.088,.34],[-L*.028,.385,.088,.34]]){
+ for(const [x,z,r,topY] of [[L*.405,0,.044,.32],[-L*.042,-.385,.074,.34],[-L*.042,.385,.074,.34]]){
   const startIdx=target.length;
-  box(x-.024,z-.020,.048,.040,topY-r,['#ced5d2','#a6b4b3','#829393'],r);
+  box(x-.022,z-.018,.044,.036,topY-r,['#ced5d2','#a6b4b3','#829393'],r);
+  box(x-.014,z-.011,.028,.022,(topY-r)*.40,['#e6ecea','#d2dad8','#b8c2c0'],r);
   for(const side of [-1,1])wheel(x,z+side*r*.54,r,r*.35);
   f.gears.push({mesh:target.slice(startIdx),pivot:[x,topY,z],axis:z===0?'z':'x',dir:z===0?1:(z<0?-1:1)});
  }
@@ -601,10 +603,17 @@ function a321(f){
     face([wPt(s0,a0[0],a0[1]),wPt(s1,a0[0],a0[1]),wPt(s1,a1[0],a1[1]),wPt(s0,a1[0],a1[1])],col,3,3);
    }
   }
-  // Classic A321-200 arrow-shaped Wingtip Fence (extends above & below wingtip).
-  const wt=wingStations[2];
-  const fz=side*(halfS+.004);
-  face([[wt.le+.02,wt.y+.075,fz],[wt.te+.02,wt.y+.065,fz],[wt.te,wt.y-.065,fz],[wt.le+.01,wt.y-.050,fz]],f.color,3,3);
+  // Classic A321-200 compact swept arrow-head Wingtip Fence per A321-200 3-view.
+  const wt=wingStations[2],fc=wt.le-wt.te;
+  for(const dz of [0,side*.004]){
+   const fz=side*halfS+dz;
+   // Upper swept fin + lower smaller swept fin forming the Airbus arrow-head fence.
+   face([[wt.le+.012,wt.y+.006,fz],[wt.le-fc*.22,wt.y+.044,fz],[wt.te-.004,wt.y+.038,fz],[wt.te-.008,wt.y+.004,fz]],f.color,3,3);
+   face([[wt.le+.008,wt.y-.004,fz],[wt.te-.008,wt.y-.004,fz],[wt.te-.006,wt.y-.030,fz],[wt.le-fc*.28,wt.y-.034,fz]],f.color,3,3);
+  }
+  const fz0=side*halfS,fz1=side*(halfS+.004);
+  face([[wt.le+.012,wt.y+.006,fz0],[wt.le-fc*.22,wt.y+.044,fz0],[wt.le-fc*.22,wt.y+.044,fz1],[wt.le+.012,wt.y+.006,fz1]],'#d8e0e2',3,2);
+  face([[wt.le+.008,wt.y-.004,fz0],[wt.le-fc*.28,wt.y-.034,fz0],[wt.le-fc*.28,wt.y-.034,fz1],[wt.le+.008,wt.y-.004,fz1]],'#d8e0e2',3,2);
   // Wingtip nav light.
   const [wx,wy,wz]=wPt(wt,.15,.4);
   face([[wx+.018,wy+.008,wz],[wx-.028,wy+.008,wz],[wx-.028,wy+.025,wz+side*.016],[wx+.018,wy+.025,wz+side*.016]],side<0?'#ef5350':'#4ce08a',3,6);
@@ -634,7 +643,7 @@ function a321(f){
    }
   }
   // Circular CFM56-5B / V2500 nacelle (short realistic length per A321-200 3-view).
-  const nz=side*S*.190,ny=.252,nr=.152,nFront=.108*L,nLen=.098*L;
+  const nz=side*S*.188,ny=.258,nr=.145,nFront=.110*L,nLen=.098*L;
   const nSec=[[0,.86],[.08,.99],[.28,1.02],[.74,.90],[.98,.66],[.97,.50],[.70,.48]];
   const nPt=(d,sc,a)=>[nFront-nLen*d,ny+nr*sc*Math.cos(a),nz+nr*sc*Math.sin(a)];
   for(let i=1;i<nSec.length;i++)for(let j=0;j<24;j++){
@@ -701,9 +710,10 @@ function a321(f){
    }
   }
  }
- for(const [x,z,r,topY] of [[L*.390,0,.056,.35],[-L*.025,-.520,.092,.36],[-L*.025,.520,.092,.36]]){
+ for(const [x,z,r,topY] of [[L*.415,0,.046,.35],[-L*.035,-.520,.076,.36],[-L*.035,.520,.076,.36]]){
   const startIdx=target.length;
-  box(x-.024,z-.020,.048,.040,topY-r,['#ced5d2','#a6b4b3','#829393'],r);
+  box(x-.022,z-.018,.044,.036,topY-r,['#ced5d2','#a6b4b3','#829393'],r);
+  box(x-.014,z-.011,.028,.022,(topY-r)*.40,['#e6ecea','#d2dad8','#b8c2c0'],r);
   for(const side of [-1,1])wheel(x,z+side*r*.54,r,r*.35);
   f.gears.push({mesh:target.slice(startIdx),pivot:[x,topY,z],axis:z===0?'z':'x',dir:z===0?1:(z<0?-1:1)});
  }

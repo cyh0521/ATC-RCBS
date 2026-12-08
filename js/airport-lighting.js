@@ -311,33 +311,32 @@ function createAirportRenderer(surface) {
     g.fillStyle = '#00843d';
     g.beginPath();
     g.moveTo(px(-0.5), y0 + 256);
-    g.lineTo(px(-0.5), y0 + 34);
-    g.bezierCurveTo(px(-0.28), y0 + 108, px(-0.12), y0 + 188, px(0.5), y0 + 188);
+    g.lineTo(px(-0.5), y0 + 36);
+    g.bezierCurveTo(px(-0.28), y0 + 112, px(-0.10), y0 + 186, px(0.5), y0 + 186);
     g.lineTo(px(0.5), y0 + 256);
     g.closePath(); g.fill();
     g.strokeStyle = '#e85a1b'; g.lineWidth = 8;
     g.beginPath();
-    g.moveTo(px(-0.5), y0 + 34);
-    g.bezierCurveTo(px(-0.28), y0 + 108, px(-0.12), y0 + 188, px(0.5), y0 + 188);
+    g.moveTo(px(-0.5), y0 + 36);
+    g.bezierCurveTo(px(-0.28), y0 + 112, px(-0.10), y0 + 186, px(0.5), y0 + 186);
     g.stroke();
-    g.fillStyle = '#00843d'; g.font = 'bold 34px "Segoe UI",Arial,sans-serif'; g.textAlign = 'center';
-    g.fillText('EVA AIR', px(0.16), y0 + 58);
+    g.fillStyle = '#00843d'; g.font = 'bold 42px "Segoe UI",Arial,sans-serif'; g.textAlign = 'center';
+    g.fillText('EVA AIR', px(0.18), y0 + 50);
    } else if (livery === 'uni') {
-    // UNI Air: white fuselage, green & orange aft swoosh, bold UNI AIR title.
+    // UNI Air: clean white fuselage with green & orange aft swoosh rising to tail.
     g.fillStyle = '#00843d';
     g.beginPath();
     g.moveTo(px(-0.5), y0 + 256);
-    g.lineTo(px(-0.5), y0 + 44);
-    g.bezierCurveTo(px(-0.28), y0 + 132, px(-0.14), y0 + 210, px(0.5), y0 + 214);
-    g.lineTo(px(0.5), y0 + 256);
+    g.lineTo(px(-0.5), y0 + 48);
+    g.bezierCurveTo(px(-0.34), y0 + 138, px(-0.22), y0 + 225, px(-0.10), y0 + 256);
     g.closePath(); g.fill();
-    g.strokeStyle = '#e85a1b'; g.lineWidth = 7;
+    g.strokeStyle = '#e85a1b'; g.lineWidth = 8;
     g.beginPath();
-    g.moveTo(px(-0.5), y0 + 44);
-    g.bezierCurveTo(px(-0.28), y0 + 132, px(-0.14), y0 + 210, px(0.5), y0 + 214);
+    g.moveTo(px(-0.5), y0 + 48);
+    g.bezierCurveTo(px(-0.34), y0 + 138, px(-0.22), y0 + 225, px(-0.10), y0 + 256);
     g.stroke();
-    g.fillStyle = '#00843d'; g.font = 'bold 28px "Microsoft JhengHei","Segoe UI",sans-serif'; g.textAlign = 'center';
-    g.fillText('立榮航空  UNI AIR', px(0.13), y0 + 58);
+    g.fillStyle = '#00843d'; g.font = 'bold 34px "Microsoft JhengHei","Segoe UI",sans-serif'; g.textAlign = 'center';
+    g.fillText('立榮航空  UNI AIR', px(0.10), y0 + 50);
    } else {
     // Mandarin Airlines: white fuselage, sky-blue wave ribbon rising into royal blue tail.
     g.fillStyle = '#00449e';
@@ -351,8 +350,8 @@ function createAirportRenderer(surface) {
     g.moveTo(px(-0.5), y0 + 56);
     g.bezierCurveTo(px(-0.26), y0 + 162, px(-0.04), y0 + 212, px(0.45), y0 + 196);
     g.stroke();
-    g.fillStyle = '#00449e'; g.font = 'bold 26px "Microsoft JhengHei","Segoe UI",sans-serif'; g.textAlign = 'center';
-    g.fillText('華信航空  MANDARIN AIRLINES', px(0.11), y0 + 58);
+    g.fillStyle = '#00449e'; g.font = 'bold 32px "Microsoft JhengHei","Segoe UI",sans-serif'; g.textAlign = 'center';
+    g.fillText('華信航空  MANDARIN AIRLINES', px(0.11), y0 + 50);
    }
    g.strokeStyle = 'rgba(70,85,90,0.22)'; g.lineWidth = 1.6;
    const radomeU = acType === 'a321' ? 0.465 : 0.452;
@@ -378,7 +377,7 @@ function createAirportRenderer(surface) {
    const winCount = acType === 'atr' ? 20 : acType === 'b738' ? 34 : 42;
    const uStart = acType === 'atr' ? -0.19 : acType === 'b738' ? -0.295 : -0.315;
    const uEnd = acType === 'atr' ? 0.22 : acType === 'b738' ? 0.285 : 0.315;
-   const wy = py(0.32);
+   const wy = py(0.42);
    for (let i = 0; i < winCount; i++) {
     const u = uStart + (uEnd - uStart) * i / (winCount - 1);
     if (doors.some(d => Math.abs(u - d) < 0.022)) continue;
@@ -407,7 +406,8 @@ function createAirportRenderer(surface) {
   };
   if (livery === 'eva') {
    g.fillStyle = '#00843d'; g.fillRect(0, 512, 2048, 512);
-   const cx = 1120, cy = 808, R = 178;
+   // A321 fin mid-chord at y=778 is x=1320 (spans ~780..1860).
+   const cx = 1350, cy = 792, R = 174;
    g.fillStyle = '#e85a1b'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx, cy, R * 0.91, 0, Math.PI * 2); g.fill();
    g.save(); g.beginPath(); g.arc(cx, cy, R * 0.91, 0, Math.PI * 2); g.clip();
@@ -422,37 +422,42 @@ function createAirportRenderer(surface) {
    star8(cx, cy, R * 0.68, R * 0.25, '#00843d');
   } else if (livery === 'uni') {
    g.fillStyle = '#00843d'; g.fillRect(0, 512, 2048, 512);
-   // Orange rudder trailing-edge stripe aligned with swept trailing edge.
+   // ATR 72 fin: TE goes from (1816, 1024) to (2048, 512); center at (1540, 750).
    g.fillStyle = '#ffffff';
-   g.beginPath(); g.moveTo(1560, 1024); g.lineTo(1890, 512); g.lineTo(1925, 512); g.lineTo(1595, 1024); g.closePath(); g.fill();
+   g.beginPath(); g.moveTo(1755, 1024); g.lineTo(1985, 512); g.lineTo(2005, 512); g.lineTo(1775, 1024); g.closePath(); g.fill();
    g.fillStyle = '#e85a1b';
-   g.beginPath(); g.moveTo(1595, 1024); g.lineTo(1925, 512); g.lineTo(2048, 512); g.lineTo(2048, 1024); g.closePath(); g.fill();
-   star8(1160, 770, 160, 58, '#ffffff');
+   g.beginPath(); g.moveTo(1775, 1024); g.lineTo(2005, 512); g.lineTo(2048, 512); g.lineTo(2048, 1024); g.closePath(); g.fill();
+   star8(1520, 745, 145, 52, '#ffffff');
   } else {
    g.fillStyle = '#00449e'; g.fillRect(0, 512, 2048, 512);
-   const grad = g.createLinearGradient(960, 680, 1460, 880);
+   // Both B738 (mid-chord ~1500) and ATR (mid-chord ~1560) have dorsal fins; center "m" at x=1510, y=755.
+   const ox = acType === 'atr' ? 1550 : 1495, oy = 755;
+   const grad = g.createLinearGradient(ox - 240, oy - 80, ox + 240, oy + 100);
    grad.addColorStop(0, '#ffd000'); grad.addColorStop(1, '#f29f05');
    g.fillStyle = grad;
+   // Left curl/wing.
    g.beginPath();
-   g.moveTo(960, 780);
-   g.bezierCurveTo(910, 705, 1050, 680, 1110, 765);
-   g.bezierCurveTo(1150, 825, 1190, 875, 1260, 885);
-   g.bezierCurveTo(1160, 910, 1080, 865, 1030, 810);
-   g.bezierCurveTo(1005, 785, 982, 805, 960, 780);
+   g.moveTo(ox - 230, oy + 20);
+   g.bezierCurveTo(ox - 270, oy - 55, ox - 150, oy - 75, ox - 95, oy + 5);
+   g.bezierCurveTo(ox - 60, oy + 60, ox - 25, oy + 105, ox + 40, oy + 115);
+   g.bezierCurveTo(ox - 50, oy + 135, ox - 125, oy + 95, ox - 170, oy + 45);
+   g.bezierCurveTo(ox - 190, oy + 22, ox - 210, oy + 40, ox - 230, oy + 20);
    g.fill();
+   // Center crest/wing.
    g.beginPath();
-   g.moveTo(1100, 730);
-   g.bezierCurveTo(1160, 665, 1260, 715, 1305, 800);
-   g.bezierCurveTo(1335, 855, 1375, 880, 1420, 882);
-   g.bezierCurveTo(1320, 905, 1260, 855, 1210, 785);
-   g.bezierCurveTo(1180, 742, 1135, 748, 1100, 730);
+   g.moveTo(ox - 105, oy - 25);
+   g.bezierCurveTo(ox - 50, oy - 85, ox + 40, oy - 40, ox + 80, oy + 38);
+   g.bezierCurveTo(ox + 105, oy + 88, ox + 140, oy + 110, ox + 180, oy + 112);
+   g.bezierCurveTo(ox + 90, oy + 132, ox + 40, oy + 88, ox - 5, oy + 22);
+   g.bezierCurveTo(ox - 32, oy - 16, ox - 72, oy - 10, ox - 105, oy - 25);
    g.fill();
+   // Right arch/wing.
    g.beginPath();
-   g.moveTo(1245, 725);
-   g.bezierCurveTo(1325, 645, 1445, 695, 1470, 790);
-   g.bezierCurveTo(1480, 835, 1515, 855, 1565, 860);
-   g.bezierCurveTo(1465, 880, 1400, 840, 1365, 775);
-   g.bezierCurveTo(1335, 732, 1285, 735, 1245, 725);
+   g.moveTo(ox + 25, oy - 30);
+   g.bezierCurveTo(ox + 95, oy - 100, ox + 200, oy - 55, ox + 220, oy + 28);
+   g.bezierCurveTo(ox + 228, oy + 68, ox + 255, oy + 86, ox + 295, oy + 90);
+   g.bezierCurveTo(ox + 210, oy + 108, ox + 155, oy + 72, ox + 125, oy + 15);
+   g.bezierCurveTo(ox + 100, oy - 24, ox + 60, oy - 22, ox + 25, oy - 30);
    g.fill();
   }
   g.restore();
