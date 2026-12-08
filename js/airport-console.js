@@ -205,9 +205,17 @@ function initConsole(){
  const rExpand=get('radar-expand'),rMode=get('radar-mode'),rTitle=get('radar-title'),rFold=get('radar-fold');
  const rModal=get('radar-modal'),rClose=get('radar-close'),rBig=get('radar-big-view'),rBigInfo=get('radar-big-info'),rBigMode=get('big-radar-mode'),rBigTitle=get('radar-modal-title'),rLeg=get('radar-route-legend');
  const routeIds=['rt-arr06','rt-arr24','rt-dep06','rt-dep24','rt-ga06','rt-ga24'];
+ const syncSwitch=(el,mode)=>{
+  el?.querySelectorAll('button[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+ };
+ const syncSmallModeUi=()=>{
+  const smr=radarMode==='smr';
+  syncSwitch(rMode,radarMode);
+  if(rTitle)rTitle.textContent=smr?'地面雷達 · RCBS SMR':'終端雷達 · KINMEN TMA';
+ };
  const syncBigModeUi=()=>{
   const smr=bigRadarMode==='smr';
-  rBigMode?.setAttribute('aria-pressed',smr);
+  syncSwitch(rBigMode,bigRadarMode);
   if(rBigTitle)rBigTitle.textContent=smr?'地面雷達放大檢視 · RCBS SMR':'終端雷達放大檢視 · KINMEN TMA';
   if(get('big-show-routes'))get('big-show-routes').disabled=smr;
   if(get('big-show-fixes'))get('big-show-fixes').disabled=smr;
@@ -223,7 +231,13 @@ function initConsole(){
   rBigInfo.textContent=`${p.id} · ${p.model} ｜ ${p.airline} ${p.route} ｜ 高度：${altText} ｜ 席位：${p.owner}${p.handoff?'→'+p.handoff.to:''} · ${phaseLabel(p)}`;
  };
  if(rExpand)rExpand.onclick=()=>{bigRadarMode=radarMode;syncBigModeUi();rModal?.classList.add('show');drawRadar();};
- if(rBigMode)rBigMode.onclick=()=>{bigRadarMode=bigRadarMode==='tma'?'smr':'tma';syncBigModeUi();drawRadar();};
+ rBigMode?.querySelectorAll('button[data-mode]').forEach(btn=>{
+  btn.onclick=()=>{
+   const next=btn.dataset.mode==='smr'?'smr':'tma';
+   if(bigRadarMode===next)return;
+   bigRadarMode=next;syncBigModeUi();drawRadar();
+  };
+ });
  if(rClose)rClose.onclick=()=>rModal?.classList.remove('show');
  rModal?.addEventListener('click',e=>{if(e.target===rModal)rModal.classList.remove('show');});
  get('big-show-routes')?.addEventListener('change',e=>{
@@ -250,13 +264,13 @@ function initConsole(){
    if(hit&&typeof select==='function')select(hit.i);
   };
  }
- if(rMode)rMode.onclick=()=>{
-  radarMode=radarMode==='tma'?'smr':'tma';
-  const smr=radarMode==='smr';
-  rMode.setAttribute('aria-pressed',smr);
-  if(rTitle)rTitle.textContent=smr?'地面雷達 · RCBS SMR':'終端雷達 · KINMEN TMA';
-  drawRadar();
- };
+ rMode?.querySelectorAll('button[data-mode]').forEach(btn=>{
+  btn.onclick=()=>{
+   const next=btn.dataset.mode==='smr'?'smr':'tma';
+   if(radarMode===next)return;
+   radarMode=next;syncSmallModeUi();drawRadar();
+  };
+ });
  if(rFold)rFold.onclick=()=>{
   const p=get('radar-panel');
   const folded=p.classList.toggle('folded');
@@ -712,6 +726,7 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem})
   game.planes.forEach((p,i)=>{
    if(!['arrival','holding','approach','missed','air'].includes(p.phase)&&!(p.phase==='departed'&&p.path.length))return;
    const pos=radarPoint(...p.position),[x,y]=px(pos);
+   if(x<0||x>w||y<0||y>h)return;
    const altFt=Math.max(0,Math.round(p.position[2]*sceneFeet/50)*50);
    const code=String(Math.max(0,Math.round(p.position[2]*sceneFeet/100))).padStart(3,'0');
    if(p.phase!=='departed')hitsOut.push({x,y,i,altFt,code});
@@ -731,7 +746,7 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem})
   for(const {p,i,x,y,vx,vy} of tmaPlanes){
    const [bx,by,tw]=placeRadarTag(rCtx,x,y,w,h,vx,-vy,p.id,tmaPlanes,tmaPlaced,tagMem);
    const lx=bx>x?bx-2:bx+tw+2;
-   rCtx.strokeStyle='rgba(143,212,198,0.45)';rCtx.beginPath();rCtx.moveTo(x+(bx>x?4:-4),y);rCtx.lineTo(lx,by-3);rCtx.stroke();
+   if(Math.hypot(lx-x,by-3-y)>26){rCtx.strokeStyle='rgba(143,212,198,0.45)';rCtx.beginPath();rCtx.moveTo(x+(bx>x?4:-4),y);rCtx.lineTo(lx,by-3);rCtx.stroke();}
    rCtx.fillStyle=i===game.selected?'#ffe69c':'#e6fbf6';rCtx.font='bold 11px Consolas,monospace';
    rCtx.fillText(p.id,bx,by);
   }

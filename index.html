@@ -43,7 +43,7 @@ button:disabled{opacity:.45;cursor:default}
 .bar-lbl{font:600 11px "Microsoft JhengHei",system-ui;color:#8eb0a7;white-space:nowrap}
 .tools{display:flex;align-items:center;gap:6px;color:#c1d5cd;font-size:12px}
 .tools select,.tools button{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 9px;font-size:12px;border-radius:5px}
-.icon-btn{width:26px;height:26px;padding:0!important}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0!important}
 .icon-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .tool-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;border-radius:8px;background:#13272b;border:1px solid rgba(129,201,180,.18)}
 .tool-row span{font:600 13px "Microsoft JhengHei",system-ui;color:#cde8df}
@@ -88,10 +88,12 @@ button:disabled{opacity:.45;cursor:default}
 .radar-tools button:hover{background:rgba(94,234,212,.14);color:#ecfdf5}
 .radar-tools button[aria-pressed=true]{background:rgba(94,234,212,.18);color:#e6fbf6}
 .radar-tools svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.led{width:6px;height:6px;border-radius:50%;background:#2b5760;transition:background .2s}
-button[aria-pressed=true] .led{background:#5eead4;box-shadow:none}
-#radar-mode[aria-pressed=true] .led,#big-radar-mode[aria-pressed=true] .led{background:#ffd166;box-shadow:none}
-button:disabled .led{opacity:.35;box-shadow:none}
+.radar-switch{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:4px;background:rgba(10,24,30,.85);border:1px solid rgba(91,163,156,.36)}
+.radar-switch button{padding:2px 7px;font:700 10px/1.2 Consolas,"Microsoft JhengHei",system-ui;border:none;border-radius:3px;background:transparent;color:#7fb8ae}
+.radar-switch button:hover{background:rgba(94,234,212,.14);color:#ecfdf5}
+.radar-switch button[data-mode=tma][aria-pressed=true]{background:#1f5650;color:#e6fbf6}
+.radar-switch button[data-mode=smr][aria-pressed=true]{background:#614918;color:#fef3c7}
+.radar-switch-lg button{padding:3px 9px;font-size:11px}
 #radar-view{display:block;width:100%;height:clamp(230px,30vh,290px);border-radius:0 0 5px 5px;cursor:pointer;background:#122a32}
 .radar-panel.folded #radar-view{display:none}
 .radar-tip{position:absolute;left:calc(100% + 8px);bottom:0;z-index:40;pointer-events:none;display:none;min-width:195px;max-width:260px;padding:8px 10px;background:rgba(16,40,48,.96);border:1px solid rgba(94,234,212,.5);border-radius:6px;font:12px/1.45 system-ui,"Microsoft JhengHei",sans-serif;color:#d9f2ec;box-shadow:0 4px 14px rgba(0,0,0,.4)}
@@ -102,7 +104,8 @@ button:disabled .led{opacity:.35;box-shadow:none}
 .radar-chk:has(input:disabled){opacity:.4;cursor:default}
 .radar-chk input{accent-color:#5eead4;width:14px;height:14px;cursor:pointer}
 .radar-chk input:disabled{cursor:default}
-#big-radar-mode{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;font:600 11px Consolas,system-ui}
+#radar-close{background:transparent;border:none;border-radius:4px;color:#8fd4c6}
+#radar-close:hover{background:rgba(94,234,212,.14);color:#ecfdf5}
 .radar-big-wrap{position:relative;width:100%}
 #radar-big-view{display:block;width:100%;height:min(500px,64dvh);border-radius:5px;border:1px solid rgba(91,163,156,.3);background:#122a32;cursor:pointer}
 .radar-route-legend{position:absolute;left:10px;bottom:26px;z-index:5;display:flex;flex-direction:column;gap:3px;padding:0;background:transparent;border:none;font:10.5px/1.25 Consolas,"Microsoft JhengHei",sans-serif;color:#d9f2ec;text-shadow:0 1px 3px rgba(0,0,0,.85);max-width:calc(100% - 20px)}
@@ -251,7 +254,10 @@ button:disabled .led{opacity:.35;box-shadow:none}
   <strong id="radar-title">終端雷達 · KINMEN TMA</strong>
   <div class="radar-tools">
    <button id="radar-expand" title="放大檢視完整雷達圖" aria-label="放大檢視完整雷達圖"><svg viewBox="0 0 16 16"><path d="M10 2h4v4M14 2l-4.5 4.5M6 14H2v-4M2 14l4.5-4.5"/></svg></button>
-   <button id="radar-mode" aria-pressed="false" title="切換 TMA 與機場地面雷達"><span class="led" aria-hidden="true"></span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 8l3.5-3.5M8 2.5v2M13.5 8h-2"/></svg>地面</button>
+   <div class="radar-switch" id="radar-mode" role="group" aria-label="切換空中或地面雷達">
+    <button type="button" data-mode="tma" aria-pressed="true" title="空中終端雷達 (TMA)">空中</button>
+    <button type="button" data-mode="smr" aria-pressed="false" title="機場地面雷達 (SMR)">地面</button>
+   </div>
    <button id="radar-fold" title="收合或展開雷達視窗">收合</button>
   </div>
  </div>
@@ -362,11 +368,14 @@ button:disabled .led{opacity:.35;box-shadow:none}
   <div class="modal-head">
    <h2 id="radar-modal-title">終端雷達放大檢視 · KINMEN TMA</h2>
    <div class="radar-modal-tools">
-    <button id="big-radar-mode" aria-pressed="false" title="切換 TMA 與機場地面雷達"><span class="led" aria-hidden="true"></span>地面</button>
+    <div class="radar-switch radar-switch-lg" id="big-radar-mode" role="group" aria-label="切換空中或地面雷達">
+     <button type="button" data-mode="tma" aria-pressed="true" title="空中終端雷達 (TMA)">空中</button>
+     <button type="button" data-mode="smr" aria-pressed="false" title="機場地面雷達 (SMR)">地面</button>
+    </div>
     <label class="radar-chk"><input type="checkbox" id="big-show-routes" checked>航路</label>
     <label class="radar-chk"><input type="checkbox" id="big-show-fixes" checked>航點</label>
     <label class="radar-chk"><input type="checkbox" id="big-show-planes" checked>航班</label>
-    <button id="radar-close" title="關閉放大雷達">關閉</button>
+    <button id="radar-close" class="icon-btn" title="關閉放大雷達" aria-label="關閉放大雷達"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
    </div>
   </div>
   <div class="radar-big-wrap">
