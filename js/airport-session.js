@@ -111,7 +111,7 @@ class AirportSession {
    flight('B7205','A321-200','APP','arrival',mapFix([38.0,-33.7],7500/sceneFeet),'立榮航空','自 高雄 (KHH)',420,0),
    flight('B7306','ATR 72-600','GND','gate',[1374,316,0],'立榮航空','往 台北松山 (TSA)',340,1),
    flight('AE208','ATR 72-600','APP','arrival',mapFix([42.0,-37.5],8500/sceneFeet),'華信航空','自 台中 (RMQ)',580,0),
-   flight('FE308','MD-82','APP','arrival',mapFix([42.0,-37.5],8500/sceneFeet),'遠東航空','自 台北松山 (TSA)',720,0)
+   flight('FE308','MD-82','APP','arrival',mapFix([46.0,-41.0],8500/sceneFeet),'遠東航空','自 台北松山 (TSA)',720,0)
   ];
   this.planes[0].heading=-Math.PI/2;
   this.planes[0].last='尚未申請離場放行';
@@ -793,7 +793,7 @@ class AirportSession {
   }
   this.updateAtis();
   if(this.conflict&&this.time>this.conflict.until)this.conflict=null;
-  const gndActive=this.planes.filter(p=>p.position[2]<1&&!['gate','cleared','parked','departed'].includes(p.phase));
+  const gndActive=this.planes.filter(p=>!(p.moveAfter&&p.moveAfter>this.time)&&p.position[2]<1&&!['gate','cleared','parked','departed'].includes(p.phase));
   for(let i=0;i<gndActive.length;i++){
    for(let j=i+1;j<gndActive.length;j++){
     const a=gndActive[i],b=gndActive[j];
@@ -813,7 +813,7 @@ class AirportSession {
   if(appPlane&&this.runway&&this.runway!==appPlane.id&&this.eta(appPlane)<=40){
    this.raiseConflict('⚠ 進場衝突預警：'+appPlane.id+' 距跑道 '+Math.ceil(this.eta(appPlane))+'s，'+this.runway+' 仍在跑道上！',2);
   }
-  const airActive=this.planes.filter(p=>p.position[2]*sceneFeet>=500&&!['departed','parked','gate'].includes(p.phase));
+  const airActive=this.planes.filter(p=>!(p.moveAfter&&p.moveAfter>this.time)&&p.position[2]*sceneFeet>=500&&!['departed','parked','gate'].includes(p.phase));
   for(let i=0;i<airActive.length;i++){
    for(let j=i+1;j<airActive.length;j++){
     const a=airActive[i],b=airActive[j];
@@ -830,7 +830,7 @@ class AirportSession {
     }
    }
   }
-  const allFinished=this.planes.every((p,i)=>i===1||i===3?p.phase==='parked':p.phase==='departed');
+  const allFinished=this.planes.every((p,i)=>i===1||i===3||i===4?p.phase==='parked':p.phase==='departed');
   if(allFinished){
    if(this.allDoneAt===null)this.allDoneAt=this.time;
    this.done=this.time-this.allDoneAt>=10;
