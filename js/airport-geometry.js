@@ -40,30 +40,89 @@ function fuselageUV(u,a,isPort){
  const ca=Math.cos(a),vBase=isPort?.75:.50;
  return [isPort?.5-u:u+.5,vBase+(ca+1)*.125];
 }
-function drawLiveryFin(f,vStations,vProf,vPt){
- const s0=vStations[0],s2=vStations[vStations.length-1],h=s2.y-s0.y||1;
+function refineStations(st){
+ const out=[];
+ const cat=(p0,p1,p2,p3,t)=>0.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t);
+ for(let i=0;i<st.length-1;i++){
+  out.push(st[i]);
+  if(st[i][0]<-.18||st[i][0]>=.34){
+   const p0=st[Math.max(0,i-1)],p1=st[i],p2=st[i+1],p3=st[Math.min(st.length-1,i+2)];
+   for(const t of [.33,.67]){
+    out.push(p1.map((_,k)=>k===0?p1[0]+(p2[0]-p1[0])*t:Math.max(0,cat(p0[k],p1[k],p2[k],p3[k],t))));
+   }
+  }
+ }
+ out.push(st[st.length-1]);
+ return out;
+}
+function drawLiveryFin(f,vStations,vProf,vPt,acType){
+ const s0=vStations[0],s2=vStations[vStations.length-1];
+ const minX=s2.te,maxX=s0.le,spanX=maxX-minX||1,minY=s0.y,spanY=s2.y-minY||1;
+ const finUV=([vx,vy])=>[(maxX-vx)/spanX,(vy-minY)/spanY*.5];
  for(let i=1;i<vStations.length;i++){
   const st0=vStations[i-1],st1=vStations[i];
-  const ty0=(st0.y-s0.y)/h,ty1=(st1.y-s0.y)/h;
   for(let j=0;j<vProf.length;j++){
    const a0=vProf[j],a1=vProf[(j+1)%vProf.length];
-   face([vPt(st0,a0[0],a0[1]),vPt(st1,a0[0],a0[1]),vPt(st1,a1[0],a1[1]),vPt(st0,a1[0],a1[1])],f.color,3,3,{
-    texKey:f.livery,
-    uvs:[[a0[0],ty0*.5],[a0[0],ty1*.5],[a1[0],ty1*.5],[a1[0],ty0*.5]]
+   const p0=vPt(st0,a0[0],a0[1]),p1=vPt(st1,a0[0],a0[1]),p2=vPt(st1,a1[0],a1[1]),p3=vPt(st0,a1[0],a1[1]);
+   face([p0,p1,p2,p3],f.color,3,3,{
+    texKey:f.livery+'|'+acType,
+    uvs:[finUV(p0),finUV(p1),finUV(p2),finUV(p3)]
    });
   }
  }
 }
+function addSurface(f,type,side,pivot,axis,build){
+ const saved=target;target=[];build();
+ f.surfaces.push({type,side,pivot,axis,mesh:target});
+ target=saved;
+}
+function buildWingSurfaces(f,side,halfS,getLE,getTE,getY,thRoot,thTip){
+ // Trailing-edge flaps (inboard + mid) & outboard aileron.
+ const segs=[
+  {type:'flap',s0:.14,s1:.34},{type:'flap',s0:.36,s1:.68},
+  {type:'aileron',s0:.70,s1:.95}
+ ];
+ for(const {type,s0,s1} of segs){
+  const z0=side*s0*halfS,z1=side*s1*halfS;
+  const le0=getLE(s0),te0=getTE(s0),le1=getLE(s1),te1=getTE(s1);
+  const y0=getY(s0),y1=getY(s1),th0=thRoot+(thTip-thRoot)*s0,th1=thRoot+(thTip-thRoot)*s1;
+  const h0=le0+(te0-le0)*.75,h1=le1+(te1-le1)*.75;
+  addSurface(f,type,side,[(h0+h1)*.5,(y0+y1)*.5,(z0+z1)*.5],'z',()=>{
+   face([[h0,y0+th0*.22,z0],[h1,y1+th1*.22,z1],[te1,y1,z1],[te0,y0,z0]],'#b8c4c5',3,3);
+   face([[h0,y0-th0*.10,z0],[te0,y0,z0],[te1,y1,z1],[h1,y1-th1*.10,z1]],'#8c9c9d',3,3);
+   face([[h0,y0+th0*.22,z0],[te0,y0,z0],[h0,y0-th0*.10,z0]],'#788889',3,3);
+   face([[h1,y1+th1*.22,z1],[h1,y1-th1*.10,z1],[te1,y1,z1]],'#788889',3,3);
+  });
+ }
+}
+function buildTailSurfaces(f,vStations,hRoot,hTip,side){
+ // Elevator on horizontal stabilizer trailing edge (74%..102% chord).
+ const h0=hRoot.le+(hRoot.te-hRoot.le)*.74,h1=hTip.le+(hTip.te-hTip.le)*.74;
+ const z0=side*hRoot.z,z1=side*hTip.z;
+ addSurface(f,'elevator',side,[(h0+h1)*.5,(hRoot.y+hTip.y)*.5,(z0+z1)*.5],'z',()=>{
+  face([[h0,hRoot.y+hRoot.th*.24,z0],[h1,hTip.y+hTip.th*.24,z1],[hTip.te-.01,hTip.y,z1],[hRoot.te-.01,hRoot.y,z0]],'#b8c4c5',3,3);
+  face([[h0,hRoot.y-hRoot.th*.10,z0],[hRoot.te-.01,hRoot.y,z0],[hTip.te-.01,hTip.y,z1],[h1,hTip.y-hTip.th*.10,z1]],'#8c9c9d',3,3);
+ });
+}
+function buildRudderSurface(f,vStations){
+ const s0=vStations[0],s2=vStations[vStations.length-1];
+ const h0=s0.le+(s0.te-s0.le)*.78,h1=s2.le+(s2.te-s2.le)*.76;
+ addSurface(f,'rudder',0,[(h0+h1)*.5,(s0.y+s2.y)*.5,0],'y',()=>{
+  for(const side of [-1,1]){
+   face([[h0,s0.y,side*s0.th*.42],[h1,s2.y,side*s2.th*.42],[s2.te-.012,s2.y,0],[s0.te-.012,s0.y,0]],f.color,3,3);
+  }
+ });
+}
 function atr72(f){
- const saved=target;target=[];f.rotors=[];f.gears=[];
+ const saved=target;target=[];f.rotors=[];f.gears=[];f.surfaces=[];
  const L=f.length,S=f.span,W=.194,axis=.257;
  // [u, widthScale, heightScale, centerY, flatBelly] matched to ATR 72-600 3-view.
- const stations=[
+ const stations=refineStations([
   [-.500,.06,.18,.345,.2],[-.470,.22,.42,.325,.3],[-.410,.46,.66,.298,.45],
   [-.320,.74,.84,.272,.65],[-.230,.93,.96,.260,.85],[-.160,1,1,axis,1],
   [.365,1,1,axis,1],[.395,.96,.94,.253,.95],[.428,.85,.80,.239,.85],
   [.460,.66,.62,.218,.70],[.484,.42,.40,.198,.45],[.500,.08,.09,.186,.1]
- ];
+ ]);
  function shell(u,a,offset=0){
   const i=stations.findIndex(r=>r[0]>=u);
   const b=stations[i<0?stations.length-1:i],c=stations[Math.max(0,i-1)];
@@ -83,7 +142,7 @@ function atr72(f){
   const a=j*step,b=(j+1)*step,u=stations[i-1][0],v=stations[i][0];
   const ca=Math.cos((a+b)/2),isPort=Math.sin((a+b)/2)<0;
   face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3,{
-   texKey:f.livery,smooth:true,
+   texKey:f.livery+'|atr',smooth:true,
    uvs:[fuselageUV(u,a,isPort),fuselageUV(v,a,isPort),fuselageUV(v,b,isPort),fuselageUV(u,b,isPort)]
   });
  }
@@ -124,24 +183,12 @@ function atr72(f){
  function skin(pts,side,color,lift=.0035){
   face(pts.map(([u,a])=>shell(u,side*a,lift)),color,3,3);
  }
- // 6-pane wraparound cockpit windshield + cabin windows & doors.
+  // 6-pane wraparound cockpit windshield (doors & cabin windows rendered in high-res livery texture).
  for(const side of [-1,1]){
   // Front windshield, corner pane, and sliding side window.
   skin([[.434,.025],[.430,.46],[.398,.42],[.399,.025]],side,'#1f3947',.005);
   skin([[.429,.49],[.419,.84],[.392,.78],[.398,.46]],side,'#244150',.005);
   skin([[.417,.87],[.396,1.16],[.364,1.12],[.390,.82]],side,'#264554',.005);
-  // Forward cargo/service door & aft passenger door.
-  for(const [du,dw,a0,a1] of [[.262,.024,.94,1.76],[-.224,.016,.94,1.72]]){
-   for(const eu of [du-dw,du+dw])skin([[eu,a0],[eu+.002,a0],[eu+.002,a1],[eu,a1]],side,'#738482',.0045);
-   for(const ea of [a0,a1])skin([[du-dw,ea],[du+dw,ea],[du+dw,ea+.02],[du-dw,ea+.02]],side,'#738482',.0045);
-  }
-  // Door window.
-  skin([[.222,1.12],[.232,1.12],[.232,1.25],[.222,1.25]],side,'#213c4a',.005);
-  // 20 cabin windows per side.
-  for(let i=0;i<20;i++){
-   const u=-.192+.402*i/19;
-   skin([[u-.0038,1.12],[u+.0038,1.12],[u+.0052,1.16],[u+.0052,1.26],[u-.0038,1.28],[u-.0052,1.24],[u-.0052,1.15]],side,'#213c4a',.005);
-  }
   // High wing: constant-chord inner wing (0..34% span), tapered outer wing (34%..100% span).
   const halfS=S*.5;
   const wingStations=[
@@ -176,6 +223,9 @@ function atr72(f){
    const yA=.482-.014*sA+.024,yB=.482-.014*sB+.024;
    face([[leA+(teA-leA)*.74,yA,side*zA],[leB+(teB-leB)*.74,yB,side*zB],[leB+(teB-leB)*.76,yB,side*zB],[leA+(teA-leA)*.76,yA,side*zA]],'#7c8c8e',3,3);
   }
+  const getAtrLE=s=>s<=.34?.075*L:(.075+(.044-.075)*(s-.34)/.645)*L;
+  const getAtrTE=s=>s<=.34?-.021*L:(-.021+(.004+.021)*(s-.34)/.645)*L;
+  buildWingSurfaces(f,side,halfS,getAtrLE,getAtrTE,s=>.482-.016*s,.042,.018);
   // 4 flap track fairings under each wing.
   for(const fs of [.24,.43,.62,.80]){
    const zF=side*fs*halfS;
@@ -229,14 +279,15 @@ function atr72(f){
   f.rotors.push({mesh:rotorTarget,pivot:[nFront,ny,nz],dir:1});
   // Swept T-tail horizontal stabilizer (thickened airfoil) at fin top.
   const hY=1.015,hHalf=S*.145;
-  const hRoot={z:0,le:-.422*L,te:-.495*L,th:.018},hTip={z:hHalf,le:-.468*L,te:-.508*L,th:.009};
-  const hPt=(hs,cx,cy)=>[hs.le+(hs.te-hs.le)*cx,hY+hs.th*cy,side*hs.z];
+  const hRoot={z:0,le:-.422*L,te:-.495*L,y:hY,th:.018},hTip={z:hHalf,le:-.468*L,te:-.508*L,y:hY,th:.009};
+  const hPt=(hs,cx,cy)=>[hs.le+(hs.te-hs.le)*cx,hs.y+hs.th*cy,side*hs.z];
   for(let j=0;j<airfoil.length;j++){
    const a0=airfoil[j],a1=airfoil[(j+1)%airfoil.length];
    const col=(j===0||j===7)?'#1f2628':j<4?'#c8d2d3':'#98a8a9';
    face([hPt(hRoot,a0[0],a0[1]),hPt(hTip,a0[0],a0[1]),hPt(hTip,a1[0],a1[1]),hPt(hRoot,a1[0],a1[1])],col,3,3);
   }
   face(airfoil.map(([cx,cy])=>hPt(hTip,cx,cy)),'#b5c2c4',3,3);
+  buildTailSurfaces(f,null,hRoot,hTip,side);
  }
  // Vertical stabilizer with curved dorsal fin & thickened airfoil profile.
  const vStations=[
@@ -247,7 +298,8 @@ function atr72(f){
  ];
  const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
  const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
- drawLiveryFin(f,vStations,vProf,vPt);
+ drawLiveryFin(f,vStations,vProf,vPt,'atr');
+ buildRudderSurface(f,vStations);
  // T-tail bullet fairing at top of vertical fin.
  const bSec=[[-.408*L,.004],[-.425*L,.022],[-.458*L,.026],[-.498*L,.018],[-.516*L,.004]];
  for(let i=1;i<bSec.length;i++)for(let j=0;j<10;j++){
@@ -264,6 +316,7 @@ function atr72(f){
  box(.385*L,.031,.070,.005,.055,['#b5c2c4','#9aa8a8','#829393'],.08);
  f.cleanMesh=target.slice();
  for(const r of f.rotors)target.push(...r.mesh);
+ for(const s of f.surfaces)target.push(...s.mesh);
  // Twin-wheel nose & main landing gear.
  function wheel(x,z,r,width){
   const p=(a,d,scale=1)=>[x+Math.cos(a)*r*scale,r+Math.sin(a)*r*scale,z+d];
@@ -285,15 +338,15 @@ function atr72(f){
  const result=target;target=saved;return result;
 }
 function b738(f){
- const saved=target;target=[];f.rotors=[];f.gears=[];
+ const saved=target;target=[];f.rotors=[];f.gears=[];f.surfaces=[];
  const L=f.length,S=f.span,W=.261,axis=.485;
  // [u, widthScale, heightScale, centerY] matched to Boeing 737-800 3-view.
- const stations=[
+ const stations=refineStations([
   [-.500,.04,.06,.655],[-.470,.19,.24,.622],[-.410,.45,.52,.565],
   [-.320,.74,.78,.516],[-.230,.93,.94,.492],[-.170,1,1,axis],
   [.365,1,1,axis],[.398,.94,.92,.474],[.430,.80,.76,.450],
   [.458,.60,.56,.422],[.482,.38,.36,.394],[.500,.07,.07,.372]
- ];
+ ]);
  function shell(u,a,offset=0){
   const i=stations.findIndex(r=>r[0]>=u);
   const b=stations[i<0?stations.length-1:i],c=stations[Math.max(0,i-1)];
@@ -310,7 +363,7 @@ function b738(f){
   const a=j*step,b=(j+1)*step,u=stations[i-1][0],v=stations[i][0];
   const ca=Math.cos((a+b)/2),isPort=Math.sin((a+b)/2)<0;
   face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3,{
-   texKey:f.livery,smooth:true,
+   texKey:f.livery+'|b738',smooth:true,
    uvs:[fuselageUV(u,a,isPort),fuselageUV(v,a,isPort),fuselageUV(v,b,isPort),fuselageUV(u,b,isPort)]
   });
  }
@@ -339,23 +392,6 @@ function b738(f){
   skin([[.438,.022],[.430,.42],[.396,.37],[.400,.022]],side,'#1f3947',.0055);
   skin([[.429,.45],[.418,.78],[.390,.72],[.396,.41]],side,'#244150',.0055);
   skin([[.416,.81],[.396,1.10],[.370,1.06],[.389,.76]],side,'#264554',.0055);
-  // Forward & aft main doors + dual overwing emergency exits.
-  const doors=[-.325,.315];
-  for(const du of doors){
-   for(const eu of [du-.012,du+.012])skin([[eu,.98],[eu+.002,.98],[eu+.002,1.88],[eu,1.88]],side,'#718380',.005);
-   for(const ea of [.98,1.88])skin([[du-.012,ea],[du+.012,ea],[du+.012,ea+.02],[du-.012,ea+.02]],side,'#718380',.005);
-   skin([[du-.003,1.16],[du+.003,1.16],[du+.003,1.30],[du-.003,1.30]],side,'#354c53',.006);
-  }
-  for(const eu of [.022,.058]){
-   skin([[eu-.006,1.08],[eu+.006,1.08],[eu+.006,1.38],[eu-.006,1.38]],side,'#718380',.005);
-   skin([[eu-.0035,1.14],[eu+.0035,1.14],[eu+.0035,1.27],[eu-.0035,1.27]],side,'#213c4a',.006);
-  }
-  // 34 cabin windows per side.
-  for(let i=0;i<36;i++){
-   const u=-.292+.575*i/35;
-   if(Math.abs(u-.022)<.012||Math.abs(u-.058)<.012)continue;
-   skin([[u-.0038,1.14],[u+.0038,1.14],[u+.005,1.18],[u+.005,1.29],[u-.0038,1.30],[u-.005,1.26],[u-.005,1.17]],side,'#213c4a',.0055);
-  }
   // Swept wing with Yehudi trailing-edge kink & airfoil cross-section.
   const halfS=S*.5;
   const wingStations=[
@@ -400,6 +436,9 @@ function b738(f){
    const leA=getLE(sA),teA=getTE(sA),leB=getLE(sB),teB=getTE(sB);
    face([[leA+(teA-leA)*.74,yA,side*zA],[leB+(teB-leB)*.74,yB,side*zB],[leB+(teB-leB)*.76,yB,side*zB],[leA+(teA-leA)*.76,yA,side*zA]],'#748486',3,3);
   }
+  const getB738LE=s=>(s<=.34?.145+(.043-.145)*s/.34:.043+(-.155-.043)*(s-.34)/.635)*L;
+  const getB738TE=s=>(s<=.34?-.185+(-.175+.185)*s/.34:-.175+(-.220+.175)*(s-.34)/.635)*L;
+  buildWingSurfaces(f,side,halfS,getB738LE,getB738TE,s=>.355+.26*s,.064,.022);
   // 4 streamlined flap track canoe fairings under each wing.
   for(const fs of [.24,.42,.60,.78]){
    const zF=side*fs*halfS;
@@ -452,6 +491,7 @@ function b738(f){
    face([hPt(hRoot,a0[0],a0[1]),hPt(hTip,a0[0],a0[1]),hPt(hTip,a1[0],a1[1]),hPt(hRoot,a1[0],a1[1])],j<4?'#c5d0d1':'#95a5a6',3,3);
   }
   face(airfoil.map(([cx,cy])=>hPt(hTip,cx,cy)),'#b5c2c4',3,3);
+  buildTailSurfaces(f,null,hRoot,hTip,side);
  }
  // Vertical stabilizer with straight-sloped 737 dorsal fin & thickened airfoil.
  const vStations=[
@@ -461,7 +501,8 @@ function b738(f){
  ];
  const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
  const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
- drawLiveryFin(f,vStations,vProf,vPt);
+ drawLiveryFin(f,vStations,vProf,vPt,'b738');
+ buildRudderSurface(f,vStations);
  face(vProf.map(([cx,cz])=>vPt(vStations[2],cx,cz)),f.color,3,3);
  // Dorsal VHF antenna & top/belly anti-collision beacons + nose gear doors.
  box(.14*L,-.004,.055,.008,.038,['#dfe4de','#b8c2c0','#9aa8a8'],.762);
@@ -472,6 +513,7 @@ function b738(f){
  box(-.506*L,.004,.025,.018,.018,['#5a6468','#3d4649','#242e30'],.648);
  f.cleanMesh=target.slice();
  for(const r of f.rotors)target.push(...r.mesh);
+ for(const s of f.surfaces)target.push(...s.mesh);
  function wheel(x,z,r,width){
   const p=(a,d,scale=1)=>[x+Math.cos(a)*r*scale,r+Math.sin(a)*r*scale,z+d];
   for(let j=0;j<12;j++){
@@ -492,15 +534,15 @@ function b738(f){
  const result=target;target=saved;return result;
 }
 function a321(f){
- const saved=target;target=[];f.rotors=[];f.gears=[];
+ const saved=target;target=[];f.rotors=[];f.gears=[];f.surfaces=[];
  const L=f.length,S=f.span,W=.274,axis=.520;
  // [u, widthScale, heightScale, centerY] matched to Airbus A321-200 3-view.
- const stations=[
+ const stations=refineStations([
   [-.500,.035,.045,.695],[-.470,.18,.22,.662],[-.410,.44,.49,.604],
   [-.320,.73,.76,.550],[-.230,.93,.94,.528],[-.175,1,1,axis],
   [.395,1,1,axis],[.422,.94,.92,.508],[.448,.81,.79,.484],
   [.472,.61,.59,.456],[.489,.40,.39,.436],[.500,.09,.09,.424]
- ];
+ ]);
  function shell(u,a,offset=0){
   const i=stations.findIndex(r=>r[0]>=u);
   const b=stations[i<0?stations.length-1:i],c=stations[Math.max(0,i-1)];
@@ -515,7 +557,7 @@ function a321(f){
   const a=j*step,b=(j+1)*step,u=stations[i-1][0],v=stations[i][0];
   const ca=Math.cos((a+b)/2),isPort=Math.sin((a+b)/2)<0;
   face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],liveryBand(f,(u+v)*.5,ca),3,3,{
-   texKey:f.livery,smooth:true,
+   texKey:f.livery+'|a321',smooth:true,
    uvs:[fuselageUV(u,a,isPort),fuselageUV(v,a,isPort),fuselageUV(v,b,isPort),fuselageUV(u,b,isPort)]
   });
  }
@@ -543,19 +585,6 @@ function a321(f){
   skin([[.444,.022],[.441,.42],[.412,.39],[.414,.022]],side,'#1f3947',.0055);
   skin([[.440,.45],[.432,.78],[.406,.74],[.412,.42]],side,'#244150',.0055);
   skin([[.430,.81],[.406,1.08],[.386,1.04],[.405,.77]],side,'#264554',.0055);
-  // 4 pairs of full-size A321 passenger doors (no small overwing hatches).
-  const doors=[-.340,-.095,.160,.345];
-  for(const du of doors){
-   for(const eu of [du-.010,du+.010])skin([[eu,.98],[eu+.002,.98],[eu+.002,1.88],[eu,1.88]],side,'#718380',.005);
-   for(const ea of [.98,1.88])skin([[du-.010,ea],[du+.010,ea],[du+.010,ea+.02],[du-.010,ea+.02]],side,'#718380',.005);
-   skin([[du-.0028,1.16],[du+.0028,1.16],[du+.0028,1.30],[du-.0028,1.30]],side,'#354c53',.006);
-  }
-  // Cabin windows between the 4 doors.
-  for(let i=0;i<44;i++){
-   const u=-.315+.630*i/43;
-   if(doors.some(d=>Math.abs(u-d)<.016))continue;
-   skin([[u-.0034,1.14],[u+.0034,1.14],[u+.0046,1.18],[u+.0046,1.29],[u-.0034,1.30],[u-.0046,1.26],[u-.0046,1.17]],side,'#213c4a',.0055);
-  }
   // Swept wing with trailing-edge kink & airfoil cross-section.
   const halfS=S*.5;
   const wingStations=[
@@ -588,6 +617,9 @@ function a321(f){
    const leA=getLE(sA),teA=getTE(sA),leB=getLE(sB),teB=getTE(sB);
    face([[leA+(teA-leA)*.74,yA,side*zA],[leB+(teB-leB)*.74,yB,side*zB],[leB+(teB-leB)*.76,yB,side*zB],[leA+(teA-leA)*.76,yA,side*zA]],'#748486',3,3);
   }
+  const getA321LE=s=>(s<=.36?.135+(.038-.135)*s/.36:.038+(-.145-.038)*(s-.36)/.635)*L;
+  const getA321TE=s=>(s<=.36?-.165+(-.160+.165)*s/.36:-.160+(-.205+.160)*(s-.36)/.635)*L;
+  buildWingSurfaces(f,side,halfS,getA321LE,getA321TE,s=>.375+.22*s,.066,.022);
   // 4 streamlined flap track canoe fairings under each wing.
   for(const fs of [.24,.42,.60,.78]){
    const zF=side*fs*halfS;
@@ -635,6 +667,7 @@ function a321(f){
    face([hPt(hRoot,a0[0],a0[1]),hPt(hTip,a0[0],a0[1]),hPt(hTip,a1[0],a1[1]),hPt(hRoot,a1[0],a1[1])],j<4?'#c5d0d1':'#95a5a6',3,3);
   }
   face(airfoil.map(([cx,cy])=>hPt(hTip,cx,cy)),'#b5c2c4',3,3);
+  buildTailSurfaces(f,null,hRoot,hTip,side);
  }
  // Clean Airbus vertical stabilizer (no long dorsal fin) with thickened airfoil.
  const vStations=[
@@ -644,7 +677,8 @@ function a321(f){
  ];
  const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
  const vPt=(vs,cx,cz)=>[vs.le+(vs.te-vs.le)*cx,vs.y,vs.th*cz];
- drawLiveryFin(f,vStations,vProf,vPt);
+ drawLiveryFin(f,vStations,vProf,vPt,'a321');
+ buildRudderSurface(f,vStations);
  face(vProf.map(([cx,cz])=>vPt(vStations[2],cx,cz)),f.color,3,3);
  // Dual dorsal VHF antennas, top/belly anti-collision beacons & nose gear doors.
  box(.30*L,-.004,.055,.008,.038,['#dfe4de','#b8c2c0','#9aa8a8'],.805);
@@ -655,6 +689,7 @@ function a321(f){
  box(.375*L,.042,.085,.006,.090,['#b5c2c4','#9aa8a8','#829393'],.20);
  f.cleanMesh=target.slice();
  for(const r of f.rotors)target.push(...r.mesh);
+ for(const s of f.surfaces)target.push(...s.mesh);
  function wheel(x,z,r,width){
   const p=(a,d,scale=1)=>[x+Math.cos(a)*r*scale,r+Math.sin(a)*r*scale,z+d];
   for(let j=0;j<12;j++){
@@ -817,6 +852,7 @@ function aircraft(f){
  face([[-.04*L,axis+radius+.012,-.025],[.02*L,axis+radius+.012,-.025],[.02*L,axis+radius+.012,.025],[-.04*L,axis+radius+.012,.025]],'#ff6347',3,6);
  f.cleanMesh=target.slice();
  for(const r of f.rotors)target.push(...r.mesh);
+ for(const s of f.surfaces)target.push(...s.mesh);
  f.gears=[];
  function wheel(x,z,r,width){
   const p=(a,d,scale=1)=>[x+Math.cos(a)*r*scale,r+Math.sin(a)*r*scale,z+d];

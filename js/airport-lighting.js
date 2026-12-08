@@ -287,74 +287,115 @@ function createAirportRenderer(surface) {
  });
  const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8bcb9, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide });
  const liveryMats = new Map();
- function getAircraftLiveryMat(livery) {
-  if (liveryMats.has(livery)) return liveryMats.get(livery);
+ function getAircraftLiveryMat(texKey) {
+  if (liveryMats.has(texKey)) return liveryMats.get(texKey);
+  const [livery, acType = 'b738'] = texKey.split('|');
   const cv = document.createElement('canvas');
-  cv.width = 1024; cv.height = 512;
+  cv.width = 2048; cv.height = 1024;
   const g = cv.getContext('2d');
-  // Top half (y: 0..256): Fuselage Port (0..128) & Starboard (128..256).
-  // Bottom half (y: 256..512): Vertical Tail Fin (u: 0=LE .. 1=TE, v: 0=root .. 0.5=top).
+  // Top half (y: 0..512): Fuselage Port (0..256) & Starboard (256..512).
+  // Bottom half (y: 512..1024): Vertical Tail Fin (true 2D side-view bounding box).
   const drawFuselage = (y0, isPort) => {
    g.save();
-   g.beginPath(); g.rect(0, y0, 1024, 128); g.clip();
-   g.fillStyle = '#f5f6f3'; g.fillRect(0, y0, 1024, 128);
-   const noseX = isPort ? 1024 : 0, dir = isPort ? -1 : 1;
-   const px = u => isPort ? (0.5 - u) * 1024 : (u + 0.5) * 1024;
+   g.beginPath(); g.rect(0, y0, 2048, 256); g.clip();
+   g.fillStyle = '#f5f6f3'; g.fillRect(0, y0, 2048, 256);
+   const px = u => (isPort ? (0.5 - u) : (u + 0.5)) * 2048;
+   const py = ca => y0 + 128 * (1 - ca);
+   const shade = g.createLinearGradient(0, y0, 0, y0 + 256);
+   shade.addColorStop(0, 'rgba(255,255,255,0.12)');
+   shade.addColorStop(0.55, 'rgba(0,0,0,0)');
+   shade.addColorStop(1, 'rgba(0,0,0,0.15)');
+   g.fillStyle = shade; g.fillRect(0, y0, 2048, 256);
    if (livery === 'eva') {
-    // White upper body, sweeping evergreen belly rising to tail, crisp orange stripe.
+    // EVA Air: pearl white upper body, sweeping evergreen belly, crisp orange curve.
     g.fillStyle = '#00843d';
     g.beginPath();
-    g.moveTo(px(-0.5), y0 + 128);
-    g.lineTo(px(-0.5), y0 + 16);
-    g.bezierCurveTo(px(-0.28), y0 + 55, px(-0.12), y0 + 96, px(0.5), y0 + 96);
-    g.lineTo(px(0.5), y0 + 128);
+    g.moveTo(px(-0.5), y0 + 256);
+    g.lineTo(px(-0.5), y0 + 34);
+    g.bezierCurveTo(px(-0.28), y0 + 108, px(-0.12), y0 + 188, px(0.5), y0 + 188);
+    g.lineTo(px(0.5), y0 + 256);
     g.closePath(); g.fill();
-    g.strokeStyle = '#e85a1b'; g.lineWidth = 5;
+    g.strokeStyle = '#e85a1b'; g.lineWidth = 8;
     g.beginPath();
-    g.moveTo(px(-0.5), y0 + 16);
-    g.bezierCurveTo(px(-0.28), y0 + 55, px(-0.12), y0 + 96, px(0.5), y0 + 96);
+    g.moveTo(px(-0.5), y0 + 34);
+    g.bezierCurveTo(px(-0.28), y0 + 108, px(-0.12), y0 + 188, px(0.5), y0 + 188);
     g.stroke();
-    g.fillStyle = '#00843d'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center';
-    g.fillText('EVA AIR', px(0.14), y0 + 42);
+    g.fillStyle = '#00843d'; g.font = 'bold 34px "Segoe UI",Arial,sans-serif'; g.textAlign = 'center';
+    g.fillText('EVA AIR', px(0.16), y0 + 58);
    } else if (livery === 'uni') {
-    // White fuselage with evergreen & bright green aft swoosh + orange accent.
+    // UNI Air: white fuselage, green & orange aft swoosh, bold UNI AIR title.
     g.fillStyle = '#00843d';
     g.beginPath();
-    g.moveTo(px(-0.5), y0 + 128);
-    g.lineTo(px(-0.5), y0 + 22);
-    g.bezierCurveTo(px(-0.28), y0 + 68, px(-0.14), y0 + 106, px(0.5), y0 + 108);
-    g.lineTo(px(0.5), y0 + 128);
+    g.moveTo(px(-0.5), y0 + 256);
+    g.lineTo(px(-0.5), y0 + 44);
+    g.bezierCurveTo(px(-0.28), y0 + 132, px(-0.14), y0 + 210, px(0.5), y0 + 214);
+    g.lineTo(px(0.5), y0 + 256);
     g.closePath(); g.fill();
-    g.strokeStyle = '#e85a1b'; g.lineWidth = 4;
+    g.strokeStyle = '#e85a1b'; g.lineWidth = 7;
     g.beginPath();
-    g.moveTo(px(-0.5), y0 + 22);
-    g.bezierCurveTo(px(-0.28), y0 + 68, px(-0.14), y0 + 106, px(0.5), y0 + 108);
+    g.moveTo(px(-0.5), y0 + 44);
+    g.bezierCurveTo(px(-0.28), y0 + 132, px(-0.14), y0 + 210, px(0.5), y0 + 214);
     g.stroke();
-    g.fillStyle = '#00843d'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center';
-    g.fillText('立榮航空 UNI AIR', px(0.14), y0 + 42);
+    g.fillStyle = '#00843d'; g.font = 'bold 28px "Microsoft JhengHei","Segoe UI",sans-serif'; g.textAlign = 'center';
+    g.fillText('立榮航空  UNI AIR', px(0.13), y0 + 58);
    } else {
-    // Mandarin Airlines: white fuselage, sweeping sky-blue wave rising into royal blue tail.
+    // Mandarin Airlines: white fuselage, sky-blue wave ribbon rising into royal blue tail.
     g.fillStyle = '#00449e';
     g.beginPath();
-    g.moveTo(px(-0.5), y0 + 128);
-    g.lineTo(px(-0.5), y0 + 24);
-    g.bezierCurveTo(px(-0.34), y0 + 60, px(-0.26), y0 + 95, px(-0.22), y0 + 128);
+    g.moveTo(px(-0.5), y0 + 256);
+    g.lineTo(px(-0.5), y0 + 48);
+    g.bezierCurveTo(px(-0.34), y0 + 120, px(-0.26), y0 + 190, px(-0.22), y0 + 256);
     g.closePath(); g.fill();
-    g.strokeStyle = '#1b87d4'; g.lineWidth = 10;
+    g.strokeStyle = '#1b87d4'; g.lineWidth = 16;
     g.beginPath();
-    g.moveTo(px(-0.5), y0 + 28);
-    g.bezierCurveTo(px(-0.26), y0 + 82, px(-0.04), y0 + 108, px(0.44), y0 + 100);
+    g.moveTo(px(-0.5), y0 + 56);
+    g.bezierCurveTo(px(-0.26), y0 + 162, px(-0.04), y0 + 212, px(0.45), y0 + 196);
     g.stroke();
-    g.fillStyle = '#00449e'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center';
-    g.fillText('華信航空 MANDARIN AIRLINES', px(0.10), y0 + 42);
+    g.fillStyle = '#00449e'; g.font = 'bold 26px "Microsoft JhengHei","Segoe UI",sans-serif'; g.textAlign = 'center';
+    g.fillText('華信航空  MANDARIN AIRLINES', px(0.11), y0 + 58);
+   }
+   g.strokeStyle = 'rgba(70,85,90,0.22)'; g.lineWidth = 1.6;
+   const radomeU = acType === 'a321' ? 0.465 : 0.452;
+   g.beginPath(); g.moveTo(px(radomeU), y0 + 48); g.lineTo(px(radomeU), y0 + 230); g.stroke();
+   for (const su of [-0.24, -0.08, 0.08, 0.24]) {
+    g.beginPath(); g.moveTo(px(su), y0 + 36); g.lineTo(px(su), y0 + 220); g.stroke();
+   }
+   const doors = acType === 'atr' ? [-0.224, 0.262] : acType === 'b738' ? [-0.325, 0.315] : [-0.340, -0.095, 0.160, 0.345];
+   const doorW = acType === 'atr' ? 34 : 26;
+   for (const du of doors) {
+    const x0 = px(du) - doorW * 0.5, dy0 = py(0.52), dh = py(-0.25) - dy0;
+    g.strokeStyle = 'rgba(55,72,76,0.8)'; g.lineWidth = 2.6;
+    g.strokeRect(x0, dy0, doorW, dh);
+    g.fillStyle = '#1f3947'; g.fillRect(x0 + doorW * 0.32, dy0 + 14, doorW * 0.36, 18);
+   }
+   if (acType === 'b738') {
+    for (const eu of [0.022, 0.058]) {
+     const ex = px(eu) - 10, ey = py(0.45);
+     g.strokeStyle = '#a8382e'; g.lineWidth = 2; g.strokeRect(ex, ey, 20, 34);
+     g.fillStyle = '#1f3947'; g.fillRect(ex + 4, ey + 8, 12, 16);
+    }
+   }
+   const winCount = acType === 'atr' ? 20 : acType === 'b738' ? 34 : 42;
+   const uStart = acType === 'atr' ? -0.19 : acType === 'b738' ? -0.295 : -0.315;
+   const uEnd = acType === 'atr' ? 0.22 : acType === 'b738' ? 0.285 : 0.315;
+   const wy = py(0.32);
+   for (let i = 0; i < winCount; i++) {
+    const u = uStart + (uEnd - uStart) * i / (winCount - 1);
+    if (doors.some(d => Math.abs(u - d) < 0.022)) continue;
+    if (acType === 'b738' && (Math.abs(u - 0.022) < 0.014 || Math.abs(u - 0.058) < 0.014)) continue;
+    const wx = px(u);
+    g.fillStyle = '#8fa4ab';
+    g.beginPath(); g.roundRect(wx - 7.2, wy - 10.4, 14.4, 20.8, 5.5); g.fill();
+    g.fillStyle = '#1b3544';
+    g.beginPath(); g.roundRect(wx - 5.2, wy - 8.4, 10.4, 16.8, 4.4); g.fill();
    }
    g.restore();
   };
   drawFuselage(0, true);
-  drawFuselage(128, false);
-  // Bottom half (y: 256..512): Vertical Tail Fin.
+  drawFuselage(256, false);
+  // Bottom half (y: 512..1024): True-aspect Vertical Tail Fin (no sweep shear!).
   g.save();
-  g.beginPath(); g.rect(0, 256, 1024, 256); g.clip();
+  g.beginPath(); g.rect(0, 512, 2048, 512); g.clip();
   const star8 = (cx, cy, rL, rS, col) => {
    g.fillStyle = col; g.beginPath();
    for (let i = 0; i < 16; i++) {
@@ -365,62 +406,61 @@ function createAirportRenderer(surface) {
    g.closePath(); g.fill();
   };
   if (livery === 'eva') {
-   g.fillStyle = '#00843d'; g.fillRect(0, 256, 1024, 256);
-   const cx = 480, cy = 394, R = 96;
+   g.fillStyle = '#00843d'; g.fillRect(0, 512, 2048, 512);
+   const cx = 1120, cy = 808, R = 178;
    g.fillStyle = '#e85a1b'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx, cy, R * 0.91, 0, Math.PI * 2); g.fill();
    g.save(); g.beginPath(); g.arc(cx, cy, R * 0.91, 0, Math.PI * 2); g.clip();
-   g.strokeStyle = '#e85a1b'; g.lineWidth = 4;
-   for (const rx of [0.35, 0.70]) {
+   g.strokeStyle = '#e85a1b'; g.lineWidth = 7;
+   for (const rx of [0.34, 0.68]) {
     g.beginPath(); g.ellipse(cx, cy, R * rx, R * 0.95, 0, 0, Math.PI * 2); g.stroke();
    }
-   for (const ry of [-0.48, 0, 0.48]) {
+   for (const ry of [-0.46, 0, 0.46]) {
     g.beginPath(); g.moveTo(cx - R, cy + R * ry); g.quadraticCurveTo(cx, cy + R * (ry * 1.15), cx + R, cy + R * ry); g.stroke();
    }
    g.restore();
    star8(cx, cy, R * 0.68, R * 0.25, '#00843d');
   } else if (livery === 'uni') {
-   g.fillStyle = '#00843d'; g.fillRect(0, 256, 1024, 256);
-   g.fillStyle = '#ffffff'; g.fillRect(890, 256, 16, 256);
-   g.fillStyle = '#e85a1b'; g.fillRect(906, 256, 118, 256);
-   star8(460, 386, 86, 32, '#ffffff');
+   g.fillStyle = '#00843d'; g.fillRect(0, 512, 2048, 512);
+   // Orange rudder trailing-edge stripe aligned with swept trailing edge.
+   g.fillStyle = '#ffffff';
+   g.beginPath(); g.moveTo(1560, 1024); g.lineTo(1890, 512); g.lineTo(1925, 512); g.lineTo(1595, 1024); g.closePath(); g.fill();
+   g.fillStyle = '#e85a1b';
+   g.beginPath(); g.moveTo(1595, 1024); g.lineTo(1925, 512); g.lineTo(2048, 512); g.lineTo(2048, 1024); g.closePath(); g.fill();
+   star8(1160, 770, 160, 58, '#ffffff');
   } else {
-   g.fillStyle = '#00449e'; g.fillRect(0, 256, 1024, 256);
-   // Golden Hai-Dong-Qing swooping "m" bird matching Mandarin Airlines tail image.
-   const grad = g.createLinearGradient(340, 320, 680, 440);
+   g.fillStyle = '#00449e'; g.fillRect(0, 512, 2048, 512);
+   const grad = g.createLinearGradient(960, 680, 1460, 880);
    grad.addColorStop(0, '#ffd000'); grad.addColorStop(1, '#f29f05');
    g.fillStyle = grad;
-   // Left curl/wing.
    g.beginPath();
-   g.moveTo(350, 370);
-   g.bezierCurveTo(320, 330, 400, 315, 445, 365);
-   g.bezierCurveTo(470, 395, 495, 428, 535, 434);
-   g.bezierCurveTo(470, 448, 420, 422, 390, 390);
-   g.bezierCurveTo(375, 375, 362, 385, 350, 370);
+   g.moveTo(960, 780);
+   g.bezierCurveTo(910, 705, 1050, 680, 1110, 765);
+   g.bezierCurveTo(1150, 825, 1190, 875, 1260, 885);
+   g.bezierCurveTo(1160, 910, 1080, 865, 1030, 810);
+   g.bezierCurveTo(1005, 785, 982, 805, 960, 780);
    g.fill();
-   // Center crest/wing.
    g.beginPath();
-   g.moveTo(435, 345);
-   g.bezierCurveTo(475, 305, 535, 335, 565, 385);
-   g.bezierCurveTo(585, 415, 610, 430, 640, 432);
-   g.bezierCurveTo(575, 445, 535, 418, 505, 378);
-   g.bezierCurveTo(485, 352, 455, 355, 435, 345);
+   g.moveTo(1100, 730);
+   g.bezierCurveTo(1160, 665, 1260, 715, 1305, 800);
+   g.bezierCurveTo(1335, 855, 1375, 880, 1420, 882);
+   g.bezierCurveTo(1320, 905, 1260, 855, 1210, 785);
+   g.bezierCurveTo(1180, 742, 1135, 748, 1100, 730);
    g.fill();
-   // Right arch/wing.
    g.beginPath();
-   g.moveTo(525, 342);
-   g.bezierCurveTo(575, 295, 650, 325, 665, 380);
-   g.bezierCurveTo(672, 405, 695, 418, 725, 420);
-   g.bezierCurveTo(665, 432, 625, 408, 602, 372);
-   g.bezierCurveTo(585, 346, 550, 348, 525, 342);
+   g.moveTo(1245, 725);
+   g.bezierCurveTo(1325, 645, 1445, 695, 1470, 790);
+   g.bezierCurveTo(1480, 835, 1515, 855, 1565, 860);
+   g.bezierCurveTo(1465, 880, 1400, 840, 1365, 775);
+   g.bezierCurveTo(1335, 732, 1285, 735, 1245, 725);
    g.fill();
   }
   g.restore();
   const tex = new THREE.CanvasTexture(cv);
   if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.16, side: THREE.DoubleSide });
-  liveryMats.set(livery, mat);
+  tex.anisotropy = 8;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.36, metalness: 0.16, side: THREE.DoubleSide });
+  liveryMats.set(texKey, mat);
   return mat;
  }
 
@@ -480,7 +520,7 @@ function createAirportRenderer(surface) {
  }
 
  const meshCache = new WeakMap();
- function getMeshGroup(mesh, gears, rotors) {
+ function getMeshGroup(mesh, gears, rotors, surfaces) {
   if (meshCache.has(mesh)) return meshCache.get(mesh);
   const group = new THREE.Group();
   const buckets = new Map();
@@ -550,6 +590,24 @@ function createAirportRenderer(surface) {
     }
     group.add(pivotGrp);
     return { group: pivotGrp, dir: r.dir || 1, blurMat, tipBlurMat };
+   });
+  }
+  if (surfaces && surfaces.length) {
+   group.userData.surfaces = surfaces.map(s => {
+    const pivotGrp = new THREE.Group();
+    pivotGrp.position.set(s.pivot[0], s.pivot[1], s.pivot[2]);
+    const shifted = s.mesh.map(poly => ({
+     ...poly,
+     vertices: poly.vertices.map(v => [v[0] - s.pivot[0], v[1] - s.pivot[1], v[2] - s.pivot[2]])
+    }));
+    const geo = buildGeometry(shifted, false);
+    const obj = new THREE.Mesh(geo, materials[3]);
+    obj.userData.origMat = materials[3];
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    pivotGrp.add(obj);
+    group.add(pivotGrp);
+    return { group: pivotGrp, type: s.type, side: s.side || 0, axis: s.axis || 'z' };
    });
   }
   meshCache.set(mesh, group);
@@ -648,7 +706,7 @@ function createAirportRenderer(surface) {
 
   const nextGroups = new Set();
   for (const item of items) {
-   const grp = getMeshGroup(item.mesh, item.gears, item.rotors);
+   const grp = getMeshGroup(item.mesh, item.gears, item.rotors, item.surfaces);
    nextGroups.add(grp);
    if (grp.parent !== scene) scene.add(grp);
    grp.matrixAutoUpdate = false;
@@ -689,6 +747,21 @@ function createAirportRenderer(surface) {
      r.group.rotation.x = grp.userData.rotorAngle * r.dir;
      if (r.blurMat) r.blurMat.opacity = blurAlpha * 0.24;
      if (r.tipBlurMat) r.tipBlurMat.opacity = blurAlpha * 0.22;
+    }
+   }
+   if (grp.userData.surfaces && item.surfaceAngles) {
+    const tgt = item.surfaceAngles;
+    if (!grp.userData.surfState) grp.userData.surfState = { ...tgt };
+    const st = grp.userData.surfState, k = Math.min(1, dt * 4.5);
+    st.flap += (tgt.flap - st.flap) * k;
+    st.elevator += (tgt.elevator - st.elevator) * k;
+    st.rudder += (tgt.rudder - st.rudder) * k;
+    st.aileron += (tgt.aileron - st.aileron) * k;
+    for (const s of grp.userData.surfaces) {
+     if (s.type === 'flap') s.group.rotation.z = st.flap;
+     else if (s.type === 'elevator') s.group.rotation.z = st.elevator;
+     else if (s.type === 'rudder') s.group.rotation.y = st.rudder;
+     else if (s.type === 'aileron') s.group.rotation.z = -st.aileron * s.side;
     }
    }
 

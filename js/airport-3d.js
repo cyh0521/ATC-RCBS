@@ -110,7 +110,23 @@ function render(){
   else if(f.phase==='roll')engineRpm=26-8*legT;
   else if(['air','missed','departed'].includes(f.phase))engineRpm=27;
   else if(['approach','arrival','holding'].includes(f.phase))engineRpm=24;
-  items.push({mesh:drawLitScene?flights[i].cleanMesh:(f.gear>.5?flights[i].mesh:flights[i].cleanMesh),gears:flights[i].gears,rotors:flights[i].rotors,engineRpm,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
+  // Compute physically accurate control surface deflections (flaps, elevators, rudder, ailerons).
+  const altFt=f.position[2]*sceneFeet;
+  let flap=0;
+  if(['taxi','hold','backtrack','turn','lined','takeoff'].includes(f.phase))flap=.42;
+  else if(['air','missed','departed'].includes(f.phase))flap=altFt<1200?.42*clamp(1-(altFt-400)/800,0,1):0;
+  else if(f.phase==='approach')flap=altFt<2200?.30+.32*clamp(1-altFt/1800,0,1):.18;
+  else if(f.phase==='roll')flap=.62;
+  else if(['exit','vacated','parking'].includes(f.phase))flap=.22*(1-legT);
+  const prevH=f._prevH??f.heading;
+  let dh=f.heading-prevH;
+  if(dh>Math.PI)dh-=2*Math.PI;if(dh<-Math.PI)dh+=2*Math.PI;
+  f._prevH=f.heading;
+  const yawRate=clamp(dh*18,-1,1);
+  const elevator=clamp(-(f.pitch||0)*1.6-(f.phase==='takeoff'&&legT>.45?.18:0)-(f.phase==='approach'&&altFt<120?.22:0),-.38,.38);
+  const rudder=clamp(yawRate*.42+(f.bank||0)*.55,-.42,.42);
+  const aileron=clamp((f.bank||0)*1.35,-.38,.38);
+  items.push({mesh:drawLitScene?flights[i].cleanMesh:(f.gear>.5?flights[i].mesh:flights[i].cleanMesh),gears:flights[i].gears,rotors:flights[i].rotors,surfaces:flights[i].surfaces,surfaceAngles:{flap,elevator,rudder,aileron},engineRpm,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
   const [sx,sy,,lens]=project([x,y+1,z]);
   if(lens>.03&&sx>0&&sx<w&&sy>0&&sy<h)hits.push({x:sx,y:sy,i});
  });
