@@ -1,10 +1,11 @@
+const projectRoot=require('node:path').resolve(__dirname,'..');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-const source = fs.readFileSync(path.join(__dirname, 'js', 'airport-session.js'), 'utf8');
+const source = fs.readFileSync(path.join(projectRoot, 'js', 'airport-session.js'), 'utf8');
 const Session = vm.runInNewContext(source + '\nAirportSession');
 
 test('default pace grants 68 wall-clock seconds for the taxi to D and freezes on pause', () => {

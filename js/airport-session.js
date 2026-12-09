@@ -803,7 +803,10 @@ class AirportSession {
     }else{
      const diff=((targetHeading-f.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
      const maxTurn=(f.phase==='turn'||f.phase==='exit'||f.phase==='parking'?2.6:2.2)*step;
-     f.heading+=Math.sign(diff)*Math.min(Math.abs(diff),maxTurn);
+     // Once aligned on a curved taxi segment, follow its tangent to avoid
+     // sideways drift. Keep the turn-rate limit for initial large alignment.
+     if(bend&&f.position[2]<.3&&Math.abs(diff)<.4)f.heading+=diff;
+     else f.heading+=Math.sign(diff)*Math.min(Math.abs(diff),maxTurn);
      f.bank=(f.bank||0)*(1-Math.min(1,5*step));
      f._gustPitch=0;
     }
@@ -822,7 +825,7 @@ class AirportSession {
     else if(f.phase==='approach')targetGear=(f.position[2]<45||(f.path.length===1&&p>.30))?1:0;
     else if(f.phase==='air'||f.phase==='missed')targetGear=f.position[2]>3.0?0:1;
     const gearDiff=targetGear-(f.gear??1);
-    f.gear=(f.gear??1)+Math.sign(gearDiff)*Math.min(Math.abs(gearDiff),step*.42);
+    f.gear=(f.gear??1)+Math.sign(gearDiff)*Math.min(Math.abs(gearDiff),step/({'B737-800':7,'A321-200':9,'ATR 72-600':6,'MD-82':8}[f.model]||8));
     if(f.phase==='approach'&&!f.land&&f.path.length===1&&f.position[2]<=200/sceneFeet){this.goAround(f);break}
     if(leg.elapsed>=leg.duration){f.origin=[...leg.to];f.path.shift();if(!f.path.length)this.arrived(f)}
    }

@@ -1,9 +1,10 @@
+const projectRoot=require('node:path').resolve(__dirname,'..');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const c=vm.createContext({atob});
 for(const name of ['airport-landscape','airport-region','airport-site','airport-geometry'])
- vm.runInContext(fs.readFileSync(`${__dirname}/js/${name}.js`,'utf8'),c);
+ vm.runInContext(fs.readFileSync(`${projectRoot}/js/${name}.js`,'utf8'),c);
 const f=vm.runInContext('flights[0]',c);
 test('procedural B738 preserves animation groups and valid mesh data',()=>{
  assert.equal(f.surfaces.length,9);assert.equal(f.gears.length,3);assert.equal(f.rotors.length,2);
@@ -13,9 +14,10 @@ test('procedural B738 preserves animation groups and valid mesh data',()=>{
   if(p.uvs){assert.equal(p.uvs.length,p.vertices.length);assert.ok(p.uvs.flat().every(Number.isFinite));}
  }
  for(const gear of f.gears){
-  const maxY=Math.max(...gear.mesh.flatMap(p=>p.vertices.map(v=>v[1])));
-  // A round diagonal brace extends slightly beyond its centerline endpoint.
-  assert.ok(Math.abs(maxY-gear.pivot[1])<.004,'gear reaches attachment pivot');
+  // The upper cross-shaft has finite radius above its centreline; verify
+  // proximity to the attachment rather than assuming it is the highest vertex.
+  const atMount=gear.mesh.flatMap(p=>p.vertices).some(v=>Math.hypot(...v.map((x,k)=>x-gear.pivot[k]))<.011);
+  assert.ok(atMount,'gear reaches attachment pivot');
   const minY=Math.min(...gear.mesh.flatMap(p=>p.vertices.map(v=>v[1])));
   assert.ok(Math.abs(minY)<1e-6,'tires touch the ground');
  }

@@ -128,7 +128,7 @@ function render(){
   const elevator=clamp(-(f.pitch||0)*1.6-(f.phase==='takeoff'&&legT>.45?.18:0)-(f.phase==='approach'&&altFt<120?.22:0),-.38,.38);
   const rudder=clamp(yawRate*.42+(f.bank||0)*.55,-.42,.42);
   const aileron=clamp((f.bank||0)*1.35,-.38,.38);
-  items.push({mesh:drawLitScene?flights[i].cleanMesh:(f.gear>.5?flights[i].mesh:flights[i].cleanMesh),gears:flights[i].gears,rotors:flights[i].rotors,surfaces:flights[i].surfaces,surfaceAngles:{flap,elevator,rudder,aileron},engineRpm,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
+  items.push({mesh:drawLitScene?flights[i].cleanMesh:[...flights[i].cleanMesh,...flights[i].rotors.flatMap(r=>r.mesh),...flights[i].surfaces.flatMap(s=>s.mesh),...landingGearMesh(flights[i],f.gear??1)],gears:flights[i].gears,rotors:flights[i].rotors,surfaces:flights[i].surfaces,surfaceAngles:{flap,elevator,rudder,aileron},engineRpm,groundContact:f.position[2]<.3&&(f.gear??1)>.98,motionTime:game.time,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
   const [sx,sy,,lens]=project([x,y+1,z]);
   if(lens>.03&&sx>0&&sx<w&&sy>0&&sy<h)hits.push({x:sx,y:sy,i});
  });

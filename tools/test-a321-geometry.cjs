@@ -1,9 +1,10 @@
+const projectRoot=require('node:path').resolve(__dirname,'..');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const c=vm.createContext({atob});
 for(const name of ['airport-landscape','airport-region','airport-site','airport-geometry'])
- vm.runInContext(fs.readFileSync(`${__dirname}/js/${name}.js`,'utf8'),c);
+ vm.runInContext(fs.readFileSync(`${projectRoot}/js/${name}.js`,'utf8'),c);
 const f=vm.runInContext('flights[1]',c);
 test('procedural A321 preserves animation groups and valid mesh data',()=>{
  assert.equal(f.surfaces.length,9);assert.equal(f.gears.length,3);assert.equal(f.rotors.length,2);
@@ -13,9 +14,10 @@ test('procedural A321 preserves animation groups and valid mesh data',()=>{
   if(p.uvs){assert.equal(p.uvs.length,p.vertices.length);assert.ok(p.uvs.flat().every(Number.isFinite));}
  }
  for(const gear of f.gears){
-  const maxY=Math.max(...gear.mesh.flatMap(p=>p.vertices.map(v=>v[1])));
-  // A round diagonal brace extends slightly beyond its centerline endpoint.
-  assert.ok(Math.abs(maxY-gear.pivot[1])<.004,'gear reaches attachment pivot');
+  // The upper cross-shaft has finite radius above its centreline; verify
+  // proximity to the attachment rather than assuming it is the highest vertex.
+  const atMount=gear.mesh.flatMap(p=>p.vertices).some(v=>Math.hypot(...v.map((x,k)=>x-gear.pivot[k]))<.011);
+  assert.ok(atMount,'gear reaches attachment pivot');
   const minY=Math.min(...gear.mesh.flatMap(p=>p.vertices.map(v=>v[1])));
   assert.ok(Math.abs(minY)<1e-6,'tires touch the ground');
  }
@@ -51,7 +53,7 @@ test('wing thickness follows reference sections, without the previous inflated p
 
 // Test the actual hinge metadata consumed by the WebGL animation path.
 test('swept control hinges remain fixed through command deflections',()=>{
- const THREE=require('./vendor/three.min.js');
+ const THREE=require('../vendor/three.min.js');
  for(const surface of f.surfaces.filter(s=>s.type!=='rudder')){
   assert.ok(surface.hingeAxis&&surface.hingeEnds);
   const axis=new THREE.Vector3(...surface.hingeAxis),pivot=new THREE.Vector3(...surface.pivot);
@@ -89,9 +91,9 @@ test('fixed wing has no trailing skin behind a moving control section',()=>{
   assert.ok(Math.min(...xs)>hingeX-.015,'fixed skin must stop at the hinge');
  }
 });
-test('nose gear doors attach to the belly beside the nose strut',()=>{
- const v=f.cleanMesh.filter(p=>p.airframePart==='noseGearDoor').flatMap(p=>p.vertices);
- assert.equal(v.length,8);
- assert.ok(v.every(p=>p[1]>.25&&p[1]<.30));
- assert.ok(v.some(p=>p[0]<2.54)&&v.some(p=>p[0]>2.54));
+test('nose wheel bay and animated doors follow the corrected GLB wheel station',()=>{
+ const nose=f.gears[0];assert.equal(nose.kind,'nose');assert.equal(nose.doors.length,2);
+ assert.ok(nose.wheels.every(w=>Math.abs(w.centre[0]-2.292825)<1e-6));
+ assert.ok(nose.bay.outline.some(p=>p[0]<2.4)&&nose.bay.outline.some(p=>p[0]>2.5));
+ assert.ok(nose.doors.every(d=>d.mesh.length&&d.mesh.every(p=>p.vertices.flat().every(Number.isFinite))));
 });

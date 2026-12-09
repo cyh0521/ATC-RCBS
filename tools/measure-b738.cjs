@@ -1,6 +1,7 @@
+const projectRoot=require('node:path').resolve(__dirname,'..');
 // Offline reference measurements only. No GLB geometry is loaded by the game.
 const fs = require('node:fs');
-const b = fs.readFileSync('glb/B737-800.glb');
+const b = fs.readFileSync(projectRoot+'/glb/B737-800.glb');
 const g = JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
 const bin = 28+b.readUInt32LE(12), scale=5.48/38.916;
 function accessor(i){

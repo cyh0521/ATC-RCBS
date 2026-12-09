@@ -1,3 +1,4 @@
+const projectRoot=require('node:path').resolve(__dirname,'..');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
@@ -5,7 +6,7 @@ function setup(){
  const elements=new Map();
  const element=id=>{if(!elements.has(id))elements.set(id,{clientWidth:1000,clientHeight:700,style:{},setAttribute(){},addEventListener(){},getContext:()=>({setTransform(){},clearRect(){},fillRect(){}}),setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0})});return elements.get(id)};
  const c=vm.createContext({document:{querySelector:()=>element('view'),getElementById:element},window:{addEventListener(){}},location:{hash:''},devicePixelRatio:1,performance:{now:()=>c.now},now:0,console,createAirportRenderer:()=>()=>{},siteX:x=>x/10,siteZ:z=>z/10,clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),updateConsole(){},drawRadar(){},radarHits:[{i:0,x:10,y:10}],AirportSession:class{constructor(){this.selected=0;this.planes=[{position:[1400,400,0]},{position:[1500,500,20]}]}}});
- const src=fs.readFileSync(`${__dirname}/js/airport-3d.js`,'utf8');
+ const src=fs.readFileSync(`${projectRoot}/js/airport-3d.js`,'utf8');
  // Run the production camera update and input handlers; omit scene drawing and
  // the animation loop so tests need neither WebGL nor browser timing.
  const prefix=src.slice(0,src.indexOf(' // Two percent of the canvas width'))+'}';

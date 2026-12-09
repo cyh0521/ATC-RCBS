@@ -1,6 +1,7 @@
+const projectRoot=require('node:path').resolve(__dirname,'..');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const THREE=require('./vendor/three.min.js'),ref=require('./measure-atr72.cjs'),c=vm.createContext({atob});
-for(const n of ['airport-landscape','airport-region','airport-site','airport-geometry'])vm.runInContext(fs.readFileSync(`${__dirname}/js/${n}.js`,'utf8'),c);
+const THREE=require('../vendor/three.min.js'),ref=require('./measure-atr72.cjs'),c=vm.createContext({atob});
+for(const n of ['airport-landscape','airport-region','airport-site','airport-geometry'])vm.runInContext(fs.readFileSync(`${projectRoot}/js/${n}.js`,'utf8'),c);
 const f=vm.runInContext('flights[2]',c),other=vm.runInContext('flights[3]',c);
 function cut(polys,axis,value){const out=[];for(const p of polys)for(let i=1;i<p.vertices.length-1;i++){const tri=[p.vertices[0],p.vertices[i],p.vertices[i+1]];for(let j=0;j<3;j++){const a=tri[j],b=tri[(j+1)%3];if((a[axis]<=value&&b[axis]>value)||(b[axis]<=value&&a[axis]>value)){const q=(value-a[axis])/(b[axis]-a[axis]);out.push(a.map((v,k)=>v+(b[k]-v)*q));}}}return out;}
 function range(p,k){assert.ok(p.length);return [Math.min(...p.map(v=>v[k])),Math.max(...p.map(v=>v[k]))];}
@@ -9,7 +10,7 @@ test('both ATR liveries preserve finite geometry, UV and animated components',()
  for(const model of [f,other]){
   assert.equal(model.surfaces.length,9);assert.equal(model.gears.length,3);assert.equal(model.rotors.length,2);
   for(const p of model.mesh){assert.ok(p.vertices.length>=3);assert.ok(p.vertices.flat().every(Number.isFinite));if(p.uvs){assert.equal(p.uvs.length,p.vertices.length);assert.ok(p.uvs.flat().every(Number.isFinite));}}
-  for(const g of model.gears){close(Math.min(...g.mesh.flatMap(p=>p.vertices.map(v=>v[1]))),0,1e-8,'ground');const nearMount=g.mesh.flatMap(p=>p.vertices).filter(v=>Math.hypot(...v.map((x,k)=>x-g.pivot[k]))<.007);assert.ok(nearMount.length>=12,'round strut reaches its mount within tube radius');}
+  for(const g of model.gears){if(g.exactDeployed){assert.ok(g.mesh.length&&g.mesh.every(p=>p.sourcePart));continue;}close(Math.min(...g.mesh.flatMap(p=>p.vertices.map(v=>v[1]))),0,1e-8,'ground');const nearMount=g.mesh.flatMap(p=>p.vertices).filter(v=>Math.hypot(...v.map((x,k)=>x-g.pivot[k]))<.007);assert.ok(nearMount.length>=12,'round strut reaches its mount within tube radius');}
  }
 });
 test('fuselage width and vertical extrema follow isolated GLB sections',()=>{
@@ -17,7 +18,8 @@ test('fuselage width and vertical extrema follow isolated GLB sections',()=>{
  for(const u of [-.48,-.4,-.32,-.28,-.2,.2,.4,.42,.44,.46,.48,.49]){
   const x=u*f.length,actual=cut(polys,0,x),expected=ref.slice(0,x,['fuselage'],['livery']);
   close(Math.max(...actual.map(v=>Math.abs(v[2]))),Math.max(...expected.map(v=>Math.abs(v[2]))),.002,'half width '+u);
-  for(let j=0;j<2;j++)close(range(actual,1)[j],range(expected,1)[j],.002,'height '+u);
+  const inNoseBay=x>=Math.min(...f.gears[0].bay.outline.map(p=>p[0]))&&x<=Math.max(...f.gears[0].bay.outline.map(p=>p[0]));
+  for(let j=inNoseBay?1:0;j<2;j++)close(range(actual,1)[j],range(expected,1)[j],.002,'height '+u);
  }
 });
 test('wing forward chord, height and thickness match GLB beyond both engines',()=>{

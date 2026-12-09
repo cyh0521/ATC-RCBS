@@ -1,6 +1,8 @@
+const projectRoot=require('node:path').resolve(__dirname,'..');
+require('node:fs').mkdirSync(require('node:path').join(__dirname,'generated'),{recursive:true});
 // Offline geometry preview, not a replacement for WebGL livery/animation review.
-const fs=require('node:fs'),vm=require('node:vm'),zlib=require('node:zlib'),THREE=require('./vendor/three.min.js');
-const c=vm.createContext({atob});for(const n of ['airport-landscape','airport-region','airport-site','airport-geometry'])vm.runInContext(fs.readFileSync(`${__dirname}/js/${n}.js`,'utf8'),c);
+const fs=require('node:fs'),vm=require('node:vm'),zlib=require('node:zlib'),THREE=require('../vendor/three.min.js');
+const c=vm.createContext({atob});for(const n of ['airport-landscape','airport-region','airport-site','airport-geometry'])vm.runInContext(fs.readFileSync(`${projectRoot}/js/${n}.js`,'utf8'),c);
 const f=vm.runInContext('flights[2]',c),W=1600,H=1200;
 function render(file,ref=false){
  const buf=Buffer.alloc(W*H*4),depth=new Float32Array(W*H).fill(-Infinity);for(let i=0;i<buf.length;i+=4){buf[i]=220;buf[i+1]=230;buf[i+2]=235;buf[i+3]=255;}
@@ -26,6 +28,6 @@ function render(file,ref=false){
  });
  function crc(b){let c=0xffffffff;for(const v of b){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;}
  function chunk(t,b){const name=Buffer.from(t),len=Buffer.alloc(4),sum=Buffer.alloc(4);len.writeUInt32BE(b.length);sum.writeUInt32BE(crc(Buffer.concat([name,b])));return Buffer.concat([len,name,b,sum]);}
- const hdr=Buffer.alloc(13);hdr.writeUInt32BE(W);hdr.writeUInt32BE(H,4);hdr[8]=8;hdr[9]=6;const raw=Buffer.alloc((W*4+1)*H);for(let y=0;y<H;y++)buf.copy(raw,y*(W*4+1)+1,y*W*4,(y+1)*W*4);fs.writeFileSync(`${__dirname}/${file}`,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',hdr),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]));
+ const hdr=Buffer.alloc(13);hdr.writeUInt32BE(W);hdr.writeUInt32BE(H,4);hdr[8]=8;hdr[9]=6;const raw=Buffer.alloc((W*4+1)*H);for(let y=0;y<H;y++)buf.copy(raw,y*(W*4+1)+1,y*W*4,(y+1)*W*4);fs.writeFileSync(`${__dirname}/generated/${file}`,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',hdr),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]));
 }
 render('atr72-review.png');render('atr72-reference.png',true);

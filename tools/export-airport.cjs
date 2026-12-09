@@ -1,10 +1,11 @@
+const projectRoot=require('node:path').resolve(__dirname,'..');
 // Write the interactive scene as a self-contained glTF 2.0 binary.
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const context = vm.createContext({atob});
 for(const file of ['airport-landscape.js','airport-region.js','airport-site.js','airport-geometry.js','airport-details.js']){
- vm.runInContext(fs.readFileSync(path.join(__dirname,'js',file),'utf8'),context,{filename:file});
+ vm.runInContext(fs.readFileSync(path.join(projectRoot,'js',file),'utf8'),context,{filename:file});
 }
 const {siteGroups,flights,state,apronTraffic}=vm.runInContext(
  '({siteGroups,flights,state,apronTraffic})',context);
@@ -107,6 +108,6 @@ const header=Buffer.alloc(20);
 header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(28+text.length+length,8);
 header.writeUInt32LE(text.length,12);header.write('JSON',16);
 const bin=Buffer.alloc(8);bin.writeUInt32LE(length);bin.write('BIN',4);
-fs.writeFileSync(path.join(__dirname,'coastal-airport.glb'),Buffer.concat([header,text,bin,...chunks]));
+fs.writeFileSync(path.join(projectRoot,'coastal-airport.glb'),Buffer.concat([header,text,bin,...chunks]));
 console.log(doc.nodes.length+' scene nodes, '+animation.channels.length+' animation channels, '+length+' binary bytes');
 
