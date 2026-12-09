@@ -35,7 +35,7 @@ function createAirportRenderer(surface) {
  scene.add(sunLight.target);
 
  // Procedural sky dome with warm morning sun glow and soft high clouds.
- const skyGeo = new THREE.SphereGeometry(18000, 32, 18);
+ const skyGeo = new THREE.SphereGeometry(15000, 32, 18);
  const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: {
@@ -71,6 +71,7 @@ function createAirportRenderer(surface) {
  });
  const skyMesh = new THREE.Mesh(skyGeo, skyMat);
  skyMesh.frustumCulled = false;
+ skyMesh.renderOrder = -2;
  scene.add(skyMesh);
 
  const satTex = new THREE.DataTexture(new Uint8Array([80, 105, 72, 255]), 1, 1, THREE.RGBAFormat);
@@ -165,24 +166,70 @@ function createAirportRenderer(surface) {
  };
 
  const waterMat = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: 0.16, metalness: 0.35, side: THREE.DoubleSide
+  vertexColors: true, roughness: 0.22, metalness: 0.28, side: THREE.DoubleSide
  });
- waterMat.customProgramCacheKey = () => 'kinmen-water-v1';
+ waterMat.customProgramCacheKey = () => 'kinmen-water-v3';
  waterMat.onBeforeCompile = shader => {
   shader.uniforms.time = uniforms.time;
+  shader.uniforms.horizonCol = skyMat.uniforms.horizonCol;
   shader.vertexShader = 'varying vec3 vWPos;\n' + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;\n');
-  shader.fragmentShader = 'uniform float time;\nvarying vec3 vWPos;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = 'uniform float time;\nuniform vec3 horizonCol;\nvarying vec3 vWPos;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <map_fragment>',
+   `#include <map_fragment>
+   float viewDist=length(vViewPosition);
+   float patch1=kNoise(vWPos.xz*.007+vec2(time*.012,-time*.008));
+   float patch2=kNoise(vWPos.xz*.028-vec2(time*.02,time*.015));
+   float coastWarp=(kNoise(vWPos.xz*.008)-.5)*.28;
+   float islandDist=length(vec2((vWPos.x+40.)/980.,(vWPos.z+90.)/520.))+coastWarp;
+   float airportShoal=length(vec2(vWPos.x/260.,(vWPos.z-50.)/150.))+coastWarp*.6;
+   float shelf=1.-smoothstep(.65,1.38,islandDist);
+   float shallow=clamp(max(1.-smoothstep(.52,1.02,islandDist),1.-smoothstep(.45,1.05,airportShoal)),0.,1.);
+   float swellH=kNoise(vWPos.xz*.065+vec2(time*.06,-time*.04))*.6+kNoise(vWPos.xz*.15-vec2(time*.08,time*.05))*.4;
+   float foamFade=1.-smoothstep(900.,4800.,viewDist);
+   float foam=smoothstep(.74,.93,swellH)*smoothstep(.42,.74,patch2)*foamFade;
+   vec3 seaTone=mix(vec3(.78,.86,.95),vec3(1.10,1.22,1.16),patch1*.65+patch2*.35);
+   diffuseColor.rgb*=seaTone;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.04,.22,.28),shelf*.45);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.36,.35),shallow*.62);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.75,.86,.92),foam*.18);
+   `
+  );
   shader.fragmentShader = shader.fragmentShader.replace(
    '#include <normal_fragment_maps>',
    `#include <normal_fragment_maps>
-   float w1=kNoise(vWPos.xz*1.35+vec2(time*.35,-time*.22))-.5;
-   float w2=kNoise(vWPos.xz*2.8-vec2(time*.24,time*.31))-.5;
-   vec3 waveW=vec3(w1*.18,0.,w2*.18);
+   float hfFade=1.-smoothstep(140.,1400.,length(vViewPosition));
+   float sX=kNoise((vWPos.xz+vec2(.35,0.))*.075+vec2(time*.06,-time*.04))-kNoise((vWPos.xz-vec2(.35,0.))*.075+vec2(time*.06,-time*.04));
+   float sZ=kNoise((vWPos.xz+vec2(0.,.35))*.075+vec2(time*.06,-time*.04))-kNoise((vWPos.xz-vec2(0.,.35))*.075+vec2(time*.06,-time*.04));
+   float w1=(kNoise(vWPos.xz*1.35+vec2(time*.35,-time*.22))-.5)*hfFade;
+   float w2=(kNoise(vWPos.xz*2.8-vec2(time*.24,time*.31))-.5)*hfFade;
+   vec3 waveW=vec3(w1*.16+sX*.28,0.,w2*.16+sZ*.28);
    normal=normalize(normal+(viewMatrix*vec4(waveW,0.)).xyz);
    `
   );
+  shader.fragmentShader = shader.fragmentShader.replace(
+   '#include <dithering_fragment>',
+   `#include <dithering_fragment>
+   float fresnel=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.2);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,horizonCol,fresnel*.36);
+   `
+  );
  };
+ const farSeaGeo = new THREE.CircleGeometry(14800, 64);
+ farSeaGeo.rotateX(-Math.PI / 2);
+ const farSeaMat = waterMat.clone();
+ farSeaMat.vertexColors = false;
+ farSeaMat.color.set(0x154860).convertSRGBToLinear();
+ farSeaMat.depthWrite = false;
+ farSeaMat.depthTest = false;
+ farSeaMat.customProgramCacheKey = waterMat.customProgramCacheKey;
+ farSeaMat.onBeforeCompile = waterMat.onBeforeCompile;
+ const farSeaMesh = new THREE.Mesh(farSeaGeo, farSeaMat);
+ farSeaMesh.position.y = -1.6;
+ farSeaMesh.frustumCulled = false;
+ farSeaMesh.renderOrder = -1;
+ scene.add(farSeaMesh);
 
  const runwayMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide });
  runwayMat.customProgramCacheKey = () => 'kinmen-runway-v4';
@@ -379,9 +426,19 @@ function createAirportRenderer(surface) {
    if (acType === 'b738' || acType === 'md82') {
     const exits = acType === 'md82' ? [-0.045, -0.010] : [0.022, 0.058];
     for (const eu of exits) {
-     const ex = px(eu) - 10, ey = py(0.45);
-     g.strokeStyle = '#a8382e'; g.lineWidth = 2; g.strokeRect(ex, ey, 20, 34);
-     g.fillStyle = '#1f3947'; g.fillRect(ex + 4, ey + 8, 12, 16);
+     if (acType === 'b738') {
+      // Overwing hatch surrounds a window on the same datum as the cabin row.
+      const ex = px(eu) - 13, ey = py(0.60), eh = py(0.08) - ey;
+      g.strokeStyle = 'rgba(55,72,76,0.85)'; g.lineWidth = 2;
+      g.strokeRect(ex, ey, 26, eh);
+      g.fillStyle = '#1f3947';
+      g.beginPath(); g.roundRect(px(eu) - 5.2, py(0.42) - 8.4, 10.4, 16.8, 4.4); g.fill();
+      g.fillStyle = '#a8382e'; g.fillRect(ex + 8, ey + eh - 8, 10, 2);
+     } else {
+      const ex = px(eu) - 10, ey = py(0.45);
+      g.strokeStyle = '#a8382e'; g.lineWidth = 2; g.strokeRect(ex, ey, 20, 34);
+      g.fillStyle = '#1f3947'; g.fillRect(ex + 4, ey + 8, 12, 16);
+     }
     }
    }
    const winCount = acType === 'atr' ? 20 : acType === 'b738' ? 34 : acType === 'md82' ? 44 : 42;
@@ -546,6 +603,123 @@ function createAirportRenderer(surface) {
  }
 
  const meshCache = new WeakMap();
+ function buildB738GlbGroup() {
+  if (typeof B738_GLB_B64 === 'undefined') return null;
+  const binStr = atob(B738_GLB_B64);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+  const dv = new DataView(bytes.buffer);
+  const jsonLen = dv.getUint32(12, true);
+  const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen)));
+  const binOff = 20 + jsonLen + 8;
+  const bv = i => {
+   const v = gltf.bufferViews[i];
+   return bytes.subarray(binOff + (v.byteOffset || 0), binOff + (v.byteOffset || 0) + v.byteLength);
+  };
+  const acc = i => {
+   const a = gltf.accessors[i], sub = bv(a.bufferView), off = a.byteOffset || 0;
+   const nComp = a.type === 'VEC3' ? 3 : a.type === 'VEC2' ? 2 : 1;
+   const bpe = a.componentType === 5123 ? 2 : 4;
+   const copy = sub.slice(off, off + a.count * nComp * bpe).buffer;
+   if (a.componentType === 5123) return new Uint16Array(copy);
+   if (a.componentType === 5125) return new Uint32Array(copy);
+   return new Float32Array(copy);
+  };
+  const textures = (gltf.images || []).map(im => {
+   const imgBytes = bv(im.bufferView);
+   const texUrl = URL.createObjectURL(new Blob([imgBytes], { type: im.mimeType || 'image/png' }));
+   const tex = new THREE.Texture();
+   const img = new Image();
+   img.onload = () => { tex.image = img; tex.needsUpdate = true; URL.revokeObjectURL(texUrl); };
+   img.src = texUrl;
+   tex.flipY = false;
+   tex.wrapS = THREE.RepeatWrapping;
+   tex.wrapT = THREE.RepeatWrapping;
+   tex.encoding = THREE.sRGBEncoding;
+   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
+   return tex;
+  });
+  const mats = (gltf.materials || []).map(m => {
+   const pbr = m.pbrMetallicRoughness || {};
+   const cf = pbr.baseColorFactor || [1, 1, 1, 1];
+   const texIdx = pbr.baseColorTexture ? gltf.textures[pbr.baseColorTexture.index]?.source : -1;
+   const opts = {
+    color: new THREE.Color(cf[0], cf[1], cf[2]),
+    roughness: pbr.roughnessFactor !== undefined ? Math.max(0.25, pbr.roughnessFactor) : 0.45,
+    metalness: pbr.metallicFactor !== undefined ? pbr.metallicFactor : 0.1,
+    side: THREE.DoubleSide
+   };
+   if (texIdx >= 0 && textures[texIdx]) opts.map = textures[texIdx];
+   if (m.alphaMode === 'BLEND' || cf[3] < 0.99) { opts.transparent = true; opts.opacity = cf[3]; }
+   return new THREE.MeshStandardMaterial(opts);
+  });
+  const root = new THREE.Group();
+  const inner = new THREE.Group();
+  const s = 5.48 / 38.916;
+  inner.scale.set(s, s, s);
+  inner.rotation.order = 'YXZ';
+  inner.rotation.set(-Math.PI / 2, -Math.PI / 2, 0);
+  inner.position.set(0.525 * s, 1.622 * s, 0);
+  const gearObjs = [];
+  for (let mIdx = 0; mIdx < (gltf.meshes || []).length; mIdx++) {
+   const meshDef = gltf.meshes[mIdx];
+   for (const prim of meshDef.primitives || []) {
+    if (prim.mode !== undefined && prim.mode !== 4) continue;
+    const posArr = acc(prim.attributes.POSITION);
+    const nrmArr = prim.attributes.NORMAL !== undefined ? acc(prim.attributes.NORMAL) : null;
+    const uvArr = prim.attributes.TEXCOORD_0 !== undefined ? acc(prim.attributes.TEXCOORD_0) : null;
+    const idxArr = prim.indices !== undefined ? acc(prim.indices) : null;
+    const mat = mats[prim.material] || mats[0];
+    if ((mIdx === 8 || mIdx === 9) && idxArr) {
+     const vCnt = posArr.length / 3;
+     const par = new Int32Array(vCnt);
+     for (let v = 0; v < vCnt; v++) par[v] = v;
+     const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+     const uni = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) par[rb] = ra; };
+     for (let t = 0; t < idxArr.length; t += 3) { uni(idxArr[t], idxArr[t + 1]); uni(idxArr[t], idxArr[t + 2]); }
+     const compBounds = new Map();
+     for (let v = 0; v < vCnt; v++) {
+      const r = find(v), z = posArr[v * 3 + 2];
+      let b = compBounds.get(r);
+      if (!b) { b = [z, z]; compBounds.set(r, b); }
+      else { if (z < b[0]) b[0] = z; if (z > b[1]) b[1] = z; }
+     }
+     const bodyIdx = [], gearIdx = [];
+     for (let t = 0; t < idxArr.length; t += 3) {
+      const b = compBounds.get(find(idxArr[t]));
+      const isGear = b && b[0] < -0.58 && b[1] < 1.2;
+      (isGear ? gearIdx : bodyIdx).push(idxArr[t], idxArr[t + 1], idxArr[t + 2]);
+     }
+     for (const [subIdx, isG] of [[bodyIdx, false], [gearIdx, true]]) {
+      if (!subIdx.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      if (nrmArr) geo.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
+      else geo.computeVertexNormals();
+      if (uvArr) geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+      geo.setIndex(subIdx);
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true; m.receiveShadow = true;
+      inner.add(m);
+      if (isG) gearObjs.push(m);
+     }
+    } else {
+     const geo = new THREE.BufferGeometry();
+     geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+     if (nrmArr) geo.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
+     else geo.computeVertexNormals();
+     if (uvArr) geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+     if (idxArr) geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+     const m = new THREE.Mesh(geo, mat);
+     m.castShadow = true; m.receiveShadow = true;
+     inner.add(m);
+    }
+   }
+  }
+  root.add(inner);
+  root.userData.glbGears = gearObjs;
+  return root;
+ }
  function getMeshGroup(mesh, gears, rotors, surfaces) {
   if (meshCache.has(mesh)) return meshCache.get(mesh);
   const group = new THREE.Group();
@@ -635,7 +809,7 @@ function createAirportRenderer(surface) {
     obj.receiveShadow = true;
     pivotGrp.add(obj);
     group.add(pivotGrp);
-    return { group: pivotGrp, type: s.type, side: s.side || 0, axis: s.axis || 'z' };
+    return { group: pivotGrp, type: s.type, side: s.side || 0, axis: s.axis || 'z', hingeAxis: s.hingeAxis ? new THREE.Vector3(...s.hingeAxis) : null };
    });
   }
   meshCache.set(mesh, group);
@@ -678,7 +852,7 @@ function createAirportRenderer(surface) {
   const vx = 2 * scale / w, vy = 2 * scale / h;
   const projM = threeCam.projectionMatrix;
   if (k > 0) {
-   const nearD = Math.max(2.0, Math.min(12.0, 0.05 / k)), farD = 6500;
+   const nearD = Math.max(2.0, Math.min(12.0, 0.05 / k)), farD = camY > 40 ? 22000 : 17000;
    const A = (farD + nearD) / (farD - nearD), B = (-2 * nearD * farD) / (farD - nearD);
    projM.set(
     vx, 0, 0, 0,
@@ -728,6 +902,8 @@ function createAirportRenderer(surface) {
   hemiLight.intensity = wxCfg.hemiI;
   const apronI = weather === 'night' ? 1.8 : 0;
   for (const pl of apronLights) pl.intensity = apronI;
+  skyMesh.position.set(cam.x, 0, cam.z);
+  farSeaMesh.position.set(cam.x, -1.6, cam.z);
   skyMat.uniforms.zenithCol.value.set(...wxCfg.zen);
   skyMat.uniforms.horizonCol.value.set(...wxCfg.hor);
   skyMat.uniforms.sunCol.value.set(...wxCfg.sCol);
@@ -752,6 +928,14 @@ function createAirportRenderer(surface) {
    grp.matrix.multiply(rotM);
    grp.matrixWorldNeedsUpdate = true;
 
+   if (grp.userData.glbGears) {
+    const showGear = (item.gear ?? 1) > 0.25;
+    for (const gm of grp.userData.glbGears) gm.visible = showGear;
+   }
+   if (grp.userData.glbGears) {
+    const showGear = (item.gear ?? 1) > 0.25;
+    for (const gm of grp.userData.glbGears) gm.visible = showGear;
+   }
    if (grp.userData.gears) {
     const t = 1 - Math.max(0, Math.min(1, item.gear ?? 1));
     const s = t * t * (3 - 2 * t);
@@ -787,7 +971,11 @@ function createAirportRenderer(surface) {
     st.rudder += (tgt.rudder - st.rudder) * k;
     st.aileron += (tgt.aileron - st.aileron) * k;
     for (const s of grp.userData.surfaces) {
-     if (s.type === 'flap') s.group.rotation.z = st.flap;
+     if (s.hingeAxis) {
+      const angle = s.type === 'aileron' ? -st.aileron * s.side : st[s.type];
+      s.group.quaternion.setFromAxisAngle(s.hingeAxis, angle || 0);
+     }
+     else if (s.type === 'flap') s.group.rotation.z = st.flap;
      else if (s.type === 'elevator') s.group.rotation.z = st.elevator;
      else if (s.type === 'rudder') s.group.rotation.y = st.rudder;
      else if (s.type === 'aileron') s.group.rotation.z = -st.aileron * s.side;

@@ -127,7 +127,12 @@ class AirportSession {
   this.route(this.planes[1],'arrival',buildAirLegs(this.planes[1],this.planes[1].position,[[mapFix(fixes.CUBON,6500/sceneFeet),'arrival'],[mapFix(fixes.SPICA,spicaAltitude),'arrival']]));
   this.route(this.planes[3],'arrival',buildAirLegs(this.planes[3],this.planes[3].position,[[mapFix(fixes.CUBON,7500/sceneFeet),'arrival'],[mapFix(fixes.SPICA,5000/sceneFeet),'arrival']]));
   this.route(this.planes[4],'arrival',buildAirLegs(this.planes[4],this.planes[4].position,[[mapFix(fixes.CUBON,7500/sceneFeet),'arrival'],[mapFix(fixes.SPICA,5000/sceneFeet),'arrival']]));
-  this.updateAtis();
+  this.atisKey='morning|60/12|06|跑道開放作業';
+  this.atisCodeIdx=this.atisSeq++;
+  this.lastAtisText=this.formatAtisText(this.atisCodeIdx);
+  const d0=radioDur(this.lastAtisText);
+  this.chBusy.ATIS=2+d0;
+  this.pendingRadio.push({at:2,channel:'ATIS',who:'ATIS',text:this.lastAtisText,dur:d0});
   const atisEnd=this.chBusy.ATIS;
   const t1='金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，AE102。';
   const e1='Kinmen Ground, AE102 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.';
@@ -144,7 +149,7 @@ class AirportSession {
   const at5=at4+90;
   this.planes[0].firstCallAt=at1;this.planes[1].firstCallAt=at2;
   this.planes[2].firstCallAt=at3;this.planes[3].firstCallAt=at4;
-  this.planes[4].moveAfter=at4+80;this.planes[4].firstCallAt=at5;
+  this.planes[4].spawnAt=at4+80;this.planes[4].firstCallAt=at5;
   this.pendingRadio.push(
    {at:at1,channel:'GND',who:'AE102',zh:t1,en:e1,dur:d1},
    {at:at2,channel:'APP',who:'B7205',zh:t2,en:e2,dur:d2},
@@ -280,6 +285,7 @@ class AirportSession {
   this.chBusy[this.seat]=replyEnd;
   this.chBusy.ACFT=Math.max(this.chBusy.ACFT,replyEnd);
   if(clearance)f.last=zhText;
+  f.replyAt=replyAt;
   f.busy=replyEnd;
  }
  eta(f){return f.path.reduce((sum,leg)=>sum+leg.duration-leg.elapsed,0)}
@@ -355,7 +361,9 @@ class AirportSession {
     if(f.maxAltFt===3000)out.push(['climb6000','許可爬升 6000 呎']);
     else out.push(['climb3000','限制高度 3000 呎']);
    }break;
-   case 'vacated':if(s==='GND')out.push(['stand3','經 N 至 3 號機位'],['stand4','經 N 至 4 號機位']);break;
+   case 'vacated':if(s==='GND'){
+    for(let n=1;n<=6;n++)out.push(['stand'+n,'經 N 至 '+n+' 號機位']);
+   }break;
   }
   return out;
  }
@@ -438,8 +446,8 @@ class AirportSession {
    const altFt=Number(id.slice(9))||3000,sandyPt=mapFix(fixes.SANDY,altFt/sceneFeet);
    return [...buildAirLegs(f,f.position,[[sandyPt,'arrival']]),...sandyHoldLegs(f,altFt)];
   }
-  if(id==='stand3'||id==='stand4'){
-   const stand=id==='stand3'?3:4,x=1340+(6-stand)*34,standZ=stand===3?312:314,ex=f.exitX||B;
+  if(id.startsWith('stand')){
+   const stand=Math.max(1,Math.min(6,Number(id.slice(5))||3)),x=1340+(6-stand)*34,standZ=318-(6-stand)*2.6,ex=f.exitX||B;
    if(f.exitName==='A')return [[[1623,436,0],2,null,'taxiStart'],[[1574,387,0],9,[1623,387,0]],[[x+24,nx(x),0],Math.max(4,Math.round(Math.abs(1574-(x+24))/8.5))],[[x,nx(x)-24,0],5,[x,nx(x),0]],[[x,standZ,0],10,null,'brake']];
    const dir=x>ex?1:-1,dN=Math.abs((x-dir*24)-(ex+dir*35));
    if(Math.abs(x-ex)<12)return [[[ex,nx(ex)+35,0],3,null,'taxiStart'],[[x,nx(x)-24,0],7,[ex,nx(ex),0]],[[x,standZ,0],10,null,'brake']];
@@ -588,12 +596,12 @@ class AirportSession {
    this.say(f,
     ['地面風 '+wDir+'° '+this.wind.spd+' 浬，'+rwy+' 跑道許可落地，由 '+f.exitName+' 脫離。','wind '+wDir+' at '+this.wind.spd+', Runway '+rwy+', cleared to land, vacate via '+ePh+'.'],
     [rwy+' 跑道許可落地，由 '+f.exitName+' 脫離。','Cleared to land Runway '+rwy+', vacate '+ePh+'.']);
-  }else if(id==='missed'){this.say(f,['執行重飛，爬升至 3000 呎。','go around, climb to 3000 feet.'],['重飛，爬升 3000 呎。','Going around, climbing 3000 feet.']);this.goAround(f)}
+  }else if(id==='missed'){this.say(f,['執行重飛，爬升至 3000 呎。','go around, climb to 3000 feet.'],['重飛，爬升 3000 呎。','Going around, climbing 3000 feet.']);f.pendingGoAround=f.replyAt||this.time;}
   else if(id==='climb3000'){f.maxAltFt=3000;this.say(f,['保持高度 3000 呎，注意交通間隔。','maintain 3000 feet, traffic.'],['保持 3000 呎。','Maintain 3000.']);}
   else if(id==='climb6000'){f.maxAltFt=6000;this.say(f,['許可爬升至 6000 呎。','climb and maintain 6000 feet.'],['爬升 6000 呎。','Climbing 6000.']);}
   else if(id==='release'){f.maxAltFt=null;this.say(f,['接續 CUBON 1A 離場。','resume CUBON 1A departure.'],['繼續 CUBON 1A。','Resume CUBON 1A.']);f.phase='departed';f.completedAt=this.time;this.addScore(150,f.id+' 離場交接完成')}
   else if(id.startsWith('stand')){
-   const stand=id==='stand3'?3:4,ePh=twyPhonetic[f.exitName]||f.exitName;
+   const stand=Math.max(1,Math.min(6,Number(id.slice(5))||3)),ePh=twyPhonetic[f.exitName]||f.exitName;
    this.say(f,
     ['經 '+f.exitName+'、N 滑行至 '+stand+' 號停機位。','taxi to Bay '+stand+' via '+ePh+' and November.'],
     ['經 '+f.exitName+'、N 至 '+stand+' 號。','Via '+ePh+' and November to Bay '+stand+'.']);
@@ -641,13 +649,13 @@ class AirportSession {
    case 'arrival':this.note('APP',f.id,'等待進場指示。','Standing by for approach clearance, '+f.id+'.');
    case 'holding':this.route(f,'holding',f.holdFix==='SANDY'?sandyHoldLegs(f,f.holdAltFt||3000):spicaHoldLegs(f,f.holdAltFt||4000));break;
    case 'approach':
-    if(!f.land){this.goAround(f);break}
+    if(f.pendingGoAround||!f.land){f.pendingGoAround=0;this.goAround(f);break}
     if(this.runway!==null&&this.runway!==f.id){
      const msg=this.t('⚠ 跑道衝突警告：'+this.runway+' 仍在跑道上！','⚠ Runway conflict: '+this.runway+' still on runway!');
      this.note('TWR',f.id,msg);this.raiseConflict(msg);
     }
     this.runway=f.id;f.actualTime=this.time;this.addScore(100,f.id+' 安全接地');
-    {const rollDur=isProp(f)?24:(f.exitName==='A'||f.exitName==='D'?42:34);
+    {const rollDur=isProp(f)?18:(f.exitName==='A'||f.exitName==='D'?30:24);
     if(f.rwy==='24')this.route(f,'roll',[[[f.exitX+34,rx(f.exitX+34),0],rollDur,null,'rollout']]);
     else this.route(f,'roll',[[[f.exitX-34,rx(f.exitX-34),0],rollDur,null,'rollout']]);}
     break;
@@ -724,6 +732,8 @@ class AirportSession {
      this.note(f.owner,f.id,'呼叫，仍在等待指示，請確認。','standing by for instructions.');
     }
    }else f.idleWait=0;
+   if(f.spawnAt){if(f.spawnAt>this.time)continue;f.spawnAt=0}
+   if(f.pendingGoAround&&this.time>=f.pendingGoAround){f.pendingGoAround=0;this.goAround(f)}
    if(f.held){f.wait+=dt;continue}
    if(f.moveAfter){if(f.moveAfter>this.time){f.wait+=dt;continue}f.moveAfter=0}
    if(!f.path.length){if(['hold','lined','vacated','holding'].includes(f.phase))f.wait+=dt;continue}
@@ -740,7 +750,8 @@ class AirportSession {
      p=t<=u0?v*t*t/(2*u0):v*(t-u0/2);
     }
     if(leg.easing==='brake')p=t*(2-t);
-    if(leg.easing==='rollout')p=t*(1.65-.65*t);
+    if(leg.easing==='flare')p=t*(1.3-.3*t);
+    if(leg.easing==='rollout')p=t*(1.82-.82*t);
     const start=f.origin,end=leg.to,bend=leg.control;
     let targetHeading=f.heading;
     if(bend){
@@ -818,7 +829,7 @@ class AirportSession {
   }
   this.updateAtis();
   if(this.conflict&&this.time>this.conflict.until)this.conflict=null;
-  const gndActive=this.planes.filter(p=>!(p.moveAfter&&p.moveAfter>this.time)&&p.position[2]<1&&!['gate','cleared','parked','departed'].includes(p.phase));
+  const gndActive=this.planes.filter(p=>!(p.spawnAt&&p.spawnAt>this.time)&&p.position[2]<1&&p.phase!=='departed');
   for(let i=0;i<gndActive.length;i++){
    for(let j=i+1;j<gndActive.length;j++){
     const a=gndActive[i],b=gndActive[j];
@@ -838,7 +849,7 @@ class AirportSession {
   if(appPlane&&this.runway&&this.runway!==appPlane.id&&this.eta(appPlane)<=40){
    this.raiseConflict('⚠ 進場衝突預警：'+appPlane.id+' 距跑道 '+Math.ceil(this.eta(appPlane))+'s，'+this.runway+' 仍在跑道上！',2);
   }
-  const airActive=this.planes.filter(p=>!(p.moveAfter&&p.moveAfter>this.time)&&p.position[2]*sceneFeet>=500&&!['departed','parked','gate'].includes(p.phase));
+  const airActive=this.planes.filter(p=>!(p.spawnAt&&p.spawnAt>this.time)&&p.position[2]*sceneFeet>=500&&!['departed','parked','gate'].includes(p.phase));
   for(let i=0;i<airActive.length;i++){
    for(let j=i+1;j<airActive.length;j++){
     const a=airActive[i],b=airActive[j];

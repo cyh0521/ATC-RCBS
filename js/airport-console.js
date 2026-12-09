@@ -138,7 +138,7 @@ function restartSession(){
  if(game.events[0]?.who==='ATIS')game.events[0].text=game.lastAtisText;
  game.rate=Number(get('rate')?.value||1);
  game.setWeather(get('weather')?.value||'morning');
- Object.assign(camera,planView);savedViewBeforeHold=null;previous=null;uiCache.clear();radarTagOffset.clear();
+ Object.assign(camera,planView);camera.manualOrbit=false;savedViewBeforeHold=null;previous=null;uiCache.clear();radarTagOffset.clear();
  lastEventCount=game.events.length;lastMarqueeIdx=0;lastScoreCount=0;lastAlertMsg='';resultShown=false;
  get('result-modal')?.classList.remove('show');
  get('tools-modal')?.classList.remove('show');
@@ -331,10 +331,12 @@ function updateRadarTip(){
   }
   let visDep=0,visArr=0;
   game.planes.forEach((p,i)=>{
-   if(p.moveAfter&&p.moveAfter>game.time)return;
    const b=get('strip-'+i);
    if(!b)return;
+   if(p.spawnAt&&p.spawnAt>game.time){b.style.display='none';return;}
    const isDep=isDepFlight(p);
+   const targetList=get(isDep?'roster-dep':'roster-arr');
+   if(targetList&&b.parentElement!==targetList)targetList.append(b);
    const retired=p.completedAt!==undefined&&(p.phase==='departed'||p.phase==='parked')&&game.time-p.completedAt>=10;
    if(retired){
     if(!b.dataset.retired){

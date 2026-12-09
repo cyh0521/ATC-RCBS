@@ -10,7 +10,7 @@ const runway06View={viewMode:3,tracking:false,yaw:-1.68,pitch:.085,zoom:3.55,x:-
 const runway24View={viewMode:4,tracking:false,yaw:1.46,pitch:.085,zoom:3.55,x:85,y:0,z:10,plan:false,perspective:true};
 const runwayWest=siteX(27),runwayEast=siteX(1642);
 const planView={viewMode:5,tracking:false,yaw:0,pitch:Math.PI/2,zoom:1,x:(runwayEast+runwayWest)/2,y:0,z:siteZ(455),plan:true,perspective:false};
-const camera = {...planView,clay:location.hash==='#clay'};
+const camera = {...planView,manualOrbit:false,clay:location.hash==='#clay'};
 let game=new AirportSession(),previous=null,hits=[],scale=1,camAnim=null;
 function worldPoint(p){return [siteX(p[0]),p[2]+.072,siteZ(p[1])]}
 function planeInScene(f){return Math.hypot(f.position[0]-836,f.position[1]-471)<=75000}
@@ -37,6 +37,7 @@ function setView(mode){
  const w=canvas.clientWidth||800,h=canvas.clientHeight||500;
  const subject=game.planes[game.selected];
  if((mode===1||mode===2)&&!planeInScene(subject))return;
+ camera.manualOrbit=false;
  const startZoom=camera.plan?scale/Math.min(w/285,h/137):camera.zoom;
  camAnim={
   mode,startTime:performance.now(),duration:550,
@@ -75,8 +76,9 @@ function render(){
  }else if(camera.viewMode===1||camera.viewMode===2){
   if(inScene){
    const pose=viewPose(camera.viewMode,w,h);
-   camera.x=pose.x;camera.y=pose.y;camera.z=pose.z;camera.yaw=pose.yaw;camera.plan=false;camera.perspective=true;
-   if(camera.viewMode===2){camera.pitch=pose.pitch;camera.zoom=pose.zoom}
+   camera.x=pose.x;camera.y=pose.y;camera.z=pose.z;camera.plan=false;camera.perspective=true;
+   if(camera.viewMode===2||!camera.manualOrbit){camera.yaw=pose.yaw;camera.pitch=pose.pitch}
+   if(camera.viewMode===2)camera.zoom=pose.zoom;
   }else Object.assign(camera,planView);
  }
  // Two percent of the canvas width remains beyond each runway end.
@@ -99,7 +101,7 @@ function render(){
  const items=[...siteGroups,...apronTraffic(game.time).filter(item=>!item.name.includes('Gate 1'))];
  hits=[];
  game.planes.forEach((f,i)=>{
-  if((f.moveAfter&&f.moveAfter>game.time)||Math.hypot(f.position[0]-836,f.position[1]-471)>75000)return;
+  if((f.spawnAt&&f.spawnAt>game.time)||Math.hypot(f.position[0]-836,f.position[1]-471)>75000)return;
   const [x,y,z]=worldPoint(f.position);
   const leg=f.path&&f.path[0],legT=leg&&leg.duration?clamp(leg.elapsed/leg.duration,0,1):0;
   let engineRpm=0;
@@ -355,9 +357,7 @@ function render(){
 }
 function select(i){
  if(i<0)return;
- const same=game.selected===i;
  game.selected=i;
- if(same&&(camera.viewMode===1||camera.viewMode===2))return;
  if(planeInScene(game.planes[i]))setView(camera.viewMode===2?2:1);else render();
 }
 let drag=null,pinchDist=0;
@@ -391,7 +391,7 @@ canvas.onpointermove=e=>{
  drag.distance+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;
  if(drag.distance>3)camAnim=null;
  if(drag.pan){camera.tracking=false;camera.viewMode=0;const du=dx/scale,dv=dy/(scale*Math.sin(camera.pitch));camera.x-=du*Math.cos(camera.yaw)+dv*Math.sin(camera.yaw);camera.z-=-du*Math.sin(camera.yaw)+dv*Math.cos(camera.yaw)}
- else{if(camera.viewMode===2)camera.viewMode=0;camera.yaw+=dx*.006;camera.pitch=clamp(camera.pitch+dy*.005,.055,Math.PI/2)}
+ else{if(camera.viewMode===1&&(dx||dy))camera.manualOrbit=true;if(camera.viewMode===2)camera.viewMode=0;camera.yaw-=dx*.006;camera.pitch=clamp(camera.pitch+dy*.005,.055,Math.PI/2)}
  render();
 };
 const endPointer=e=>{
@@ -408,7 +408,11 @@ function zoom(k){if(camera.viewMode===2)return;camera.zoom=clamp(camera.zoom*k,c
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015))},{passive:false});
 if(get('plus'))get('plus').onclick=()=>zoom(1.4);if(get('minus'))get('minus').onclick=()=>zoom(1/1.4);
 for(let m=1;m<=5;m++)get('view-'+m).onclick=()=>setView(m);
-window.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;const m=Number(e.key);if(m>=1&&m<=5)setView(m)});
+window.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;
+ if((e.key==='p'||e.key==='P')&&!game.done){game.paused=!game.paused;previous=null;render();return;}
+ const m=Number(e.key);if(m>=1&&m<=5)setView(m);
+});
 const radarCanvas=get('radar-view');
 if(radarCanvas)radarCanvas.onpointerup=e=>{const r=radarCanvas.getBoundingClientRect(),hit=radarHits.find(p=>Math.hypot(p.x-(e.clientX-r.left),p.y-(e.clientY-r.top))<22);if(hit)select(hit.i)};
 window.addEventListener('resize',render);
