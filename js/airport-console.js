@@ -137,7 +137,7 @@ function restartSession(){
  game.setLang(atcLang);
  if(game.events[0]?.who==='ATIS')game.events[0].text=game.lastAtisText;
  game.rate=Number(get('rate')?.value||1);
- game.setWeather(get('weather')?.value||'morning');
+ if(!game.mission)game.setWeather(get('weather')?.value||'morning');
  Object.assign(camera,planView);camera.manualOrbit=false;savedViewBeforeHold=null;previous=null;uiCache.clear();radarTagOffset.clear();
  lastEventCount=game.events.length;lastMarqueeIdx=0;lastScoreCount=0;lastAlertMsg='';resultShown=false;
  get('result-modal')?.classList.remove('show');
@@ -154,6 +154,17 @@ function isDepFlight(p){
  return p.id==='AE102'||p.id==='B7306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(p.phase);
 }
 function initConsole(){
+ if(game.mission){
+  get('brief-title').textContent=game.mission.title;
+  get('brief-description').textContent=game.mission.description||'';
+  get('brief-objective').textContent=game.mission.briefing?.objective||'完成所有航班的離到場與返程交接。';
+  get('brief-focus').textContent=game.mission.briefing?.focus||'確認跑道占用與航班間隔，並完成席位交接。';
+  get('brief-wx').textContent=({morning:'晴朗',fog:'低能見度',crosswind:'側風',dusk:'黃昏',night:'夜間'}[game.weather]||game.weather)+' · '+String(game.wind.dir).padStart(3,'0')+'° '+game.wind.spd+'KT';
+  get('weather').value=game.weather;
+  get('brief-rwy').textContent='RWY '+([...new Set(game.planes.map(p=>p.rwy).filter(Boolean))].join(' / ')||(game.weather==='dusk'?'24':'06'))+' · 1x 即時速度';
+
+ }
+
  game.planes.forEach((f,i)=>{
   const b=document.createElement('button');b.id='strip-'+i;b.onclick=()=>select(i);
   (get(isDepFlight(f)?'roster-dep':'roster-arr')||get('roster'))?.append(b);

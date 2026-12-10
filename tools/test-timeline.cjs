@@ -1,0 +1,6 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const T=require('../mission-editor/timeline-model.js');
+test('moving entry shifts the entire flight without changing internal spacing',()=>{const f={enterAt:100,callAt:130,sched:500};T.moveFlight(f,'enterAt',200);assert.deepEqual(f,{enterAt:200,callAt:230,sched:600});T.moveFlight(f,'enterAt',-300);assert.deepEqual(f,{enterAt:0,callAt:30,sched:400});});
+test('call and scheduled markers cannot precede entry and snap to five seconds',()=>{const f={enterAt:100,callAt:130,sched:500};T.moveFlight(f,'callAt',3);assert.equal(f.callAt,100);T.moveFlight(f,'sched',207);assert.equal(f.sched,205);assert.equal(f.enterAt,100);});
+test('moving entry near day boundary preserves spacing within valid time range',()=>{const f={enterAt:100,callAt:130,sched:500};T.moveFlight(f,'enterAt',86400);assert.equal(f.sched,86400);assert.equal(f.callAt-f.enterAt,30);assert.equal(f.sched-f.enterAt,400);});
+test('conditional events have no fabricated time or effect on timeline extent',()=>{const m={flights:[{enterAt:0,callAt:30,sched:720}],events:[{trigger:'phase',at:50000}]};assert.equal(T.extent(m),900);m.events.push({trigger:'time',at:1800});assert.equal(T.extent(m),2100);assert.equal(T.clock(125),'02:05');});

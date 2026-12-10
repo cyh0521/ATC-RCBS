@@ -102,9 +102,10 @@ function phaseLabel(f){
 }
 const radioDur=msg=>Math.max(2.6,Math.min(5.8,1.4+msg.length*.095));
 class AirportSession {
- constructor(){
+ constructor(mission=globalThis.ATC_MISSION){
   this.rate=1;this.lang='zh';
   this.time=0;this.realTime=0;this.seat='GND';this.selected=0;this.paused=false;this.done=false;this.crash=null;this.allDoneAt=null;this.runway=null;this.misses=0;this.score=0;this.scoreEvents=[];this.conflict=null;this.weather='morning';this.airportStatus='';this.events=[];this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};this.wind={dir:60,spd:12};this.atisSeq=0;this.atisCodeIdx=0;this.atisKey='';this.atisStarted=true;
+  if(mission){this.loadMission(mission);return;}
   const flight=(id,model,owner,phase,position,airline,route,sched,gear=1)=>({id,model,owner,radio:owner,phase,position,airline,route,sched,actualTime:null,heading:0,pitch:0,bank:0,gear,path:[],busy:0,reported:false,last:'尚無許可',handoff:null,wait:0,idleWait:0,held:false,slowed:false});
   this.planes=[
    flight('AE102','B737-800','GND','gate',[1476,310,0],'華信航空','往 台北松山 (TSA)',240,1),
@@ -157,6 +158,31 @@ class AirportSession {
    {at:at4,channel:'APP',who:'AE208',zh:t4,en:e4,dur:d4},
    {at:at5,channel:'APP',who:'FE308',zh:t5,en:e5,dur:d5}
   );
+ }
+ loadMission(m){
+  this.mission=JSON.parse(JSON.stringify(m));this.missionEvents=this.mission.events.map(e=>({...e,fired:false}));
+  this.weather=m.weather.preset;this.wind={dir:m.weather.dir,spd:m.weather.spd};
+  this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};
+  this.planes=m.flights.map(d=>{
+   const arrival=d.kind==='arrival',owner=arrival?'APP':'GND';
+   const f={...d,owner,radio:owner,phase:arrival?'arrival':'gate',position:arrival?mapFix(d.position,d.altitude/sceneFeet):[...d.position],actualTime:null,heading:arrival?0:-Math.PI/2,pitch:0,bank:0,gear:arrival?0:1,path:[],busy:0,reported:false,last:arrival?'CUBON 1C 至 SPICA':'尚未申請離場放行',handoff:null,wait:0,idleWait:0,held:false,slowed:false,spawnAt:d.enterAt,firstCallAt:d.callAt};
+   if(arrival)this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.CUBON,Math.max(6500,d.altitude-1000)/sceneFeet),'arrival'],[mapFix(fixes.SPICA,(d.approachAltitude||4000)/sceneFeet),'arrival']]));
+   const zh=d.callZh||d.id+'，'+d.route+'，'+(arrival?'請求進場指示。':'申請 IFR 離場許可。');
+   const en=d.callEn||d.id+', '+(arrival?'request approach.':'request IFR clearance.');
+   this.pendingRadio.push({at:d.callAt,channel:owner,who:d.id,zh,en,dur:radioDur(zh)});return f;
+  });
+  this.atisKey='';this.updateAtis(true);
+ }
+ runMissionEvents(){
+  for(const e of this.missionEvents||[]){
+   if(e.fired)continue;
+   const f=this.planes.find(p=>p.id===e.flight);
+   if(e.trigger==='phase' ? !f||f.phase!==e.phase||f.spawnAt>this.time : this.time<e.at)continue;
+   e.fired=true;
+   if(e.action==='weather'){this.setWeather(e.preset);this.wind={dir:e.dir,spd:e.spd};this.atisKey='';this.updateAtis();}
+   if(e.action==='message')this.note('TWR','任務',e.message,e.message);
+   if(e.action==='goAround'&&f&&['approach','holding','arrival'].includes(f.phase))this.goAround(f);
+  }
  }
  t(zh,en){return this.lang==='en'?en:zh}
  setLang(lang){
@@ -678,6 +704,7 @@ class AirportSession {
  tick(dt){
   if(this.paused||this.done)return;
   this.time+=dt;
+  this.runMissionEvents();
   this.pendingRadio.sort((a,b)=>a.at-b.at);
   while(this.pendingRadio.length&&(this.pendingRadio[0].at<=this.time||(this.pendingRadio[0].realAt!==undefined&&this.pendingRadio[0].realAt<=this.realTime))){
    const item=this.pendingRadio.shift();
