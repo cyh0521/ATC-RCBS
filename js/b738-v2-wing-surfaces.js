@@ -53,7 +53,7 @@ function b738V2Tail(f,vStations,shell){
  const cutoff=q=>q<rudder[0].q||q>rudder.at(-1).q?1:clamp((interp(full,q,'le')-interp(rudder,q,'le'))/(interp(full,q,'le')-interp(full,q,'te')),0,1);
  cutoff.continuous=true;cutoff.start=rudder[0].q;cutoff.end=rudder.at(-1).q;
  // Trim the hidden fin root against the same fuselage shell rather than stacking two skins.
- const clearance=p=>{const u=p[0]/f.length,z=Math.abs(p[2]);if(z>Math.abs(shell(u,Math.PI/2)[2]))return 1;let lo=0,hi=Math.PI/2;for(let k=0;k<22;k++){const a=(lo+hi)/2;if(Math.abs(shell(u,a)[2])<z)lo=a;else hi=a}return p[1]-shell(u,(lo+hi)/2)[1]-.002};
+ const clearance=p=>{if(p[1]>.94)return 1;const u=p[0]/f.length,z=Math.abs(p[2]);if(z>Math.abs(shell(u,Math.PI/2)[2]))return 1;let lo=0,hi=Math.PI/2;for(let k=0;k<22;k++){const a=(lo+hi)/2;if(Math.abs(shell(u,a)[2])<z)lo=a;else hi=a}return p[1]-shell(u,(lo+hi)/2)[1]-.002};
  texture.clip=vertices=>{const out=[];for(let i=0;i<vertices.length;i++){const A=vertices[i],B=vertices[(i+1)%vertices.length],da=clearance(A),db=clearance(B);if(da>=0)out.push(A);if((da>=0)!==(db>=0)){let lo=0,hi=1;for(let k=0;k<20;k++){const t=(lo+hi)/2,p=A.map((v,j)=>v+(B[j]-v)*t);if((clearance(p)>=0)===(da>=0))lo=t;else hi=t}const t=(lo+hi)/2;out.push(A.map((v,j)=>v+(B[j]-v)*t-(j===1?.002:0)))}}return out};
  b738V2Panel(B738_V2_WINGS.fixedFin,1,1,f.color,'v2Fin',()=>1,texture);
  delete texture.clip;
