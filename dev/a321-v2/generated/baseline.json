@@ -1,0 +1,62 @@
+{
+  "created": "2026-12-12T11:44:48.300Z",
+  "inputs": {
+    "js/airport-geometry.js": "a4c6983fce0c976681de63330fa149d9e2860fec4116c2149ac03191de49b951",
+    "js/airport-geometry-runtime.js": "eb4cc9db14ff6b5996cf0990050b0fae9c6e35554b0d0df8443e157b845ac84b",
+    "fleet-viewer/assets/geometry-core.js": "72e77b2bf22d095e88016198ba8f5217be29bbbfb5d369322c9c31b6cc74ff60",
+    "_Data/glb/A321-200.glb": "1665494e63c366759d80e35aa4d583f45f77ee0147a2dc49f4065130ae357983"
+  },
+  "geometryHash": "3603d2615a85826f18e211d22baaa3dbc6f57067955f6b0953a0f022da84d038",
+  "catalog": [
+    {
+      "id": "AE102",
+      "model": "B737-800",
+      "livery": "mandarin",
+      "length": 5.48,
+      "span": 5.21,
+      "color": "#00449e",
+      "accent": "#1b87d4",
+      "gold": "#f7b500"
+    },
+    {
+      "id": "B7205",
+      "model": "A321-200",
+      "livery": "eva",
+      "length": 6.18,
+      "span": 5.1477,
+      "color": "#00843d",
+      "accent": "#e85a1b",
+      "gold": "#f4f6f4"
+    },
+    {
+      "id": "B7306",
+      "model": "ATR 72-600",
+      "livery": "uni",
+      "length": 3.77,
+      "span": 3.80084,
+      "color": "#00843d",
+      "accent": "#e85a1b",
+      "gold": "#ffffff"
+    },
+    {
+      "id": "AE208",
+      "model": "ATR 72-600",
+      "livery": "mandarin",
+      "length": 3.77,
+      "span": 3.80084,
+      "color": "#00449e",
+      "accent": "#1b87d4",
+      "gold": "#f7b500"
+    },
+    {
+      "id": "FE308",
+      "model": "MD-82",
+      "livery": "fat",
+      "length": 6.25,
+      "span": 4.548615,
+      "color": "#d91e26",
+      "accent": "#ffffff",
+      "gold": "#f5f6f3"
+    }
+  ]
+}

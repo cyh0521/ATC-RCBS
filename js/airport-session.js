@@ -28,8 +28,8 @@ const sceneFeet=7.2*3.281;
 const isProp=f=>/ATR|DH8|Q400|SF34/i.test(f?.model||'');
 const airPace=3.5;
 const AIR_SPEEDS={
- jet:{arrival:250,hold:210,initial:200,final:145,climb:185,depart:250,missed:215},
- prop:{arrival:200,hold:170,initial:160,final:118,climb:145,depart:195,missed:175}
+ jet:{arrival:250,hold:210,initial:200,final:145,climb:135,accel:205,depart:250,missed:215},
+ prop:{arrival:200,hold:170,initial:160,final:118,climb:105,accel:170,depart:195,missed:175}
 };
 const airSpeedKt=(f,stage)=>typeof stage==='number'?stage:(AIR_SPEEDS[isProp(f)?'prop':'jet']?.[stage]||200);
 function arcLengthNm(from,to,ctrl=null){
@@ -669,8 +669,8 @@ class AirportSession {
     }
     break;
    case 'takeoff':if(this.runway===f.id)this.runway=null;f.actualTime=this.time;this.addScore(100,f.id+' 離地起飛');
-    if(f.rwy==='24')this.route(f,'air',buildAirLegs(f,f.position,[[[-2200,rx(-2200),1100/sceneFeet],'climb'],[mapFix([-4.64,-8.09],3200/sceneFeet),'depart',mapFix([-4.5,-2.2],2000/sceneFeet)],[mapFix([11.61,-8.74],5200/sceneFeet),'depart'],[mapFix(fixes.CUBON,7500/sceneFeet),'depart']]));
-    else this.route(f,'air',buildAirLegs(f,f.position,[[[3350,rx(3350),1200/sceneFeet],'climb'],[mapFix([16.72,-7.77],3800/sceneFeet),'depart',mapFix([8.0,3.6],2100/sceneFeet)],[mapFix([27.12,-19.66],5800/sceneFeet),'depart',mapFix([21.5,-14.2],4800/sceneFeet)],[mapFix(fixes.CUBON,7500/sceneFeet),'depart',mapFix([30.2,-24.2],6600/sceneFeet)]]));
+    if(f.rwy==='24')this.route(f,'air',buildAirLegs(f,f.position,[[[-2200,rx(-2200),1100/sceneFeet],'climb',null,'climbAccel'],[mapFix([-4.21,-3.82],1900/sceneFeet),'accel',mapFix([-3.76,-1.85],1500/sceneFeet),'accelSmooth'],[mapFix([-4.64,-8.09],3600/sceneFeet),'depart',mapFix([-4.58,-5.44],2750/sceneFeet)],[mapFix([11.61,-8.74],6200/sceneFeet),'depart'],[mapFix(fixes.CUBON,7500/sceneFeet),'depart']]));
+    else this.route(f,'air',buildAirLegs(f,f.position,[[[3350,rx(3350),1200/sceneFeet],'climb',null,'climbAccel'],[mapFix([7.01,.99],2100/sceneFeet),'accel',mapFix([4.37,2.04],1650/sceneFeet),'accelSmooth'],[mapFix([16.72,-7.77],5200/sceneFeet),'depart',mapFix([11.31,-.72],3650/sceneFeet)],[mapFix([27.12,-19.66],6700/sceneFeet),'depart',mapFix([21.5,-14.2],6000/sceneFeet)],[mapFix(fixes.CUBON,7500/sceneFeet),'depart',mapFix([30.2,-24.2],7100/sceneFeet)]]));
     this.note('TWR',f.id,'已離地。','Airborne, '+f.id+'.');break;
    case 'arrival':this.note('APP',f.id,'等待進場指示。','Standing by for approach clearance, '+f.id+'.');
    case 'holding':this.route(f,'holding',f.holdFix==='SANDY'?sandyHoldLegs(f,f.holdAltFt||3000):spicaHoldLegs(f,f.holdAltFt||4000));break;
@@ -689,12 +689,12 @@ class AirportSession {
    case 'exit':if(this.runway===f.id)this.runway=null;f.land=false;f.phase='vacated';this.note('TWR',f.id,'已由 '+f.exitName+' 脫離跑道。','Runway vacated via '+(twyPhonetic[f.exitName]||f.exitName)+', '+f.id+'.');break;
    case 'parking':
     f.phase='parked';
+    f.completedAt=this.time;
     this.addScore(150,f.id+' 停妥機位');
     if(f.returnRoute&&!f._turnedAround){
      f.turnaroundAt=this.time+60;
      this.note('GND',f.id,'已停妥，整備後將返程'+f.returnRoute+'。','Parked at bay, preparing return flight to '+(f.returnDestEn||'destination')+', '+f.id+'.');
     }else{
-     f.completedAt=this.time;
      this.note('GND',f.id,'已停妥。','Parked at bay, '+f.id+'.');
     }
     break;
@@ -779,6 +779,8 @@ class AirportSession {
     if(leg.easing==='brake')p=t*(2-t);
     if(leg.easing==='flare')p=t*(1.3-.3*t);
     if(leg.easing==='rollout')p=t*(1.82-.82*t);
+    if(leg.easing==='climbAccel')p=.60*t+.40*t*t;
+    if(leg.easing==='accelSmooth')p=.88*t+.12*t*t;
     const start=f.origin,end=leg.to,bend=leg.control;
     let targetHeading=f.heading;
     if(bend){
@@ -842,7 +844,7 @@ class AirportSession {
     if(f.phase==='takeoff'){const lo=isProp(f)?.54:.68;targetPitch=.11*smooth(lo-.13,lo,p)+.09*smooth(lo,lo+.16,p);}
     else if(f.phase==='air'||f.phase==='missed'||f.phase==='departed'){
      const leveled=f.maxAltFt&&f.phase==='air'&&f.position[2]*sceneFeet>=f.maxAltFt-40;
-     targetPitch=leveled?.02:.20-.05*smooth(60,120,f.position[2]);
+     targetPitch=leveled?.02:(leg.easing==='accelSmooth'?.12:.20-.05*smooth(60,120,f.position[2]));
     }
     else if(f.phase==='approach')targetPitch=(f.path.length===1?.025+.06*smooth(.80,.96,p):.025)+(f._gustPitch||0);
     const pitchRate=f.phase==='takeoff'?3.6:f.phase==='roll'?.9:f.phase==='missed'?1.3:2.2;

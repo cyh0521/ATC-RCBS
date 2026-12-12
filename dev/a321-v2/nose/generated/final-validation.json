@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "measuredShapeHash": "6ee6a575f71f24310e87c9524b2149000888c059cb17a2ee3304810121393930",
+  "geometryMatchesIndependentMeasurement": true,
+  "originalShapeHash": "e618eecffbedc186233e171897d1885195faf1e683fe56a68d38de040c913f36",
+  "moduleSha256": "45e34ae83a7e9ec9acc9e992cca0b68adf5fb340e68a710fa66f98aed05fcec3",
+  "cockpitSkinGaps": {
+    "a321V2CockpitGlass": {
+      "minimum": 0.002188692979285367,
+      "maximum": 0.004319118213406803,
+      "samples": 6000
+    },
+    "a321V2CockpitFrame": {
+      "minimum": 0.0011091760160910624,
+      "maximum": 0.0032272181721753057,
+      "samples": 6000
+    }
+  },
+  "noseCapMaximumGap": 4.898587196589413e-20,
+  "normalHintsChecked": 31168,
+  "degenerateTrianglesBefore": 124,
+  "degenerateTrianglesAfter": 124,
+  "noRuntimeGlbLoader": true,
+  "limits": "Finite barycentric glass/frame samples and cap vertices; not a continuous collision proof."
+}

@@ -1,0 +1,96 @@
+{
+  "passed": true,
+  "originalUnchanged": true,
+  "enginesAndRotorsUnchanged": true,
+  "controlSurfacesUnchanged": true,
+  "aftBodyBeforeX2_1StableWithinTolerance": true,
+  "aftMaximumNumericDifference": 3.228415201839141e-9,
+  "gearLegsWheelsAndHingesUnchanged": true,
+  "noseDoorSkins": "Regenerated from refined shell by existing landing-gear framework; hinges and leg geometry unchanged.",
+  "maxHingeMotion": 1.5700924586837752e-16,
+  "gearPoses": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1
+  ],
+  "surface": {
+    "referenceToBefore": {
+      "samples": 18000,
+      "mean": 0.004818676796089394,
+      "p95": 0.014817299185567734,
+      "max": 0.0699643262046254
+    },
+    "referenceToAfter": {
+      "samples": 18000,
+      "mean": 0.002063068733602082,
+      "p95": 0.004280712973724765,
+      "max": 0.0699643262046254
+    },
+    "beforeToReference": {
+      "samples": 18000,
+      "mean": 0.00391264455273383,
+      "p95": 0.012815849403384165,
+      "max": 0.023150034751334956
+    },
+    "afterToReference": {
+      "samples": 18000,
+      "mean": 0.0011822100397698672,
+      "p95": 0.0034910957806825555,
+      "max": 0.006373987613373191
+    }
+  },
+  "glass": {
+    "referenceToBefore": {
+      "samples": 6000,
+      "mean": 0.017955970904406152,
+      "p95": 0.0429604858773696,
+      "max": 0.06431757671669551
+    },
+    "referenceToAfter": {
+      "samples": 6000,
+      "mean": 0.0025639407763963454,
+      "p95": 0.0047485587627569496,
+      "max": 0.013571563829012964
+    },
+    "beforeToReference": {
+      "samples": 6000,
+      "mean": 0.013913285997610445,
+      "p95": 0.02140548170834412,
+      "max": 0.027362428343969455
+    },
+    "afterToReference": {
+      "samples": 6000,
+      "mean": 0.002437043447514438,
+      "p95": 0.0045548588604517794,
+      "max": 0.008187486293941504
+    }
+  },
+  "classification": {
+    "candidateTriangles": 6166,
+    "outerAccepted": 3743,
+    "excluded": 2423,
+    "excludedReasons": {
+      "radially-occluded-or-open": 1886,
+      "transverse-or-nonradial": 537
+    },
+    "glassComponents": 6,
+    "primaryReferenceTriangles": 2515
+  },
+  "triangles": {
+    "before": 26598,
+    "after": 34718
+  },
+  "sourceSha256": "1665494e63c366759d80e35aa4d583f45f77ee0147a2dc49f4065130ae357983",
+  "moduleSha256": "45e34ae83a7e9ec9acc9e992cca0b68adf5fb340e68a710fa66f98aed05fcec3",
+  "method": "GLB candidate skin/glazing materials 7/12/14/15/19 in nose volume; radial-facing triangles within .0002 of GLB own outermost intersection retained. Transverse/internal planes and occluded candidates retained in exclusion file. Independent area-weighted barycentric probes: 18000 per exterior direction, 6000 per glass direction; fixed seeds distinct from section observations. Same GLB, not an independent dataset. Exterior domain X 2.34..3.087 excludes transition and terminal cap.",
+  "limits": [
+    "Radial-envelope classification assumes star-shaped nose sections; not complete semantic or watertight exterior extraction.",
+    "Cabin glass, windscreen glass and skin can be layered; masks are stored for inspection.",
+    "No full swept-volume collision or hardware FPS acceptance.",
+    "Midbody and engine geometry remain prior stage; nose well covers are regenerated to follow refined skin."
+  ],
+  "measuredShapeHash": "6ee6a575f71f24310e87c9524b2149000888c059cb17a2ee3304810121393930",
+  "renderMetadataUpdatedWithoutGeometryChange": true
+}

@@ -69,7 +69,7 @@ async function boot(){
  try{
   const catalog=window.ATC_MISSION_CATALOG||[];
   let entries=[...catalog];
-  // The local editor server also exposes newly saved missions without a catalog edit.
+  // The local game server also lists missions from the mission directory.
   try{const r=await fetch('api/missions');if(r.ok){const items=await r.json();if(Array.isArray(items))for(const m of items)if(/^[a-z0-9-]{1,64}$/.test(m.id)&&!entries.some(e=>e.id===m.id))entries.push(m);}}catch{}
   const results=await Promise.allSettled(entries.map(async entry=>{
    if(!/^[a-z0-9-]{1,64}$/.test(entry.id))throw Error('任務代碼無效');

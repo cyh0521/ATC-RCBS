@@ -1,0 +1,190 @@
+{
+  "side": {
+    "before": {
+      "intersection": 117436,
+      "union": 119585,
+      "iou": 0.9820295187523519
+    },
+    "after": {
+      "intersection": 117573,
+      "union": 119249,
+      "iou": 0.9859453748039816
+    },
+    "glassBefore": {
+      "intersection": 1601,
+      "union": 4594,
+      "iou": 0.34849804092294295
+    },
+    "glassAfter": {
+      "intersection": 3295,
+      "union": 3840,
+      "iou": 0.8580729166666666
+    },
+    "camera": {
+      "name": "side",
+      "yaw": 0,
+      "pitch": 0,
+      "scale": 500,
+      "center": [
+        2.62,
+        0.57,
+        0
+      ],
+      "box": [
+        [
+          2.12,
+          3.095
+        ],
+        [
+          0.24,
+          0.92
+        ],
+        [
+          -0.34,
+          0.34
+        ]
+      ]
+    }
+  },
+  "front": {
+    "before": {
+      "intersection": 72637,
+      "union": 75031,
+      "iou": 0.9680931881488984
+    },
+    "after": {
+      "intersection": 73357,
+      "union": 75051,
+      "iou": 0.9774286818296891
+    },
+    "glassBefore": {
+      "intersection": 3765,
+      "union": 7795,
+      "iou": 0.4830019243104554
+    },
+    "glassAfter": {
+      "intersection": 5810,
+      "union": 6194,
+      "iou": 0.9380045205037133
+    },
+    "camera": {
+      "name": "front",
+      "yaw": 1.5707963267948966,
+      "pitch": 0,
+      "scale": 500,
+      "center": [
+        2.62,
+        0.57,
+        0
+      ],
+      "box": [
+        [
+          2.12,
+          3.095
+        ],
+        [
+          0.24,
+          0.92
+        ],
+        [
+          -0.34,
+          0.34
+        ]
+      ]
+    }
+  },
+  "top": {
+    "before": {
+      "intersection": 114917,
+      "union": 115463,
+      "iou": 0.9952712124230273
+    },
+    "after": {
+      "intersection": 114819,
+      "union": 115380,
+      "iou": 0.9951378055122205
+    },
+    "glassBefore": {
+      "intersection": 3967,
+      "union": 8672,
+      "iou": 0.4574492619926199
+    },
+    "glassAfter": {
+      "intersection": 5029,
+      "union": 6400,
+      "iou": 0.78578125
+    },
+    "camera": {
+      "name": "top",
+      "yaw": 0,
+      "pitch": 1.5707963267948966,
+      "scale": 500,
+      "center": [
+        2.62,
+        0.57,
+        0
+      ],
+      "box": [
+        [
+          2.12,
+          3.095
+        ],
+        [
+          0.24,
+          0.92
+        ],
+        [
+          -0.34,
+          0.34
+        ]
+      ]
+    }
+  },
+  "oblique": {
+    "before": {
+      "intersection": 120033,
+      "union": 123073,
+      "iou": 0.9752992126624036
+    },
+    "after": {
+      "intersection": 120918,
+      "union": 122939,
+      "iou": 0.9835609529929478
+    },
+    "glassBefore": {
+      "intersection": 3081,
+      "union": 7249,
+      "iou": 0.4250241412608636
+    },
+    "glassAfter": {
+      "intersection": 5212,
+      "union": 5803,
+      "iou": 0.8981561261416509
+    },
+    "camera": {
+      "name": "oblique",
+      "yaw": 0.65,
+      "pitch": 0.12,
+      "scale": 500,
+      "center": [
+        2.62,
+        0.57,
+        0
+      ],
+      "box": [
+        [
+          2.12,
+          3.095
+        ],
+        [
+          0.24,
+          0.92
+        ],
+        [
+          -0.34,
+          0.34
+        ]
+      ]
+    }
+  }
+}

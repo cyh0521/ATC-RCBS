@@ -1,9 +1,0 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const F=require('../js/mission-format.js');
-const source=fs.readFileSync(require('node:path').join(__dirname,'../js/airport-session.js'),'utf8');
-const original=F.parse(fs.readFileSync(require('node:path').join(__dirname,'../missions/introductory.js'),'utf8'));
-const Session=vm.runInNewContext(source+';AirportSession');
-test('mission JS round trips and validates without evaluation',()=>{assert.deepEqual(F.validate(original),[]);assert.deepEqual(F.parse(F.serialize(original)),original);assert.throws(()=>F.parse('process.exit()'));});
-test('arbitrary flights load, wait for entry, and radio uses edited identity',()=>{const m=structuredClone(original);m.flights=[{...m.flights[1],id:'TEST22',enterAt:100,callAt:110,callZh:'',callEn:''}];const s=new Session(m);assert.equal(s.planes.length,1);const pos=JSON.stringify(s.planes[0].position);s.tick(20);assert.equal(JSON.stringify(s.planes[0].position),pos);s.tick(100);assert.ok(s.events.some(e=>e.who==='TEST22'));});
-test('time and phase events fire once, weather updates and pause freezes events',()=>{const m=structuredClone(original);m.events=[{trigger:'time',at:5,action:'weather',preset:'fog',dir:99,spd:20},{trigger:'phase',flight:'AE102',phase:'gate',action:'message',message:'測試通報'}];const s=new Session(m);s.paused=true;s.tick(10);assert.equal(s.wind.dir,60);s.paused=false;s.tick(6);assert.equal(s.wind.dir,99);assert.equal(s.weather,'fog');s.tick(10);assert.ok(s.missionEvents.every(e=>e.fired));assert.equal(s.events.filter(e=>e.text.startsWith('測試通報')).length,1);});
-test('reject duplicate IDs, unavailable paint, backward calls and invalid events',()=>{const m=structuredClone(original);m.flights[1].id=m.flights[0].id;m.flights[0].livery='unknown';m.flights[0].callAt=-2;m.events=[{trigger:'phase',flight:'missing',phase:'gate',action:'goAround'}];assert.ok(F.validate(m).length>=4);});

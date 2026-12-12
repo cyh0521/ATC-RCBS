@@ -98,11 +98,41 @@ function previewLegsFor(f,key){
 function ping(freq,dur=.07,vol=.04){
  if(!soundOn)return;
  try{
-  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  audioCtx=globalThis.AirportAudio?.getContext?.()||audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
   const o=audioCtx.createOscillator(),g=audioCtx.createGain();
   o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(vol,audioCtx.currentTime);
   g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+dur);
   o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+ }catch{}
+}
+function playStripSlideSound(kind='in'){
+ if(!soundOn)return;
+ try{
+  audioCtx=globalThis.AirportAudio?.getContext?.()||audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
+  const t=audioCtx.currentTime;
+  const dur=kind==='shift'?.26:.32;
+  const bufSize=Math.max(1,Math.floor(audioCtx.sampleRate*dur));
+  const buf=audioCtx.createBuffer(1,bufSize,audioCtx.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<bufSize;i++)data[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/bufSize);
+  const noise=audioCtx.createBufferSource();noise.buffer=buf;
+  const flt=audioCtx.createBiquadFilter();flt.type='bandpass';flt.Q.value=1.8;
+  const ng=audioCtx.createGain();
+  if(kind==='in'){flt.frequency.setValueAtTime(650,t);flt.frequency.exponentialRampToValueAtTime(1250,t+dur);}
+  else if(kind==='out'){flt.frequency.setValueAtTime(1100,t);flt.frequency.exponentialRampToValueAtTime(480,t+dur);}
+  else{flt.frequency.setValueAtTime(420,t);flt.frequency.exponentialRampToValueAtTime(620,t+dur);}
+  ng.gain.setValueAtTime(.0001,t);ng.gain.linearRampToValueAtTime(kind==='shift'?.028:.035,t+.05);ng.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  noise.connect(flt);flt.connect(ng);ng.connect(audioCtx.destination);
+  noise.start(t);noise.stop(t+dur);
+  const o=audioCtx.createOscillator(),og=audioCtx.createGain();
+  o.type='triangle';
+  if(kind==='in'){o.frequency.setValueAtTime(440,t);o.frequency.exponentialRampToValueAtTime(660,t+.14);}
+  else if(kind==='out'){o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(310,t+.16);}
+  else{o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(240,t+.12);}
+  og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(.022,t+.02);og.gain.exponentialRampToValueAtTime(.0001,t+.18);
+  o.connect(og);og.connect(audioCtx.destination);o.start(t);o.stop(t+.19);
  }catch{}
 }
 function changed(key,value){if(uiCache.get(key)===value)return false;uiCache.set(key,value);return true}
@@ -133,6 +163,7 @@ function nextInstruction(f){
  return {pushback:'正在後推至 N 滑行道，完成後請求滑行。',taxi:'滑行許可止於 '+(f.holdName||'D')+' 外；抵達後才可協調移交。',approach:f.land?'已核發落地許可。':'進場中，通過 '+(f.rwy==='24'?'INDOK':'SKIRT')+' 後開放移交塔臺。',backtrack:'正在滑行至 '+(f.rwy||'06')+' 跑道頭，迴轉對正後待命起飛。',turn:'正在對正 '+(f.rwy||'06')+' 跑道頭，對正後請核發起飛許可。',takeoff:'離地後請移交高雄近場。',roll:'落地滑跑，預計由 '+f.exitName+' 脫離。',exit:'機尾通過等待位置後才釋放跑道。',parking:'依指定路線滑回機位。',missed:'近場重新排序中。',departed:'離場任務完成。',parked:'抵達任務完成。'}[f.phase]||'依最後許可執行。';
 }
 function restartSession(){
+ globalThis.AirportAudio?.reset();
  game=new AirportSession();
  game.setLang(atcLang);
  if(game.events[0]?.who==='ATIS')game.events[0].text=game.lastAtisText;
@@ -170,7 +201,7 @@ function initConsole(){
   (get(isDepFlight(f)?'roster-dep':'roster-arr')||get('roster'))?.append(b);
  });
  if(get('briefing-modal')?.classList.contains('show'))game.paused=true;
- get('start-shift')?.addEventListener('click',()=>{get('briefing-modal')?.classList.remove('show');game.paused=false;previous=null;ping(660,.07);render()});
+ get('start-shift')?.addEventListener('click',()=>{get('briefing-modal')?.classList.remove('show');game.paused=false;previous=null;globalThis.AirportAudio?.unlock();ping(660,.07);render()});
  get('res-again')?.addEventListener('click',restartSession);
  get('weather')?.addEventListener('change',e=>{game.setWeather(e.target.value);render()});
  get('atis-btn')?.addEventListener('click',()=>{
@@ -197,7 +228,7 @@ function initConsole(){
  get('tools-close')?.addEventListener('click',closeTools);
  toolsModal?.addEventListener('click',e=>{if(e.target===toolsModal)closeTools();});
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTools();get('radar-modal')?.classList.remove('show');}});
- if(get('sound'))get('sound').onclick=()=>{soundOn=!soundOn;get('sound').setAttribute('aria-pressed',soundOn);get('sound').textContent=soundOn?'音效開':'靜音';if(soundOn)ping(660,.06)};
+ if(get('sound'))get('sound').onclick=()=>{soundOn=!soundOn;globalThis.AirportAudio?.setEnabled(soundOn);get('sound').setAttribute('aria-pressed',soundOn);get('sound').textContent=soundOn?'音效開':'靜音';if(soundOn)ping(660,.06)};
  const setAtcLang=lang=>{
   atcLang=lang==='en'?'en':'zh';
   get('lang-zh')?.setAttribute('aria-pressed',atcLang==='zh');
@@ -335,26 +366,57 @@ function updateRadarTip(){
   }
   return {pct:p.phase==='departed'||p.phase==='parked'?100:0,cls:'ok'};
  }
+ function snapshotStripTops(exclude){
+  const tops=new Map();
+  document.querySelectorAll('.strip-dock .strip-hdr, .strip-dock .strip').forEach(el=>{
+   if(el===exclude||el.style.display==='none')return;
+   const r=el.getBoundingClientRect();
+   if(r.height>0)tops.set(el,r.top);
+  });
+  return tops;
+ }
+ function animateStripFlip(beforeTops,duration=240){
+  let moved=false;
+  beforeTops.forEach((firstTop,el)=>{
+   if(el.style.display==='none')return;
+   const lastTop=el.getBoundingClientRect().top;
+   const dy=firstTop-lastTop;
+   if(Math.abs(dy)>0.5){
+    moved=true;
+    el.animate?.([{transform:`translateY(${dy}px)`},{transform:'translateY(0)'}],{duration,easing:'cubic-bezier(.22,1,.36,1)'});
+   }
+  });
+  return moved;
+ }
  function updateConsole(){
   const f=game.planes[game.selected];
   if(f){
    game.seat=destinationFor(f);
   }
-  let visDep=0,visArr=0;
+  let visDep=0,visArr=0,beforeTops=null;
+  const enteringStrips=[];
   game.planes.forEach((p,i)=>{
    const b=get('strip-'+i);
    if(!b)return;
    if(p.spawnAt&&p.spawnAt>game.time){b.style.display='none';return;}
    const isDep=isDepFlight(p);
    const targetList=get(isDep?'roster-dep':'roster-arr');
-   if(targetList&&b.parentElement!==targetList)targetList.append(b);
-   const retired=p.completedAt!==undefined&&(p.phase==='departed'||p.phase==='parked')&&game.time-p.completedAt>=10;
+   const retired=p.completedAt!==undefined&&(p.phase==='departed'||p.phase==='parked')&&game.time-p.completedAt>=15;
    if(retired){
     if(!b.dataset.retired){
      b.dataset.retired='1';
      b.classList.add('retiring');
-     setTimeout(()=>{if(b.dataset.retired==='1')b.style.display='none'},360);
+     playStripSlideSound('out');
+     setTimeout(()=>{
+      if(b.dataset.retired!=='1')return;
+      const tops=snapshotStripTops(b);
+      b.style.display='none';
+      const col=b.closest('.strip-col'),list=b.parentElement;
+      if(col&&list&&[...list.children].every(c=>c.style.display==='none'))col.style.display='none';
+      if(animateStripFlip(tops,650))playStripSlideSound('shift');
+     },750);
     }
+    if(b.style.display!=='none'){if(isDep)visDep++;else visArr++;}
     return;
    }
    const notYet=!p.reported&&p.firstCallAt!==undefined&&game.time<p.firstCallAt-10;
@@ -363,11 +425,14 @@ function updateRadarTip(){
     return;
    }
    if(isDep)visDep++;else visArr++;
-   b.classList.remove('retiring');b.dataset.retired='';b.style.display='';
-   if(!b.dataset.shown){
-    b.dataset.shown='1';
-    b.animate?.([{opacity:0,transform:'translateX(-28px)'},{opacity:1,transform:'translateX(0)'}],{duration:350,easing:'cubic-bezier(.22,1,.36,1)'});
+   const isEntering=!b.dataset.shown||(targetList&&b.parentElement!==targetList);
+   if(isEntering){
+    if(!beforeTops)beforeTops=snapshotStripTops();
+    if(targetList)targetList.append(b);
+    enteringStrips.push(b);
    }
+   b.classList.remove('retiring');b.dataset.retired='';b.style.display='';
+   if(!b.dataset.shown)b.dataset.shown='1';
    const phaseText=p.held?'原地等待':p.phase==='exit'?'由 '+p.exitName+' 脫離':p.phase==='holding'?(p.holdFix||'SPICA')+' '+(p.holdAltFt||(p.holdFix==='SANDY'?3000:4000))+'\'':phaseLabel(p);
    const tx=p.busy>game.time;
    const seatText=tx?'通話':p.handoff?(p.owner+'→'+p.handoff.to):p.owner;
@@ -391,6 +456,16 @@ function updateRadarTip(){
   const depCol=get('roster-dep')?.closest('.strip-col'),arrCol=get('roster-arr')?.closest('.strip-col');
   if(depCol)depCol.style.display=visDep?'':'none';
   if(arrCol)arrCol.style.display=visArr?'':'none';
+  if(beforeTops){
+   const moved=animateStripFlip(beforeTops,650);
+   if(moved)playStripSlideSound('shift');
+   const delay=moved?580:0;
+   for(const b of enteringStrips){
+    b.animate?.([{opacity:0,transform:'translateX(-28px)'},{opacity:1,transform:'translateX(0)'}],{duration:700,delay,fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'});
+   }
+   if(delay)setTimeout(()=>playStripSlideSound('in'),delay);
+   else playStripSlideSound('in');
+  }
   const inbound=game.planes.find(p=>p.phase==='approach')||game.planes[1], eta=inbound.phase==='approach'?Math.ceil(game.eta(inbound)):null;
   get('clock').textContent=wallClock(game.time);
   const wind=game.wind||{dir:60,spd:12};
@@ -553,7 +628,7 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem}){
    const [px0,py0,pz0]=p.position;
    if(px0<-200||px0>1900||py0<100||py0>720)return;
    const [x,y]=sp([px0,py0]);
-   const altFt=Math.max(0,Math.round(pz0*sceneFeet/50)*50);
+   const altFt=Math.max(0,Math.round(pz0*sceneFeet/100)*100);
    const code=String(Math.max(0,Math.round(pz0*sceneFeet/100))).padStart(3,'0');
    hitsOut.push({x,y,i,altFt,code});
    smrPlanes.push({p,i,x,y,vx:Math.cos(p.heading),vy:Math.sin(p.heading)});
@@ -743,7 +818,7 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem})
    if(!['arrival','holding','approach','missed','air'].includes(p.phase)&&!(p.phase==='departed'&&p.path.length))return;
    const pos=radarPoint(...p.position),[x,y]=px(pos);
    if(x<0||x>w||y<0||y>h)return;
-   const altFt=Math.max(0,Math.round(p.position[2]*sceneFeet/50)*50);
+   const altFt=Math.max(0,Math.round(p.position[2]*sceneFeet/100)*100);
    const code=String(Math.max(0,Math.round(p.position[2]*sceneFeet/100))).padStart(3,'0');
    if(p.phase!=='departed')hitsOut.push({x,y,i,altFt,code});
    let vx=0,vy=0;

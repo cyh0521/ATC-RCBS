@@ -1,0 +1,38 @@
+<meta charset="utf-8"><style>body{font:16px system-ui;max-width:1400px;margin:32px auto;color:#203043}p{line-height:1.7}img{max-width:100%}td,th{border:1px solid #bbc8d4;padding:8px}table{border-collapse:collapse}</style><title>A321 v2 固定翼根曲面誤差</title><h1>固定翼根 · 獨立曲面誤差報告</h1><p>2026-12-12。沿用前三輪固定對齊，沒有重新縮放 GLB。單位為遊戲座標，非毫米。正側翼根 Z=.34..80，弦向 .03..65，Y=.32..58。參考 GLB mesh26/27 以垂直外表面判定排除內層；裁切三角形後面積加權取樣，各方向最多 20,000 點再依弦向篩選，使用精確點至三角形 BVH 距離。雙向獨立取樣；不是全機精度指標，也不是獨立來源測試。</p><table><tr><th>方向</th><th>平均 前→後</th><th>P95 前→後</th><th>取樣最大 前→後</th></tr><tr><td>GLB→模型</td><td>0.018487 → 0.008853</td><td>0.035174 → 0.024685</td><td>0.042151 → 0.035958</td></tr><tr><td>模型→GLB</td><td>0.018106 → 0.008825</td><td>0.034624 → 0.023644</td><td>0.041501 → 0.034226</td></tr></table><p>原始取樣數與數值：<a href="validation.json">validation.json</a>。左右翼共用鏡像控制，模型兩側均檢查固定部件範圍；數值取樣僅在正側，不將鏡像資料冒充額外獨立樣本。</p><h2>未解項目與範圍</h2><p>修正從 Z=.34 至 .40 漸入、.50 至 .80 漸出；弦向 .55 至 .75 漸出，鉸鏈及活動面完全沿用前一輪。因此保護邊界仍有外型殘差。這輪沒有完成機身與機翼的封閉拓撲合併，也未證明全動作包絡無碰撞；原輪艙負間距仍保留追蹤。垂直包絡分類是幾何啟發式，不是 GLB 語意認證。</p><h2>輪廓投影（局部固定翼面裁切）</h2><pre>{
+  "top": {
+    "before": {
+      "intersection": 97264,
+      "union": 128399,
+      "iou": 0.7575136878013069
+    },
+    "after": {
+      "intersection": 97268,
+      "union": 128257,
+      "iou": 0.7583835580124282
+    }
+  },
+  "oblique": {
+    "before": {
+      "intersection": 34240,
+      "union": 49050,
+      "iou": 0.6980632008154944
+    },
+    "after": {
+      "intersection": 33939,
+      "union": 47849,
+      "iou": 0.7092938201425317
+    }
+  },
+  "bottom": {
+    "before": {
+      "intersection": 67661,
+      "union": 92499,
+      "iou": 0.7314781781424664
+    },
+    "after": {
+      "intersection": 68455,
+      "union": 92389,
+      "iou": 0.7409431858771066
+    }
+  }
+}</pre><p>輪廓 IoU 受裁切與保護帶影響，所有視角的變化均列出，不作為整體品質唯一依據。</p><p><a href="root-controls.json">逐站原始量測與控制</a> · <a href="comparison.json.gz">量測曲面</a> · <a href="sections.json">截面線段</a> · <a href="runtime-validation.json">runtime 一致性</a> · <a href="webgl-validation.json">WebGL 測試</a></p>

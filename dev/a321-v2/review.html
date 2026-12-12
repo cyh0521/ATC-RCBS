@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>A321 v2 review</title>
+<style>body{font:16px system-ui;margin:16px;background:#edf2f7;color:#172a3b}h1{font-size:24px}section{display:grid;grid-template-columns:1fr 1fr;gap:12px}canvas{width:720px;height:360px;background:#dce8f0;display:block}h2{font-size:17px;margin:8px}article{background:white;border:1px solid #ccd7e0}#status{white-space:pre-wrap}p{max-width:1400px}</style>
+<h1>A321-200 原版／v2 · 遊戲 WebGL 渲染比較</h1><p>以目前作用中的 v2 模組比較短艙；同鏡頭、同光照。各輪精修範圍與保存畫面請查看對應成果報告。</p><div id="status">Rendering…</div><section id="grid"></section>
+<script>globalThis.ATC_MISSION={flights:[{id:'OLD',model:'A321-200',livery:'eva'},{id:'V2',model:'A321-200 v2',livery:'eva'}]};</script>
+<script src="../../vendor/three.min.js"></script><script src="../../js/airport-lighting.js"></script><script src="../../js/aircraft/a321-v2.js"></script><script src="../../fleet-viewer/assets/geometry-core.js"></script>
+<script>
+try{
+ for(const f of flights)f.mesh=aircraft(f);
+ const canvas=document.createElement('canvas'),draw=createAirportRenderer(canvas);if(!draw)throw Error('WebGL renderer unavailable');
+ const tests=[],views=[['全機斜前',[0,.55,0],.82,.28,87],['右短艙側面',[.54,.33,.917],0,0,710],['右短艙正面',[.55,.32,.917],Math.PI/2,0,760],['右短艙斜前',[.55,.33,.917],1.05,.22,620]];
+ for(const [label,center,yaw,pitch,scale] of views)for(const f of flights){const article=document.createElement('article'),h=document.createElement('h2'),img=document.createElement('img');h.textContent=f.model+' · '+label;article.append(h,img);document.getElementById('grid').append(article);draw([{mesh:f.cleanMesh,gears:f.gears,rotors:f.rotors,surfaces:f.surfaces,x:0,y:20,z:0,gear:1,engineRpm:0,surfaceAngles:{flap:0,aileron:0,elevator:0,rudder:0}}],{x:center[0],y:20+center[1],z:center[2],yaw,pitch,perspective:false,clay:true},720,360,scale,1,0,'morning');img.src=canvas.toDataURL();img.style='width:720px;height:360px;display:block;background:#dce8f0';tests.push({model:f.model,view:label,rendered:true});}
+ // Exercise the actual renderer with retraction and moving surfaces on a separate canvas.
+ const f=flights[1];for(const [gear,angle] of [[0,-.3],[.5,0],[1,.3]])draw([{mesh:gear===0?f.stowedExterior:f.cleanMesh,gears:gear===0?[]:f.gears,rotors:f.rotors,surfaces:f.surfaces,x:0,y:20,z:0,gear,engineRpm:1,surfaceAngles:{flap:Math.abs(angle),elevator:angle,rudder:angle,aileron:angle}}],{x:0,y:20.55,z:0,yaw:.82,pitch:.28,perspective:false,clay:true},320,180,45,1,1.3,'morning');
+ window.auditResult={passed:true,views:tests,animatedRenderPoses:3};document.getElementById('status').textContent='PASS · 8 comparison views + 3 animated render poses';
+}catch(e){window.auditResult={passed:false,error:e.stack};document.getElementById('status').textContent='FAIL '+e.stack;}
+if(location.protocol==='http:')fetch('/__a321_audit',{method:'POST',body:JSON.stringify(window.auditResult)});
+</script></html>

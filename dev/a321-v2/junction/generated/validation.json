@@ -1,0 +1,58 @@
+{
+  "passed": true,
+  "moduleSha256": "a00a43cc0fce6e65ae763fee8c64cef1d8e56260ccffbb93972a8d049ca9484e",
+  "referenceSha256": "1665494e63c366759d80e35aa4d583f45f77ee0147a2dc49f4065130ae357983",
+  "originalUnchanged": true,
+  "gearsDoorsHingesSurfacesRotorsUnchanged": true,
+  "bodyNoseEnginesAndOutsideRootUnchanged": true,
+  "fixedRootPolygons": {
+    "before": 172,
+    "after": 876
+  },
+  "triangles": {
+    "before": 35382,
+    "after": 36790
+  },
+  "degenerate": {
+    "before": 124,
+    "after": 112
+  },
+  "metrics": {
+    "referenceToBefore": {
+      "samples": 16000,
+      "mean": 0.00918254515716176,
+      "p95": 0.029884578532591938,
+      "max": 0.044063975561086904
+    },
+    "referenceToAfter": {
+      "samples": 16000,
+      "mean": 0.0030265316941335755,
+      "p95": 0.016106036516920056,
+      "max": 0.03990521338785866
+    },
+    "beforeToReference": {
+      "samples": 16000,
+      "mean": 0.008768343966413033,
+      "p95": 0.029023396488638345,
+      "max": 0.0628116195902173
+    },
+    "afterToReference": {
+      "samples": 16000,
+      "mean": 0.002911520157449029,
+      "p95": 0.014628931517830386,
+      "max": 0.0485240780849463
+    }
+  },
+  "classification": {
+    "beforeAccepted": 315,
+    "afterAccepted": 511,
+    "referenceAccepted": 851,
+    "referenceExcluded": 591
+  },
+  "method": "Fixed alignment, positive wing/body union X=.06..70, Z=.25..48, Y=.24..85. Reference meshes20/21/26/27, model body and fixed wing. Exact box clipping then same vertical union outer-mask for both models and GLB. 16000 area-weighted probes per direction, exact point-triangle BVH distance. Same-source held-out probes; geometric mask, not semantic certification.",
+  "limits": [
+    "Curved intersection remains an overlapping procedural union, not a welded manifold.",
+    "Fixed wing only; existing body protection, hinges and all moving surfaces unchanged.",
+    "No full swept-volume collision or hardware FPS certification."
+  ]
+}

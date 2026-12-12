@@ -1,0 +1,616 @@
+{
+  "method": "Positive-side X section body/wing upper or lower height crossing, scan Z=.24..34 step .0005, bisect crossing, secant tangent slopes h=.0001. Last crossing retained if multiple; missing crossings reported, never filled. Angles are section tangents, not full 3D dihedral or global watertightness proof.",
+  "rows": [
+    {
+      "x": 0.1,
+      "upper": true,
+      "before": {
+        "x": 0.1,
+        "upper": true,
+        "found": false
+      },
+      "after": {
+        "x": 0.1,
+        "upper": true,
+        "found": false
+      }
+    },
+    {
+      "x": 0.1,
+      "upper": false,
+      "before": {
+        "x": 0.1,
+        "upper": false,
+        "found": true,
+        "z": 0.29736171426454544,
+        "bodyY": 0.37630925479334876,
+        "wingY": 0.4084384471548178,
+        "separation": 0.03212919236146905,
+        "bodySlope": 1058.0193984900438,
+        "wingSlope": 0.02723361516882017,
+        "sectionTangentAngleDegrees": 88.38586058642218
+      },
+      "after": {
+        "x": 0.1,
+        "upper": false,
+        "found": true,
+        "z": 0.29736171426454544,
+        "bodyY": 0.37630925479334876,
+        "wingY": 0.3911420142848463,
+        "separation": 0.014832759491497538,
+        "bodySlope": 1058.0193984900438,
+        "wingSlope": 1.8066462380617043,
+        "sectionTangentAngleDegrees": 28.910891423325907
+      }
+    },
+    {
+      "x": 0.15,
+      "upper": true,
+      "before": {
+        "x": 0.15,
+        "upper": true,
+        "found": true,
+        "z": 0.2966238340000053,
+        "bodyY": 0.5083732698381337,
+        "wingY": 0.5133333803683959,
+        "separation": 0.004960110530262241,
+        "bodySlope": -354.1965754423393,
+        "wingSlope": -0.047669260207494624,
+        "sectionTangentAngleDegrees": 87.10905632428555
+      },
+      "after": {
+        "x": 0.15,
+        "upper": true,
+        "found": true,
+        "z": 0.2966238340000053,
+        "bodyY": 0.5083732698381337,
+        "wingY": 0.55018385833949,
+        "separation": 0.04181058850135633,
+        "bodySlope": -354.1965754423393,
+        "wingSlope": -12.71966236493227,
+        "sectionTangentAngleDegrees": 4.333496215956144
+      }
+    },
+    {
+      "x": 0.15,
+      "upper": false,
+      "before": {
+        "x": 0.15,
+        "upper": false,
+        "found": false
+      },
+      "after": {
+        "x": 0.15,
+        "upper": false,
+        "found": true,
+        "z": 0.3049964467526662,
+        "bodyY": 0.3731658182207764,
+        "wingY": 0.3731658182209508,
+        "separation": 1.744160371686121e-13,
+        "bodySlope": 34.63940639016699,
+        "wingSlope": 0.12846726719417667,
+        "sectionTangentAngleDegrees": 81.02586009884382
+      }
+    },
+    {
+      "x": 0.2,
+      "upper": true,
+      "before": {
+        "x": 0.2,
+        "upper": true,
+        "found": true,
+        "z": 0.2970428219911046,
+        "bodyY": 0.5750000000001304,
+        "wingY": 0.5178016128052774,
+        "separation": 0.05719838719485304,
+        "bodySlope": -369.9230489683708,
+        "wingSlope": -0.037645047514245356,
+        "sectionTangentAngleDegrees": 87.68923038349804
+      },
+      "after": {
+        "x": 0.2,
+        "upper": true,
+        "found": true,
+        "z": 0.2970428219911046,
+        "bodyY": 0.5750000000001304,
+        "wingY": 0.5469991619752274,
+        "separation": 0.028000838024903052,
+        "bodySlope": -369.9230489683708,
+        "wingSlope": -12.724204953286632,
+        "sectionTangentAngleDegrees": 4.3387749010028065
+      }
+    },
+    {
+      "x": 0.2,
+      "upper": false,
+      "before": {
+        "x": 0.2,
+        "upper": false,
+        "found": true,
+        "z": 0.30529932406391175,
+        "bodyY": 0.39767774845664233,
+        "wingY": 0.3976777484568627,
+        "separation": 2.2037927038809357e-13,
+        "bodySlope": 42.01561778380186,
+        "wingSlope": -0.002644788912598006,
+        "sectionTangentAngleDegrees": 88.78811415671133
+      },
+      "after": {
+        "x": 0.2,
+        "upper": false,
+        "found": true,
+        "z": 0.30159025838583325,
+        "bodyY": 0.3580982566198613,
+        "wingY": 0.35809825661984274,
+        "separation": 1.8540724511240114e-14,
+        "bodySlope": 4.250561830374533,
+        "wingSlope": 0.08786366576279958,
+        "sectionTangentAngleDegrees": 71.73984641615732
+      }
+    },
+    {
+      "x": 0.25,
+      "upper": true,
+      "before": {
+        "x": 0.25,
+        "upper": true,
+        "found": true,
+        "z": 0.2974975139999951,
+        "bodyY": 0.5750000000001156,
+        "wingY": 0.5231846612389537,
+        "separation": 0.051815338761161955,
+        "bodySlope": -383.604527033784,
+        "wingSlope": -0.04978068118999257,
+        "sectionTangentAngleDegrees": 87.00076837127065
+      },
+      "after": {
+        "x": 0.25,
+        "upper": true,
+        "found": true,
+        "z": 0.2974975139999951,
+        "bodyY": 0.5750000000001156,
+        "wingY": 0.5446677544387307,
+        "separation": 0.03033224556138492,
+        "bodySlope": -383.604527033784,
+        "wingSlope": -12.36285987523955,
+        "sectionTangentAngleDegrees": 4.475079258233289
+      }
+    },
+    {
+      "x": 0.25,
+      "upper": false,
+      "before": {
+        "x": 0.25,
+        "upper": false,
+        "found": true,
+        "z": 0.30495908183887516,
+        "bodyY": 0.3941309050749917,
+        "wingY": 0.39413090507486387,
+        "separation": 1.2784218128558678e-13,
+        "bodySlope": 40.0464777585327,
+        "wingSlope": -0.002728731415546637,
+        "sectionTangentAngleDegrees": 88.7259096146372
+      },
+      "after": {
+        "x": 0.25,
+        "upper": false,
+        "found": true,
+        "z": 0.3011906579664864,
+        "bodyY": 0.35798125229378636,
+        "wingY": 0.35798125229376454,
+        "separation": 2.1815882433884326e-14,
+        "bodySlope": 4.250561830374533,
+        "wingSlope": 0.08786366576279958,
+        "sectionTangentAngleDegrees": 71.73984641615732
+      }
+    },
+    {
+      "x": 0.3,
+      "upper": true,
+      "before": {
+        "x": 0.3,
+        "upper": true,
+        "found": true,
+        "z": 0.29765460450000675,
+        "bodyY": 0.5045998417202463,
+        "wingY": 0.5274635246821685,
+        "separation": 0.022863682961922205,
+        "bodySlope": -373.13141163629325,
+        "wingSlope": -0.05677012885618726,
+        "sectionTangentAngleDegrees": 86.59724525758072
+      },
+      "after": {
+        "x": 0.3,
+        "upper": true,
+        "found": true,
+        "z": 0.29765460450000675,
+        "bodyY": 0.5045998417202463,
+        "wingY": 0.5451012274632969,
+        "separation": 0.04050138574305062,
+        "bodySlope": -373.13141163629325,
+        "wingSlope": -11.731221474119424,
+        "sectionTangentAngleDegrees": 4.718710238364304
+      }
+    },
+    {
+      "x": 0.3,
+      "upper": false,
+      "before": {
+        "x": 0.3,
+        "upper": false,
+        "found": true,
+        "z": 0.30488708144760296,
+        "bodyY": 0.39178303743684006,
+        "wingY": 0.39178303743682485,
+        "separation": 1.5210055437364645e-14,
+        "bodySlope": 36.323692480926816,
+        "wingSlope": 0.00647495514233265,
+        "sectionTangentAngleDegrees": 88.05204929829773
+      },
+      "after": {
+        "x": 0.3,
+        "upper": false,
+        "found": true,
+        "z": 0.30159221405737485,
+        "bodyY": 0.3600317329177089,
+        "wingY": 0.3600317329177075,
+        "separation": 1.3877787807814457e-15,
+        "bodySlope": 4.151463962184798,
+        "wingSlope": -0.4037035148560242,
+        "sectionTangentAngleDegrees": 98.44076545731816
+      }
+    },
+    {
+      "x": 0.35,
+      "upper": true,
+      "before": {
+        "x": 0.35,
+        "upper": true,
+        "found": true,
+        "z": 0.297811695000004,
+        "bodyY": 0.5070754919709131,
+        "wingY": 0.5308736429821611,
+        "separation": 0.023798151011248048,
+        "bodySlope": -358.93234502275106,
+        "wingSlope": -0.07276041168791103,
+        "sectionTangentAngleDegrees": 85.67884103701347
+      },
+      "after": {
+        "x": 0.35,
+        "upper": true,
+        "found": true,
+        "z": 0.297811695000004,
+        "bodyY": 0.5070754919709131,
+        "wingY": 0.5461085493683522,
+        "separation": 0.03903305739743912,
+        "bodySlope": -358.93234502275106,
+        "wingSlope": -11.760612643717527,
+        "sectionTangentAngleDegrees": 4.700517849866382
+      }
+    },
+    {
+      "x": 0.35,
+      "upper": false,
+      "before": {
+        "x": 0.35,
+        "upper": false,
+        "found": true,
+        "z": 0.30490875858558136,
+        "bodyY": 0.38931669398236857,
+        "wingY": 0.38931669398257757,
+        "separation": 2.0899948438568572e-13,
+        "bodySlope": 32.79819473534118,
+        "wingSlope": 0.02034054380040118,
+        "sectionTangentAngleDegrees": 87.08835569555184
+      },
+      "after": {
+        "x": 0.35,
+        "upper": false,
+        "found": true,
+        "z": 0.3021345455499613,
+        "bodyY": 0.36234892772469257,
+        "wingY": 0.36234892772466876,
+        "separation": 2.3814283878209608e-14,
+        "bodySlope": 4.151463962185075,
+        "wingSlope": -0.4342903343357296,
+        "sectionTangentAngleDegrees": 99.93150281938632
+      }
+    },
+    {
+      "x": 0.4,
+      "upper": true,
+      "before": {
+        "x": 0.4,
+        "upper": true,
+        "found": true,
+        "z": 0.2979059713297247,
+        "bodyY": 0.533084803968903,
+        "wingY": 0.5330848039686749,
+        "separation": 2.2815083156046967e-13,
+        "bodySlope": -310.42074691443486,
+        "wingSlope": -0.06280288232685116,
+        "sectionTangentAngleDegrees": 86.22180565406192
+      },
+      "after": {
+        "x": 0.4,
+        "upper": true,
+        "found": true,
+        "z": 0.2978992811549323,
+        "bodyY": 0.5335929223869819,
+        "wingY": 0.5484628390374818,
+        "separation": 0.01486991665049997,
+        "bodySlope": -310.5843320477852,
+        "wingSlope": -11.151786818074937,
+        "sectionTangentAngleDegrees": 4.939629837795398
+      }
+    },
+    {
+      "x": 0.4,
+      "upper": false,
+      "before": {
+        "x": 0.4,
+        "upper": false,
+        "found": true,
+        "z": 0.3053870744100205,
+        "bodyY": 0.3874234369865819,
+        "wingY": 0.3874234369867569,
+        "separation": 1.7502665983215593e-13,
+        "bodySlope": 32.79819473534118,
+        "wingSlope": 0.02152655824511074,
+        "sectionTangentAngleDegrees": 87.02043184652804
+      },
+      "after": {
+        "x": 0.4,
+        "upper": false,
+        "found": true,
+        "z": 0.30137267923323824,
+        "bodyY": 0.3577058128203122,
+        "wingY": 0.35770581282031416,
+        "separation": 1.942890293094024e-15,
+        "bodySlope": 3.8528644824323277,
+        "wingSlope": 0.1229262303265033,
+        "sectionTangentAngleDegrees": 68.4420935332426
+      }
+    },
+    {
+      "x": 0.45,
+      "upper": true,
+      "before": {
+        "x": 0.45,
+        "upper": true,
+        "found": true,
+        "z": 0.29815126753258664,
+        "bodyY": 0.5331646671232196,
+        "wingY": 0.5331646671237248,
+        "separation": 5.051514762044462e-13,
+        "bodySlope": -75.9499465780189,
+        "wingSlope": -0.06656373521041203,
+        "sectionTangentAngleDegrees": 85.43745156289798
+      },
+      "after": {
+        "x": 0.45,
+        "upper": true,
+        "found": true,
+        "z": 0.2979691284144574,
+        "bodyY": 0.5502243167724465,
+        "wingY": 0.5502243167716089,
+        "separation": 8.376632720796806e-13,
+        "bodySlope": -178.32201248120683,
+        "wingSlope": -10.629558321757493,
+        "sectionTangentAngleDegrees": 5.053111441171892
+      }
+    },
+    {
+      "x": 0.45,
+      "upper": false,
+      "before": {
+        "x": 0.45,
+        "upper": false,
+        "found": true,
+        "z": 0.30608228554389644,
+        "bodyY": 0.38649015137244325,
+        "wingY": 0.3864901513725287,
+        "separation": 8.54316617449058e-14,
+        "bodySlope": 23.50529696761111,
+        "wingSlope": 0.03500806830231129,
+        "sectionTangentAngleDegrees": 85.55890444929268
+      },
+      "after": {
+        "x": 0.45,
+        "upper": false,
+        "found": true,
+        "z": 0.30157350812012,
+        "bodyY": 0.3561045042444337,
+        "wingY": 0.35610450424442275,
+        "separation": 1.0935696792557792e-14,
+        "bodySlope": 3.8528644824323277,
+        "wingSlope": 1.5999804388600047,
+        "sectionTangentAngleDegrees": 17.455787934632205
+      }
+    },
+    {
+      "x": 0.5,
+      "upper": true,
+      "before": {
+        "x": 0.5,
+        "upper": true,
+        "found": true,
+        "z": 0.2985973490817487,
+        "bodyY": 0.5316583636838362,
+        "wingY": 0.5316583636838633,
+        "separation": 2.708944180085382e-14,
+        "bodySlope": -48.30070615010895,
+        "wingSlope": -0.10728823727268466,
+        "sectionTangentAngleDegrees": 82.69020019362189
+      },
+      "after": {
+        "x": 0.5,
+        "upper": true,
+        "found": true,
+        "z": 0.29816919129220326,
+        "bodyY": 0.550410572529554,
+        "wingY": 0.5504105725285467,
+        "separation": 1.0073053502424045e-12,
+        "bodySlope": -104.13867989043868,
+        "wingSlope": -10.522577459537441,
+        "sectionTangentAngleDegrees": 4.878558558775482
+      }
+    },
+    {
+      "x": 0.5,
+      "upper": false,
+      "before": {
+        "x": 0.5,
+        "upper": false,
+        "found": true,
+        "z": 0.30616878586365043,
+        "bodyY": 0.3872095143660692,
+        "wingY": 0.38720951436592416,
+        "separation": 1.450506381672767e-13,
+        "bodySlope": 23.505296967610832,
+        "wingSlope": 0.0713227399432026,
+        "sectionTangentAngleDegrees": 83.48431637797684
+      },
+      "after": {
+        "x": 0.5,
+        "upper": false,
+        "found": true,
+        "z": 0.30018135068642005,
+        "bodyY": 0.3516254926161604,
+        "wingY": 0.3516254926161685,
+        "separation": 8.104628079763643e-15,
+        "bodySlope": 3.8165316608423927,
+        "wingSlope": 2.7304025559118927,
+        "sectionTangentAngleDegrees": 5.432608097688116
+      }
+    },
+    {
+      "x": 0.55,
+      "upper": true,
+      "before": {
+        "x": 0.55,
+        "upper": true,
+        "found": true,
+        "z": 0.29889849946274627,
+        "bodyY": 0.5282176031539588,
+        "wingY": 0.5282176031538997,
+        "separation": 5.917488721252084e-14,
+        "bodySlope": -34.11141369315529,
+        "wingSlope": -0.13352720708514898,
+        "sectionTangentAngleDegrees": 80.71525778270957
+      },
+      "after": {
+        "x": 0.55,
+        "upper": true,
+        "found": true,
+        "z": 0.29832396709758185,
+        "bodyY": 0.5491501651641955,
+        "wingY": 0.5491501651643462,
+        "separation": 1.5076828674409626e-13,
+        "bodySlope": -51.10835444473216,
+        "wingSlope": -10.571140347147011,
+        "sectionTangentAngleDegrees": 4.283016006966705
+      }
+    },
+    {
+      "x": 0.55,
+      "upper": false,
+      "before": {
+        "x": 0.55,
+        "upper": false,
+        "found": true,
+        "z": 0.30660541911055766,
+        "bodyY": 0.38951924714225883,
+        "wingY": 0.3895192471422915,
+        "separation": 3.269606807521086e-14,
+        "bodySlope": 17.3383052224349,
+        "wingSlope": 0.12114997843371,
+        "sectionTangentAngleDegrees": 79.79136093721948
+      },
+      "after": {
+        "x": 0.55,
+        "upper": false,
+        "found": true,
+        "z": 0.29990682413576725,
+        "bodyY": 0.35040755341401214,
+        "wingY": 0.35040755341401864,
+        "separation": 6.494804694057166e-15,
+        "bodySlope": 3.636569184120586,
+        "wingSlope": 2.310231281704711,
+        "sectionTangentAngleDegrees": 8.030292828473561
+      }
+    },
+    {
+      "x": 0.6,
+      "upper": true,
+      "before": {
+        "x": 0.6,
+        "upper": true,
+        "found": true,
+        "z": 0.30563278170786357,
+        "bodyY": 0.5204394554551652,
+        "wingY": 0.5204394554550322,
+        "separation": 1.3300471835009375e-13,
+        "bodySlope": -34.11141369315529,
+        "wingSlope": -0.17266267507309863,
+        "sectionTangentAngleDegrees": 78.5245603115343
+      },
+      "after": {
+        "x": 0.6,
+        "upper": true,
+        "found": true,
+        "z": 0.3054823045865415,
+        "bodyY": 0.5255724427919372,
+        "wingY": 0.5255724427920361,
+        "separation": 9.892087149410145e-14,
+        "bodySlope": -34.11141369315529,
+        "wingSlope": -1.4261218623917715,
+        "sectionTangentAngleDegrees": 33.359043662909826
+      }
+    },
+    {
+      "x": 0.6,
+      "upper": false,
+      "before": {
+        "x": 0.6,
+        "upper": false,
+        "found": true,
+        "z": 0.31110421257500276,
+        "bodyY": 0.39482796675747095,
+        "wingY": 0.39482796675749166,
+        "separation": 2.070565940925917e-14,
+        "bodySlope": 4.967199581622506,
+        "wingSlope": 0.16884010198447985,
+        "sectionTangentAngleDegrees": 69.03388461261224
+      },
+      "after": {
+        "x": 0.6,
+        "upper": false,
+        "found": true,
+        "z": 0.3090871416127992,
+        "bodyY": 0.3755049398750243,
+        "wingY": 0.37550493987510347,
+        "separation": 7.915890165577366e-14,
+        "bodySlope": 17.3383052224349,
+        "wingSlope": 2.707243296491968,
+        "sectionTangentAngleDegrees": 16.97227217229047
+      }
+    }
+  ],
+  "summary": {
+    "paired": 20,
+    "before": {
+      "samples": 20,
+      "mean": 84.67968022268619,
+      "p95": 88.78811415671133,
+      "max": 88.78811415671133
+    },
+    "after": {
+      "samples": 20,
+      "mean": 28.10879225348571,
+      "p95": 99.93150281938632,
+      "max": 99.93150281938632
+    },
+    "improved": 18
+  }
+}

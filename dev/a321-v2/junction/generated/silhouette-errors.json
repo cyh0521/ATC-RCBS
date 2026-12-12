@@ -1,0 +1,38 @@
+{
+  "upper": {
+    "before": {
+      "intersection": 91973,
+      "union": 103763,
+      "iou": 0.8863756830469435
+    },
+    "after": {
+      "intersection": 92281,
+      "union": 103839,
+      "iou": 0.8886930729302093
+    }
+  },
+  "lower": {
+    "before": {
+      "intersection": 111341,
+      "union": 118352,
+      "iou": 0.9407614573475733
+    },
+    "after": {
+      "intersection": 111344,
+      "union": 118332,
+      "iou": 0.9409458134739547
+    }
+  },
+  "top": {
+    "before": {
+      "intersection": 73950,
+      "union": 74625,
+      "iou": 0.9909547738693467
+    },
+    "after": {
+      "intersection": 73965,
+      "union": 74662,
+      "iou": 0.9906645951086228
+    }
+  }
+}

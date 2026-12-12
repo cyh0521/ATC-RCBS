@@ -1,0 +1,2 @@
+const a=require('../audit-lib.cjs'),out=a.path.join(__dirname,'generated');a.fs.mkdirSync(out,{recursive:true});const p=a.path.join(out,'baseline.json.gz');if(a.fs.existsSync(p))throw Error('Do not overwrite junction baseline');const {flights:[old,before]}=a.load(['A321-200','A321-200 v2']);a.fs.writeFileSync(p,a.zlib.gzipSync(JSON.stringify({old,before})));a.fs.copyFileSync(a.path.join(a.root,'js/aircraft/a321-v2.js'),a.path.join(out,'before-module.js'));console.log('Junction baseline saved');
+

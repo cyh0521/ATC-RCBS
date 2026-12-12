@@ -5,6 +5,7 @@
  const names={eva:'長榮航空',uni:'立榮航空',mandarin:'華信航空', 'mandarin-ci':'中華航空（第二組參考塗裝）',fat:'遠東航空'};
  const paintName=f=>f.model==='B737-800'?(f.livery==='mandarin'?'第一組 · 華信航空':'第二組 · 華航參考塗裝'):names[f.livery];
  const presets={'斜前':[.82,.28],'正面':[Math.PI/2,0],'側面':[0,0],'俯視':[0,Math.PI/2],'機腹':[0,-Math.PI/2],'斜下':[1.15,-.3]};
+ let selectionVersion=0;
  let aircraft, yaw, pitch, zoom=1, drag=null, extension=1, direction=0, last=null;
  const model=el('model'),paint=el('paint'),focus=el('focus');
  function setView(name){
@@ -16,9 +17,12 @@
   const button=document.createElement('button');
   button.textContent=name;button.onclick=()=>setView(name);views.append(button);
  }
- function selectPaint(){
-  aircraft=flights.find(f=>f.model===model.value&&f.livery===paint.value);
-  el('name').textContent=aircraft.model;el('airline').textContent=names[aircraft.livery];
+ async function selectPaint(){
+  const f=flights.find(f=>f.model===model.value&&f.livery===paint.value),version=++selectionVersion;
+  aircraft=null;el('name').textContent=f.model;el('airline').textContent=names[f.livery];
+  el('load-status').textContent='正在載入 '+f.model+'…';canvas.setAttribute('aria-busy','true');
+  try{await FleetLoader.ensure(f);if(version!==selectionVersion)return;aircraft=f;el('load-status').textContent='';canvas.setAttribute('aria-busy','false');}
+  catch(error){if(version!==selectionVersion)return;el('load-status').textContent=error.message+'；請重新選擇重試。';canvas.setAttribute('aria-busy','false');}
  }
  function selectModel(){
   paint.replaceChildren();
@@ -26,7 +30,8 @@
   selectPaint();reset();
  }
  for(const name of new Set(flights.map(f=>f.model)))model.add(new Option(name,name));
- if(flights.some(f=>f.model===query.get('model')))model.value=query.get('model');
+ const requestedModel=query.get('model');
+ if(flights.some(f=>f.model===requestedModel))model.value=requestedModel;
  if(['nose','main'].includes(query.get('focus')))focus.value=query.get('focus');
  model.onchange=selectModel;paint.onchange=selectPaint;focus.onchange=reset;selectModel();
  if([...paint.options].some(o=>o.value===query.get('livery'))){paint.value=query.get('livery');selectPaint();}
@@ -62,9 +67,10 @@
  if(!draw){el('error').hidden=false;return;}
  document.addEventListener('visibilitychange',()=>last=null);
  function frame(ms){
+  if(!aircraft){requestAnimationFrame(frame);last=null;return;}
   const f=aircraft,dt=last===null?0:(ms-last)/1000;last=ms;
   if(direction){
-   extension=Math.max(0,Math.min(1,extension+direction*dt*Number(el('speed').value)/landingGearSpecs[f.model==='B737-800 v2'?'B737-800':f.model].seconds));
+   extension=Math.max(0,Math.min(1,extension+direction*dt*Number(el('speed').value)/landingGearSpecs[f.model.replace(/ v2$/,'')].seconds));
    if(extension===0||extension===1)direction=el('loop').checked?-direction:0;
    displayGear();
   }
@@ -75,9 +81,9 @@
   const scale=Math.min(w/span,h/(all?span*.82:span*.85))*zoom;
   const phase=el('controls').checked?Math.sin(ms*.0015):0;
   const closedExterior=extension<=.001 && f.stowedExterior;
-  draw([{mesh:closedExterior || f.cleanMesh,gears:closedExterior ? [] : f.gears,rotors:f.rotors,surfaces:f.surfaces,x:0,y:20,z:0,gear:extension,
+  draw([{mesh:f.model==='ATR 72-600'?f.cleanMesh:closedExterior || f.cleanMesh,gears:closedExterior&&f.model!=='ATR 72-600' ? [] : f.gears,rotors:f.rotors,surfaces:f.surfaces,x:0,y:20,z:0,gear:extension,
    engineRpm:el('engine').checked?1:0,surfaceAngles:{flap:Math.abs(phase)*.6,elevator:phase*.3,rudder:phase*.35,aileron:phase*.2}}],
-   {x:centre[0],y:20+centre[1],z:centre[2],yaw,pitch,perspective:false,clay:el('material').selectedIndex===1},
+   {x:centre[0],y:20+centre[1],z:centre[2],yaw,pitch,perspective:false,depthRange:f.model==='ATR 72-600'?32:undefined,clay:el('material').selectedIndex===1},
    w,h,scale,Math.min(devicePixelRatio,2),ms/1000,el('light').value);
   requestAnimationFrame(frame);
  }

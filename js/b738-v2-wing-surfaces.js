@@ -50,12 +50,30 @@ function b738V2Tail(f,vStations,shell){
  const full=b738V2SplitProfile(B738_V2_WINGS.fin,B738_V2_WINGS.rudder.map(r=>r.q)),rudder=B738_V2_WINGS.rudder,minY=full[0].q,spanY=full.at(-1).q-minY,maxX=Math.max(...full.map(r=>r.le)),minX=Math.min(...full.map(r=>r.te),...rudder.map(r=>r.te)),spanX=maxX-minX;
  const uv=v=>[(maxX-v[0])/spanX,(v[1]-minY)/spanY*.5],texture={key:f.livery+'|b738|v2',uv};
  const interp=(rows,q,key)=>{let i=rows.findIndex(r=>r.q>=q);if(i<0)i=rows.length-1;i=Math.max(1,i);const A=rows[i-1],B=rows[i],t=clamp((q-A.q)/(B.q-A.q),0,1);return A[key]*(1-t)+B[key]*t};
+ // The lowest measured fin slices include the adjoining fuselage and horizontal
+ // tail. Reconstruct only that buried attachment from the clean fin section;
+ // lofting the contaminated slices makes wide, jagged lavender fins on the skin.
+ const measuredFixed=B738_V2_WINGS.fixedFin,joinIndex=measuredFixed.findIndex(r=>r.q>=.884),join=measuredFixed[joinIndex],after=measuredFixed[joinIndex+1],base=measuredFixed[0].q,depth=join.q-base,rootLE=-.95,endSlope=(after.le-join.le)/(after.q-join.q),thickness=Math.max(...join.upper.map(Math.abs),...join.lower.map(Math.abs));
+ const fixed=measuredFixed.map(r=>{
+  if(r.q>=join.q)return r;
+  const t=clamp((r.q-base)/depth,0,1),le=(2*t*t*t-3*t*t+1)*rootLE+(-2*t*t*t+3*t*t)*join.le+(t*t*t-t*t)*depth*endSlope;
+  const te=r.q>=rudder[0].q?interp(rudder,r.q,'le'):rudder[0].le-.7*(rudder[0].q-r.q),scale=(.045*(1-t)+thickness*t)/thickness;
+  return {...r,le,te,upper:join.upper.map(z=>z*scale),lower:join.lower.map(z=>z*scale)};
+ });
  const cutoff=q=>q<rudder[0].q||q>rudder.at(-1).q?1:clamp((interp(full,q,'le')-interp(rudder,q,'le'))/(interp(full,q,'le')-interp(full,q,'te')),0,1);
  cutoff.continuous=true;cutoff.start=rudder[0].q;cutoff.end=rudder.at(-1).q;
  // Trim the hidden fin root against the same fuselage shell rather than stacking two skins.
  const clearance=p=>{if(p[1]>.94)return 1;const u=p[0]/f.length,z=Math.abs(p[2]);if(z>Math.abs(shell(u,Math.PI/2)[2]))return 1;let lo=0,hi=Math.PI/2;for(let k=0;k<22;k++){const a=(lo+hi)/2;if(Math.abs(shell(u,a)[2])<z)lo=a;else hi=a}return p[1]-shell(u,(lo+hi)/2)[1]-.002};
- texture.clip=vertices=>{const out=[];for(let i=0;i<vertices.length;i++){const A=vertices[i],B=vertices[(i+1)%vertices.length],da=clearance(A),db=clearance(B);if(da>=0)out.push(A);if((da>=0)!==(db>=0)){let lo=0,hi=1;for(let k=0;k<20;k++){const t=(lo+hi)/2,p=A.map((v,j)=>v+(B[j]-v)*t);if((clearance(p)>=0)===(da>=0))lo=t;else hi=t}const t=(lo+hi)/2;out.push(A.map((v,j)=>v+(B[j]-v)*t-(j===1?.002:0)))}}return out};
- b738V2Panel(B738_V2_WINGS.fixedFin,1,1,f.color,'v2Fin',()=>1,texture);
+ texture.clip=vertices=>{const out=[];for(let i=0;i<vertices.length;i++){const A=vertices[i],B=vertices[(i+1)%vertices.length],da=clearance(A),db=clearance(B);if(da>=0)out.push(A);if((da>=0)!==(db>=0)){let lo=0,hi=1;for(let k=0;k<20;k++){const t=(lo+hi)/2,p=A.map((v,j)=>v+(B[j]-v)*t);if((clearance(p)>=0)===(da>=0))lo=t;else hi=t}const t=(lo+hi)/2;out.push(A.map((v,j)=>v+(B[j]-v)*t-(j===1?.006:0)))}}return out};
+ b738V2Panel(fixed,1,1,f.color,'v2Fin',()=>1,texture);
+ // Below the rudder the cropped fixed-fin section has a finite thickness.
+ // Close its aft edge; otherwise the two side skins appear as hanging spikes.
+ const rootRows=b738V2SplitProfile(fixed,[rudder[0].q]).filter(r=>r.q<=rudder[0].q+1e-8);
+ for(let i=1;i<rootRows.length;i++){
+  const A=rootRows[i-1],B=rootRows[i],point=(r,upper)=>b738V2Profile(fixed,r.q,1,upper,1,1);
+  const vertices=texture.clip([point(A,true),point(B,true),point(B,false),point(A,false)]);
+  if(vertices.length>=3)face(vertices,f.color,3,3,{smooth:true,airframePart:'v2FinRootClosure',texKey:texture.key,uvs:vertices.map(uv)});
+ }
  delete texture.clip;
  f.tailArtwork={spanX,spanY,edges:full.map(r=>({v:(r.q-minY)/spanY,le:(maxX-r.le)/spanX,te:(maxX-r.te)/spanX}))};
  // Keep the original rudder animation pivot, axis and angle logic; only fit its neutral shape.

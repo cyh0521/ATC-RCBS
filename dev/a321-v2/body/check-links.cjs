@@ -1,0 +1,1 @@
+const a=require('./body-lib.cjs');for(const file of ['index.html','surface-errors.html']){const html=a.fs.readFileSync(a.path.join(a.out,file),'utf8');for(const m of html.matchAll(/(?:href|src)="([^"]+)"/g))if(!a.fs.existsSync(a.path.resolve(a.out,m[1])))throw Error(file+': '+m[1]);}console.log('Report local links PASS');

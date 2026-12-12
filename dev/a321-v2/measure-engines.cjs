@@ -1,0 +1,6 @@
+const a=require('./audit-lib.cjs'),ref=a.reference();
+const candidates=ref.triangles.filter(t=>{const c=[0,1,2].map(k=>t.v.reduce((s,p)=>s+p[k]/3,0)),r=Math.hypot(c[1]-.325,c[2]-.91698);return c[0]>.14&&c[0]<.9&&c[2]>.68&&c[2]<1.16&&r>.105&&r<.2;});
+const byMesh={};for(const t of candidates)(byMesh[t.mesh]??=[]).push(t);console.log('Candidate mesh inventory',Object.entries(byMesh).map(([mesh,ts])=>({mesh,triangles:ts.length,bounds:a.bounds(ts.flatMap(t=>t.v))})));
+function rayHits(segments,x,angle){const cy=.316+(.83-x)*.035,cz=.91698,d=[Math.cos(angle),Math.sin(angle)],cross=(a,b)=>a[0]*b[1]-a[1]*b[0],hits=[];for(const seg of segments){const u=[seg.points[0][1]-cy,seg.points[0][2]-cz],v=[seg.points[1][1]-seg.points[0][1],seg.points[1][2]-seg.points[0][2]],den=cross(d,v);if(Math.abs(den)<1e-12)continue;const r=cross(u,v)/den,t=cross(u,d)/den;if(r>.09&&r<.205&&t>=-1e-8&&t<=1+1e-8)hits.push({r,mesh:seg.mesh,triangle:seg.triangle});}return hits.sort((a,b)=>a.r-b.r);}
+if(require.main===module)for(const x of [.2,.3,.39,.42,.5,.6,.7,.78,.81,.825,.84,.85])console.log('Station',x,JSON.stringify([0,45,90,135,180,225,270,315].map(deg=>({deg,hits:rayHits(a.cut(candidates,0,x),x,deg*Math.PI/180)}))));
+module.exports={reference:ref,candidates,rayHits};

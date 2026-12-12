@@ -1,0 +1,73 @@
+{
+  "passed": true,
+  "exitCode": 0,
+  "renderer": "Actual game createAirportRenderer via headless Edge/SwiftShader; not hardware performance validation.",
+  "screenshot": "webgl-comparison.png",
+  "moduleSha256": "98b7127a42e009300391862e43de8480b4176d997c02acf837d1ce41f842b098",
+  "browserResult": {
+    "passed": true,
+    "views": [
+      {
+        "stage": "精修前",
+        "view": "主機身側面",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "主機身側面",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "前機身斜前",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "前機身斜前",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "翼腹斜下",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "翼腹斜下",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "主輪艙半收輪",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "主輪艙半收輪",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "腹部下視",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "腹部下視",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "全機斜前",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "全機斜前",
+        "rendered": true
+      }
+    ],
+    "animatedRenderPoses": 3
+  }
+}

@@ -1,0 +1,196 @@
+{
+  "passed": true,
+  "originalUnchanged": true,
+  "noseCockpitAndEnginesUnchanged": true,
+  "rotorsAndControlSurfacesUnchanged": true,
+  "gearLegsWheelsDoorsAndHingesUnchanged": true,
+  "defaultCatalogUnchanged": true,
+  "metrics": {
+    "forebody": {
+      "sourceTriangles": 2624,
+      "oldTriangles": 196,
+      "newTriangles": 256,
+      "referenceToBefore": {
+        "samples": 12000,
+        "mean": 0.0027378401989473404,
+        "p95": 0.009249850550985315,
+        "max": 0.02499878333611611
+      },
+      "referenceToAfter": {
+        "samples": 12000,
+        "mean": 0.0009397487365668546,
+        "p95": 0.002491807191775017,
+        "max": 0.025475978687879566
+      },
+      "beforeToReference": {
+        "samples": 12000,
+        "mean": 0.0027366655973911124,
+        "p95": 0.009296491036453363,
+        "max": 0.011095755635071779
+      },
+      "afterToReference": {
+        "samples": 12000,
+        "mean": 0.0009064186717294482,
+        "p95": 0.00238643217543266,
+        "max": 0.005140633324865223
+      }
+    },
+    "upperRoot": {
+      "sourceTriangles": 5851,
+      "oldTriangles": 139,
+      "newTriangles": 1735,
+      "referenceToBefore": {
+        "samples": 12000,
+        "mean": 0.002763067143647098,
+        "p95": 0.008407506321785479,
+        "max": 0.01594674295664954
+      },
+      "referenceToAfter": {
+        "samples": 12000,
+        "mean": 0.0009523190652479166,
+        "p95": 0.0023638694140191924,
+        "max": 0.025588598976312396
+      },
+      "beforeToReference": {
+        "samples": 12000,
+        "mean": 0.0025995717998798973,
+        "p95": 0.008225607858318974,
+        "max": 0.014109312223308768
+      },
+      "afterToReference": {
+        "samples": 12000,
+        "mean": 0.0008311118761786709,
+        "p95": 0.002151377228939094,
+        "max": 0.011864347666644773
+      }
+    },
+    "fairingAll": {
+      "sourceTriangles": 1942,
+      "oldTriangles": 1761,
+      "newTriangles": 1325,
+      "referenceToBefore": {
+        "samples": 12000,
+        "mean": 0.020805265330480386,
+        "p95": 0.06577816513471972,
+        "max": 0.08360632045398772
+      },
+      "referenceToAfter": {
+        "samples": 12000,
+        "mean": 0.004394732240949486,
+        "p95": 0.021749463782367973,
+        "max": 0.06997396893397266
+      },
+      "beforeToReference": {
+        "samples": 12000,
+        "mean": 0.02362952510269051,
+        "p95": 0.0711321898904128,
+        "max": 0.08798004919418094
+      },
+      "afterToReference": {
+        "samples": 12000,
+        "mean": 0.0046280890007559024,
+        "p95": 0.02299614728810567,
+        "max": 0.06278293215280953
+      }
+    },
+    "fairingOutsideRig": {
+      "sourceTriangles": 1704,
+      "oldTriangles": 1626,
+      "newTriangles": 1101,
+      "referenceToBefore": {
+        "samples": 12000,
+        "mean": 0.023205146266050115,
+        "p95": 0.06849251693516223,
+        "max": 0.08358825628260709
+      },
+      "referenceToAfter": {
+        "samples": 12000,
+        "mean": 0.002551464045674456,
+        "p95": 0.007102260332819198,
+        "max": 0.06612410684279572
+      },
+      "beforeToReference": {
+        "samples": 12000,
+        "mean": 0.0249446684755656,
+        "p95": 0.07081425783125901,
+        "max": 0.08778601208118204
+      },
+      "afterToReference": {
+        "samples": 12000,
+        "mean": 0.0026542987135995985,
+        "p95": 0.007353268627103969,
+        "max": 0.05029618903264644
+      }
+    },
+    "protectedRigBand": {
+      "sourceTriangles": 456,
+      "oldTriangles": 635,
+      "newTriangles": 534,
+      "referenceToBefore": {
+        "samples": 12000,
+        "mean": 0.014171596593710192,
+        "p95": 0.02991805441958777,
+        "max": 0.03987670436260588
+      },
+      "referenceToAfter": {
+        "samples": 12000,
+        "mean": 0.009379272770153088,
+        "p95": 0.028161319495590562,
+        "max": 0.06852308528550223
+      },
+      "beforeToReference": {
+        "samples": 12000,
+        "mean": 0.020908417551887385,
+        "p95": 0.06829177363907198,
+        "max": 0.0868568293881252
+      },
+      "afterToReference": {
+        "samples": 12000,
+        "mean": 0.009925189201491954,
+        "p95": 0.02850765738325432,
+        "max": 0.062278692184784545
+      }
+    }
+  },
+  "closedHullStowedTyres": {
+    "samples": 1536,
+    "minimumBefore": -0.03423953792804646,
+    "minimumAfter": -0.03261988002328242,
+    "worstClearanceChange": 0.0010822543123474304,
+    "worstPoint": [
+      -0.02362223762303351,
+      0.3568370000000001,
+      -0.24142976237696656
+    ],
+    "tolerance": 0.000001
+  },
+  "gearPoses": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1
+  ],
+  "triangles": {
+    "before": 34718,
+    "after": 35382
+  },
+  "removedOverlayPolygons": 1440,
+  "remainingOverlayPolygons": 0,
+  "classification": {
+    "candidates": 24656,
+    "outer": 12671,
+    "bodyFairingReference": 12593,
+    "excluded": 11985
+  },
+  "moduleSha256": "98b7127a42e009300391862e43de8480b4176d997c02acf837d1ce41f842b098",
+  "referenceSha256": "1665494e63c366759d80e35aa4d583f45f77ee0147a2dc49f4065130ae357983",
+  "method": "Closed continuous exterior compared for both versions. Full GLB radial occlusion includes wing material17 but excludes it from body/fairing targets. Same-source holdout barycentric surface probes, 12000 per group/direction. Exact X/Y/Z clipping before area weighting, so long straight panels are not lost by centroid grouping. Unsigned exact point-triangle BVH distance.",
+  "limits": [
+    "Same GLB, not a separate test dataset.",
+    "Material/position/radial masks are heuristic; glass, fairing and wing interfaces can overlap.",
+    "Protected rig band reported separately and retained in fairingAll results.",
+    "Stowed tyre vertex vertical clearances are finite comparative checks, not swept-volume collision proof.",
+    "Temporary prior-stage procedural construction establishes rig at build time; only refined mesh is rendered."
+  ]
+}

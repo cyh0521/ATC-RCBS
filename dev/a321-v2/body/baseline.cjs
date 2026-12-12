@@ -1,0 +1,5 @@
+const a=require('../audit-lib.cjs'),out=a.path.join(__dirname,'generated');a.fs.mkdirSync(out,{recursive:true});
+if(a.fs.existsSync(a.path.join(out,'baseline.json')))throw Error('Body baseline exists; do not overwrite.');
+const stage=a.path.join(__dirname,'../nose/generated'),v=JSON.parse(a.fs.readFileSync(a.path.join(stage,'validation.json'))),before=JSON.parse(a.zlib.gunzipSync(a.fs.readFileSync(a.path.join(stage,'after.json.gz')))),old=JSON.parse(a.zlib.gunzipSync(a.fs.readFileSync(a.path.join(stage,'baseline.json.gz')))).old;
+const source=a.fs.readFileSync(a.path.join(a.root,'js/aircraft/a321-v2.js'));if(a.hash(source)!==v.moduleSha256)throw Error('Nose snapshot does not match current module');
+a.fs.writeFileSync(a.path.join(out,'baseline.json.gz'),a.zlib.gzipSync(JSON.stringify({before,old})));a.fs.writeFileSync(a.path.join(out,'before-module.js'),source);a.fs.writeFileSync(a.path.join(out,'baseline.json'),JSON.stringify({date:new Date().toISOString(),module:a.hash(source),source:a.reference().sha256},null,2));console.log('Saved body-stage baseline');

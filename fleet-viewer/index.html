@@ -5,7 +5,7 @@
 <div class="heading"><small id="airline"></small><h1 id="name">載入機隊中…</h1></div>
 <canvas id="scene" tabindex="0" aria-label="機體三維檢視，方向鍵旋轉，加減鍵縮放"></canvas>
 <div id="error" role="alert" hidden>無法啟動 3D 畫面，請確認瀏覽器已開啟 WebGL 與硬體加速。</div>
-<nav id="views" aria-label="相機視角"></nav></section>
+<p id="load-status" role="status" aria-live="polite"></p><nav id="views" aria-label="相機視角"></nav></section>
 <aside><h2>機體與塗裝</h2><label>機型<select id="model"></select></label><label>航空公司／塗裝<select id="paint"></select></label>
 <div class="pair"><label>材質<select id="material"><option>航空塗裝</option><option>素模</option></select></label><label>光照<select id="light"><option value="morning">日間</option><option value="night">夜間</option></select></label></div>
 <h2>起落架</h2><label>觀察位置<select id="focus"><option value="all">全機</option><option value="nose">前起落架</option><option value="main">主起落架</option></select></label>
@@ -15,5 +15,4 @@
 <h2>動作與鏡頭</h2><div class="pair"><label class="check"><input type="checkbox" id="engine">發動機運轉</label><label class="check"><input type="checkbox" id="controls">操縱面展示</label></div>
 <div class="row"><button id="minus" aria-label="縮小">−</button><button id="home">重設鏡頭</button><button id="plus" aria-label="放大">＋</button></div>
 <p>拖曳旋轉，滾輪縮放。起落架動畫依各機型的遊戲時序播放。</p><a href="landing-gear-source-notes.md">起落架量測依據 ↗</a></aside></main>
-<script>globalThis.ATC_FLEET_VIEWER=true;</script><script src="../vendor/three.min.js"></script><script src="../js/airport-landscape.js"></script><script src="../js/airport-region.js"></script><script src="../js/airport-site.js"></script><script src="../js/airport-lighting.js?v=20261210-b738-v2r7"></script><script src="../js/b738-v2-measurements.js"></script><script src="../js/b738-v2-wing-measurements.js"></script><script src="../js/b738-v2-wing-surfaces.js"></script><script src="../js/b738-v2-detail-measurements.js?v=20261210-b738-v2r7"></script>
-<script src="../js/b738-v2.js"></script><script src="../js/airport-geometry.js?v=20261210-b738-v2r7"></script><script src="hangar.js?v=20261210-b738-v2r7"></script></body></html>
+<script>globalThis.ATC_FLEET_VIEWER=true;</script><script src="../vendor/three.min.js"></script><script src="../js/airport-lighting.js?v=20261212-b738-doors-14"></script><script src="../js/aircraft/a321-v2.js?v=20261212-a321-v2-junction-1"></script><script src="assets/geometry-core.js?v=20261212-a321-v2-junction-1"></script><script src="../js/aircraft/atr-archive.js?v=atr-game-1"></script><script src="../js/aircraft/atr-shared.js?v=20261212-fleet-paints-6"></script><script src="model-loader.js?v=20261212-tail-root-1"></script><script src="hangar.js?v=atr-game-1"></script></body></html>

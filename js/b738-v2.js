@@ -1,6 +1,5 @@
-// B737-800 v2: measured procedural surfaces; original B737 animation builders retained.
+// B737-800: measured procedural surfaces (formerly v2); original animation builders retained.
 function b738v2(f){
- const displayModel=f.model;f.model='B737-800';
  const saved=target;target=[];f.rotors=[];f.gears=[];f.surfaces=[];
  const L=f.length,S=f.span,W=.261,axis=.566;
  // [u, widthScale, heightScale, centerY] smooth B737-800 nose & tailcone profile.
@@ -196,6 +195,5 @@ function b738v2(f){
 
  // The closed APU exhaust is already built at the measured tailcone tip.
  installLandingGear(f,shell);
- f.model=displayModel;
  const result=target;target=saved;return result;
 }

@@ -1,10 +1,68 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
-更新於 2026-12-10
+更新於 2026-12-11
+
+## 2026-12-11：最新交接摘要與 ATR v2 進度
+
+本節補充下方較早摘要；測試與畫面證據須依各自產生時間判讀。
+
+### B737-800 v2
+
+- 已有獨立程序化精修版及華航參考塗裝，與原版並存於機隊檢視室；正式關卡仍沿用原版。詳見下方 2026-12-10 的 v2 系列紀錄與 [B737-800 v2 開發紀錄](tools/b738-v2-development-notes.md)。
+- 機身、短艙、吊架、翼面、翼端帆、機腹、滑軌外罩及尾翼接合已經多輪密集截面修正；仍為程序化近似，不宣稱全機逐面符合 GLB，亦未完成所有動畫角度的碰撞校準。
+- `b738-original-mesh-lab/` 目前已不在專案根目錄；先前「尚未刪除」是歷史紀錄。本次未執行刪除，亦未確認先前移除方式。
+
+### ATR 72-600 v2 與翼根接合
+
+- 目前程式及機隊檢視室已包含 `ATR 72-600 v2`，立榮／華信兩款塗裝與原版並存。量測與驗證工具包括 `tools/measure-atr72-v2.cjs`、`tools/measure-atr72-v2-wings.cjs`、`tools/measure-atr72-v2-details.cjs`、`tools/test-atr72-v2.cjs`；操作及重建細節見 `tools/README.md`。
+- v2 使用程序化量測樣本改善外殼、翼面、短艙與玻璃；測試程式包含原版、起落架來源幾何、螺旋槳葉及動畫資料保留斷言。這是現有實作與測試範圍說明，本次未重跑整組 v2 測試，不代表所有斷言已在今日重新通過。
+- 翼根整流罩與機身交界使用可見表面裁切、截面裙邊及來源法線提示，減少內部重疊與接縫亮紋；未宣稱為封閉實體布林結果。塗裝沿用實際高度 UV 基準及 atlas 邊界內縮，避免側面文字被拉到機背。
+- `tools/atr72-root-review.cjs --render` 可重建比較報告與圖像；`tools/generated/atr72-root-before.json.gz` 是修正前固定基準，不可用目前模型覆寫。比較包含來源 GLB／原版／v2、修正前後、八組截面及 UV 診斷。
+- 既有 `tools/generated/atr72-root-review.json` 記錄 333 個獨立來源樣本：平均距離由 `0.000569506` 降至 `0.0000121664`，p95 由 `0.00271831` 降至 `0.000106480`（遊戲單位）。這是既有報告的局部抽樣統計；因下述新鮮度檢查未通過，不能當作今日程式重新量測的結果，也不是全機誤差上限。
+
+### 本次驗證與既有瀏覽器證據
+
+- 2026-12-11 執行 `node --test tools/test-atr72-root.cjs`：**12 項中 11 項通過、1 項失敗**。失敗項為報告時間戳須晚於程式與量測工具；需執行 `node tools/atr72-root-review.cjs --render` 重新產生後再驗證。本次僅更新文件，未重建產物或修改模型來消除失敗。
+- 已存在 `tools/generated/atr72-webgl-verified-report.json`、`atr72-webgl-lod-final-report.json` 及 `atr72-glazing-webgl/after-report.json` 等瀏覽器報告與截圖。verified 報告涵蓋原版／v2、立榮／華信並記錄 `errors: []`；玻璃 after 報告記錄 Edge WebGL 2.0、Intel GPU 及空錯誤清單。
+- 上述是既有執行證據，本次未操作瀏覽器，亦未核實所有報告與目前程式版本一致；不能將空錯誤清單視為玻璃、陰影、收放穿插或完整關卡均已目視通過。LOD／效能報告僅適用其記錄的環境及場景。
+
+### 接手待辦
+
+1. 先重建 ATR 翼根報告，重跑 `tools/test-atr72-root.cjs`；再依變更範圍執行 ATR v2／原版及來源起落架回歸，確認報告與程式同步。
+2. 在 `fleet-viewer/index.html` 檢查 ATR v2 翼根接縫、玻璃與真實塗裝，以及收放／舵面偏轉的部件穿插；逐一區分原版及 v2 的驗收結果。
+3. B737 v2 繼續核對外罩過渡、尾翼與方向舵接縫。MD-82 仍以放下外型為基準，舊收放推定測試暫停，後續須另行重建及驗收。
+4. 舊航管測試更新仍列待辦；劇情編輯功能已移除。
+
+## 2026-12-11：音效系統與操作說明
+
+本節補齊現有音效模組（`js/airport-audio.js`）與相關介面操作說明，依目前程式實作整理。
+
+### 架構與載入
+
+- `scene.html` 載入 `js/airport-audio.js`（於 `js/airport-session.js` 之後、`js/airport-console.js` 與 `js/airport-3d.js` 之前），透過 `globalThis.AirportAudio` 提供 `update`、`setEnabled`、`isEnabled`、`unlock`、`reset` 與 `getContext`。
+- 全系統皆以 Web Audio API 程序化即時合成，無外部音效檔依賴。
+
+### 使用者操作與開關控制
+
+- **切換開關**：點擊頂部工具列設定鈕（`#tools-btn`）開啟「設定與工具」視窗（`#tools-modal`，開啟期間會暫停模擬），點擊「無線電提示音」列的 `#sound` 按鈕可切換 `音效開`／`靜音`（預設開啟，`aria-pressed="true"`）。
+- **同步範圍**：`#sound` 按鈕同時切換兩套聲音輸出——`js/airport-console.js` 的 `soundOn`（無線電與操作提示音 `ping()`）以及 `AirportAudio.setEnabled(soundOn)`（3D 航機引擎音效）。目前無引擎／提示音獨立開關、無音量滑桿，亦未設定專屬靜音快捷鍵。
+- **音訊解鎖**：點擊開局簡報「任務開始」（`#start-shift`）會呼叫 `AirportAudio.unlock()`；`js/airport-audio.js` 亦監聽全域 `pointerdown` 與 `keydown`，於開啟狀態下自動恢復遭瀏覽器暫停的 `AudioContext`。
+- **自動靜音與重設**：模擬暫停（`game.paused`）、任務結束（`game.done`）或切換至背景分頁（`document.hidden`）時，`masterGain` 會平滑降至 `0`；點擊重開執勤（`restartSession()`）會呼叫 `AirportAudio.reset()` 清除所有聲部與移動速度狀態。
+
+### 程序化航機音效（`js/airport-audio.js` + `js/airport-3d.js`）
+
+- `js/airport-3d.js` 每幀依航機 `phase` 與 `legT` 計算 `engineRpm`（例如 `pushback` 後段 `6.5`、地面待機 `7.5`、滑行 `9.5`、起飛 `7.5→13.2`、重飛 `missed` 最高 `14.1`、進場 `11.5`）及 `groundContact`，傳入 `AirportAudio.update()`。
+- `PROFILES` 提供四款機型聲學設定：`b738`、`a321`、`md82`（噴射引擎風扇音調、低通排氣噪聲與核心低頻）及 `atr72`（匹配 `ATR|DH8|Q400|SF34`，採雙螺旋槳 BPF 基頻／次諧波、LFO 調變與渦輪軸噪聲）。
+- 依攝影機視點動態計算 3D 距離衰減（低於 `0.004` 略過）、立體聲左右擺位（`StereoPannerNode`）、距離空氣低通濾波、速度都卜勒頻偏（`0.78–1.28`）、地面滾行／空中氣流噪聲層，以及落地滑跑（`roll`）反推力與重飛（`missed`）TOGA 推力加成。主輸出經 `masterGain`（啟用時目標值 `0.44`）接至 `DynamicsCompressorNode`。
+
+### 無線電與介面提示音（`js/airport-console.js`）
+
+- `ping(freq, dur, vol)` 共用 `AirportAudio.getContext()`（若不可用則自行建立 `AudioContext`），以正弦波直接輸出至 `destination`。
+- 觸發時機包括：任務開始（`660 Hz`）、檢視 ATIS（`740 Hz`）、開啟音效開關（`660 Hz`）、切換通話語言（`680 Hz`）、下達管制指令成功（`520 Hz`）、新無線電通報（非本席位且非 `協調` 頻道：含 `報到` 為 `880 Hz`，其餘 `740 Hz`），以及新警告橫幅（`320 Hz`）。
 
 ## 2026-12-10：B737 原始模型實驗資料夾清理判定
 
 - 已檢查 `b738-original-mesh-lab/`：內含獨立實驗頁、來源資料副本、塗裝及展示腳本、結構報告與驗證截圖。
-- 資料夾外僅 `update.md` 歷史紀錄提及其路徑；目前正式遊戲、機隊檢視室、任務工作台與工具未引用此資料夾。
+- 資料夾外僅 `update.md` 歷史紀錄提及其路徑；目前正式遊戲、機隊檢視室與工具未引用此資料夾。
 - 可整個移除，不影響目前正式功能；會失去這份獨立實驗頁、分析報告及驗證證據。
 - 本次僅記錄清理判定，尚未刪除資料夾，也未修改正式程式。
 
@@ -14,9 +72,9 @@
 - MD-82 目前以放下外型核對為驗收基準。2026-12-09 最新紀錄為 13 項 MD-82 檢查通過，3 項舊收放推定測試暫停；不能以更早的收放測試通過紀錄宣稱現階段收放已完成驗收。本次文件整理未重跑這組模型測試。
 - 地面滑行已有輪胎轉動、前輪轉向與接觸陰影；正式 WebGL、完整關卡、各機型收放及部件穿插仍待目視驗收，軟體備援的輪胎動作仍有限制。
 - 工具集中於 `tools/`，使用方式見 `tools/README.md`，產圖輸出於 `tools/generated/`。下方歷史紀錄中的根目錄工具指令應改為 `node tools/<工具名>.cjs`。
-- 最新入口為主遊戲 `index.html`、機隊檢視室 `fleet-viewer/index.html`、任務工作台 `mission-editor/index.html`；舊 `reviews/` 已從目前工作目錄移除。下方「驗收頁集中整理」為先前狀態，不再代表目前入口。
+- 最新入口為主遊戲 `index.html`、機隊檢視室 `fleet-viewer/index.html`；舊 `reviews/` 已從目前工作目錄移除。下方「驗收頁集中整理」為先前狀態，不再代表目前入口。
 
-## 2026-12-10：機隊檢視室與任務工作台進度
+## 2026-12-10：機隊檢視室與任務整合進度
 
 ### 機隊檢視室
 
@@ -24,18 +82,16 @@
 - 目前 `fleet-viewer/index.html` 引用共用 `js/airport-geometry.js`、`js/airport-lighting.js` 與 `vendor/three.min.js`，便於檢視目前遊戲模型。起落架量測依據在 `fleet-viewer/landing-gear-source-notes.md`。
 - 本次已核對頁面入口與引用，未啟動瀏覽器驗收；提供動畫控制不等於各機型動畫已驗收通過。
 
-### 任務工作台與遊戲整合
+### 任務資料與遊戲載入（2026-12-11 更新）
 
-- 在專案根目錄執行 `node tools/mission-server.cjs`，開啟 `http://127.0.0.1:8080/mission-editor/`；主遊戲為 `http://127.0.0.1:8080/`，機隊檢視室為 `http://127.0.0.1:8080/fleet-viewer/`。完整操作見 `mission-editor/README.md`。
-- 任務存於 `missions/<id>.js`，使用 `window.ATC_MISSION = { ...JSON 資料... };` 格式。工作台服務以 JSON 解析，儲存時備份舊版至 `missions/backups/`；遊戲透過 `js/mission-loader.js` 載入任務，預設為 `introductory`，可用 `?mission=<id>` 選擇。
-- 工作台採航班名冊、劇情段落與詳細設定三欄，可編輯航班、情境背景、執勤目標與管制重點，並儲存或儲存後試玩。同時出場的航班與定時事件合併為段落；平移段落會保留航班首次呼叫與預定起降的時間差。條件事件獨立顯示，不捏造觸發時間。
-- 事件支援時間或航班階段觸發，動作包括天候、通報與重飛。執勤目標目前是簡報文字；完成判定仍沿用全航班離到場及返程交接。自訂評分、任務開始鐘點、跑道關閉及故障事件尚未實作。
-- 任務 JS 在遊戲中是直接載入的程式資源，須使用可信任來源；工作台服務的 JSON 解析不代表遊戲會隔離任意任務程式。
+- 劇情編輯功能與專用程式已移除，本機服務僅提供唯讀遊戲檔案與任務清單。
+- 執行 `node tools/mission-server.cjs`，開啟 `http://127.0.0.1:8080/`。遊戲場景為 `scene.html?mission=introductory`。
+- 任務資料存於 `missions/<id>.js`，由 `js/mission-loader.js` 載入；劇情 1 的 AE102 使用華航塗裝及 B737-800 v2。
 
 ### 本次驗證與待辦
 
-- 2026-12-10 執行 `node --test tools/test-missions.cjs tools/test-story-editor.cjs tools/test-timeline.cjs tools/test-airport-camera.cjs`：**16 項通過、0 項失敗**，涵蓋任務格式、載入與事件、段落平移、時間欄位及攝影機重設。
-- 尚未驗收工作台的瀏覽器操作、HTTP 儲存／備份與試玩完整流程，以及機隊檢視室的即時光照、玻璃與收放穿插；不得以本次單元測試取代上述驗收。
+- 2026-12-10 執行 `node --test tools/test-missions.cjs tools/test-airport-camera.cjs`：**16 項通過、0 項失敗**，涵蓋任務格式、載入與事件、段落平移、時間欄位及攝影機重設。
+- 尚未驗收機隊檢視室的即時光照、玻璃與收放穿插；不得以本次單元測試取代上述驗收。
 - 舊 `tools/test-airport-session.cjs` 仍含早期雙機與開場直接滑行假設，需配合目前 IFR 放行、覆誦及任務載入流程更新。新的任務測試不能視為完整航管回歸測試的替代。
 - 後續先核對 MD-82 放下輪組與來源輪艙外型，再進行收放機構重建及全段穿插驗證；其他機型依機隊檢視室逐一完成正式 WebGL 驗收。
 
@@ -423,7 +479,7 @@
 
 
 ## 2026-12-10 — v2 同角度比對、黑玻璃與機腹修正
-- 新增 `b738-v2-comparison/index.html`，同座標、比例、鏡頭、光照比較原 GLB 與 v2，可選機鼻、引擎及全機身。發現與限制記於同資料夾 README.md。
+- 當時建立同座標、比例、鏡頭、光照的原 GLB／v2 比較頁，可選機鼻、引擎及全機身。比較頁及截圖已於 2026-12-11 移除；發現與限制已歸檔至 [B737-800 v2 開發紀錄](tools/b738-v2-development-notes.md)。
 - v2 駕駛艙玻璃改純黑不反光材質，移出外殼避免白斑；機腹整流罩整合單層外殼，移除交疊鋸齒；量測殘差做雙向平滑，引擎補齊連續進氣唇和內壁。
 - 原版 b738() 雜湊與先前相同；動畫結構維持。尚有機鼻局部曲率、引擎後部／吊架及既有艙門細節差異。
 
@@ -431,13 +487,13 @@
 ## 2026-12-10 — v2 機鼻底緣、尾噴管與吊架精修
 - 追加來源量測工具 `tools/measure-b738-v2-refinement.py`，機鼻下緣排除輪艙內壁誤測、尾噴管採獨立中心及外徑截面、吊架由翼下接合區截面封閉重建。
 - 原版 b738() 雜湊不變；既有起落架／操縱面／風扇動畫架構保留。
-- 同角度比較頁與截圖已更新，測試結果及重建順序見 `b738-v2-comparison/README.md`。
+- 同角度比較頁與截圖已更新，測試結果及重建順序見 [B737-800 v2 開發紀錄](tools/b738-v2-development-notes.md)。
 
 
 ## 2026-12-10 — v2 機翼、翼端帆及尾翼精修
 - 新增翼面離線截面量測工具與程序化 loft helper，修正主翼厚度／弧度、翼端帆彎折與厚度、水平尾翼翼根及垂直尾翼收束；比較頁新增三類觀察區與修正前後影像。
 - 可動翼面中立形狀配合量測外型重塑，但原有 9 組動畫支點、軸線、控制角度／時序機制保留。華航尾翼圖案使用 v2 尺寸獨立快取，原版 b738() 雜湊不變。
-- `node tools/test-b738-v2.cjs` 驗證量測輪廓、有限座標、動畫參數、黑色玻璃與單層機腹。詳細限制與重建順序見 `b738-v2-comparison/README.md`。
+- `node tools/test-b738-v2.cjs` 驗證量測輪廓、有限座標、動畫參數、黑色玻璃與單層機腹。詳細限制與重建順序見 [B737-800 v2 開發紀錄](tools/b738-v2-development-notes.md)。
 
 
 ## 2026-12-10：v2 局部接縫、滑軌外罩與機腹曲線

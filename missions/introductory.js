@@ -12,8 +12,8 @@ window.ATC_MISSION = {
     {
       "id": "AE102",
       "model": "B737-800",
-      "livery": "mandarin",
-      "airline": "華信航空",
+      "livery": "mandarin-ci",
+      "airline": "中華航空",
       "route": "往 台北松山 (TSA)",
       "kind": "departure",
       "position": [

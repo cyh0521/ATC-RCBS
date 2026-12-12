@@ -1,0 +1,196 @@
+{
+  "moduleSha256": "f8da666c3ab11f2825445119fad23ca3d59f15011f98b38494d0ffb61ee276e7",
+  "method": "Original candidate-mask probes checked against full GLB radial occluders. No geometry edits involved.",
+  "worst": [
+    {
+      "p": [
+        -0.16100105678814158,
+        0.47372456880316743,
+        0.20206750937957071
+      ],
+      "mesh": 11,
+      "triangle": 89,
+      "distance": 0.09649273990523667,
+      "radius": 0.2260265278921199,
+      "fullGlbOutermostRadius": 0.3970516236543198,
+      "behindFullGlbSurface": 0.17102509576219987,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 102,
+        "material": 17
+      }
+    },
+    {
+      "p": [
+        -0.1496125232974268,
+        0.47372456880316743,
+        -0.20209715859695832
+      ],
+      "mesh": 11,
+      "triangle": 245,
+      "distance": 0.09630476471711741,
+      "radius": 0.22605303465573845,
+      "fullGlbOutermostRadius": 0.404174669045281,
+      "behindFullGlbSurface": 0.17812163438954254,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 8605,
+        "material": 17
+      }
+    },
+    {
+      "p": [
+        -0.10957830442319745,
+        0.47372456880316743,
+        0.2015242595793338
+      ],
+      "mesh": 11,
+      "triangle": 89,
+      "distance": 0.0948270079221894,
+      "radius": 0.22554099441809478,
+      "fullGlbOutermostRadius": 0.416780358975718,
+      "behindFullGlbSurface": 0.19123936455762325,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 4779,
+        "material": 17
+      }
+    },
+    {
+      "p": [
+        -0.12433993111950728,
+        0.47372456880316743,
+        -0.20232129997955178
+      ],
+      "mesh": 11,
+      "triangle": 245,
+      "distance": 0.09479625381189621,
+      "radius": 0.2262534450334848,
+      "fullGlbOutermostRadius": 0.4129801868824963,
+      "behindFullGlbSurface": 0.18672674184901153,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 8563,
+        "material": 17
+      }
+    },
+    {
+      "p": [
+        -0.14563096236538345,
+        0.4737245688031675,
+        -0.20415674289121644
+      ],
+      "mesh": 11,
+      "triangle": 245,
+      "distance": 0.09405895900340093,
+      "radius": 0.2278962233826059,
+      "fullGlbOutermostRadius": 0.40829748531097515,
+      "behindFullGlbSurface": 0.18040126192836925,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 8566,
+        "material": 17
+      }
+    },
+    {
+      "p": [
+        -0.10217625044776717,
+        0.4737245688031674,
+        -0.20309850933034995
+      ],
+      "mesh": 11,
+      "triangle": 245,
+      "distance": 0.09290109405057013,
+      "radius": 0.22694871106995654,
+      "fullGlbOutermostRadius": 0.4211026299584049,
+      "behindFullGlbSurface": 0.19415391888844838,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 8563,
+        "material": 17
+      }
+    },
+    {
+      "p": [
+        -0.11411792181397827,
+        0.4737245688031675,
+        -0.20376583028171905
+      ],
+      "mesh": 11,
+      "triangle": 245,
+      "distance": 0.09284540877140228,
+      "radius": 0.22754609764727382,
+      "fullGlbOutermostRadius": 0.4180440434782153,
+      "behindFullGlbSurface": 0.19049794583094146,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 8563,
+        "material": 17
+      }
+    },
+    {
+      "p": [
+        -0.09898069810961338,
+        0.47372456880316743,
+        0.203187425917212
+      ],
+      "mesh": 11,
+      "triangle": 89,
+      "distance": 0.09263450568956803,
+      "radius": 0.22702828681679046,
+      "fullGlbOutermostRadius": 0.42224864546426133,
+      "behindFullGlbSurface": 0.19522035864747087,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 4779,
+        "material": 17
+      }
+    },
+    {
+      "p": [
+        -0.07803598817773463,
+        0.4737245688031675,
+        0.20225113729722696
+      ],
+      "mesh": 11,
+      "triangle": 89,
+      "distance": 0.092494126169401,
+      "radius": 0.22619070604718952,
+      "fullGlbOutermostRadius": 0.377543191196964,
+      "behindFullGlbSurface": 0.15135248514977448,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 4771,
+        "material": 17
+      }
+    },
+    {
+      "p": [
+        -0.08385628002501883,
+        0.47372456880316743,
+        -0.20376211723603607
+      ],
+      "mesh": 11,
+      "triangle": 245,
+      "distance": 0.09131654662687992,
+      "radius": 0.22754277264860878,
+      "fullGlbOutermostRadius": 0.4097643225199041,
+      "behindFullGlbSurface": 0.1822215498712953,
+      "occluder": {
+        "mesh": 26,
+        "primitive": 0,
+        "triangle": 8560,
+        "material": 17
+      }
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+const a=require('../audit-lib.cjs'),r=a.reference(),ts=r.triangles.filter(t=>t.v.some(p=>p[0]>2.1));
+const groups={};for(const t of ts)(groups[t.mesh]??=[]).push(t);console.log(JSON.stringify(Object.entries(groups).map(([mesh,ts])=>({mesh,material:ts[0].material,triangles:ts.length,bounds:a.bounds(ts.flatMap(t=>t.v))})),null,2));
+for(const x of [2.12,2.3,2.5,2.7,2.9,3,3.05,3.08]){const segments=a.cut(ts,0,x).filter(s=>s.points.every(p=>Math.abs(p[2])<.34&&p[1]>.24&&p[1]<.92));console.log('Section',x,'all',a.bounds(segments.flatMap(s=>s.points)),Object.entries(Object.groupBy(segments,s=>s.mesh)).map(([mesh,ss])=>({mesh,bounds:a.bounds(ss.flatMap(s=>s.points))})));}

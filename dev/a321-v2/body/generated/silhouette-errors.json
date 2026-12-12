@@ -1,0 +1,38 @@
+{
+  "side": {
+    "before": {
+      "intersection": 58158,
+      "union": 60446,
+      "iou": 0.9621480329550343
+    },
+    "after": {
+      "intersection": 58256,
+      "union": 60422,
+      "iou": 0.9641521300188673
+    }
+  },
+  "oblique": {
+    "before": {
+      "intersection": 63759,
+      "union": 65704,
+      "iou": 0.9703975404845976
+    },
+    "after": {
+      "intersection": 64905,
+      "union": 65541,
+      "iou": 0.990296150501213
+    }
+  },
+  "belly": {
+    "before": {
+      "intersection": 82337,
+      "union": 82863,
+      "iou": 0.9936521728636424
+    },
+    "after": {
+      "intersection": 82598,
+      "union": 82834,
+      "iou": 0.9971509283627495
+    }
+  }
+}

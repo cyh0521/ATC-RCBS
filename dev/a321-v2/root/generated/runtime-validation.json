@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "identicalGeometryAcrossSourceRuntimeAndViewer": true,
+  "hashes": {
+    "js/airport-geometry.js": [
+      "0674517c8cc5d6611317225b03d002e748a000d318cf8b92c170ca76ee2c7710",
+      "0a0036e5a9b5a16ce66a4356b1fe773c885be616dbf78c160ba32b72730718e1"
+    ],
+    "js/airport-geometry-runtime.js": [
+      "0674517c8cc5d6611317225b03d002e748a000d318cf8b92c170ca76ee2c7710",
+      "0a0036e5a9b5a16ce66a4356b1fe773c885be616dbf78c160ba32b72730718e1"
+    ],
+    "fleet-viewer/assets/geometry-core.js": [
+      "0674517c8cc5d6611317225b03d002e748a000d318cf8b92c170ca76ee2c7710",
+      "0a0036e5a9b5a16ce66a4356b1fe773c885be616dbf78c160ba32b72730718e1"
+    ]
+  },
+  "hangarMenuContainsBoth": true,
+  "lazyLoaderBuildsBoth": true,
+  "lazyLoaderCachesBoth": true,
+  "additionalNetworkRequests": [],
+  "defaultCatalogUnchanged": true
+}

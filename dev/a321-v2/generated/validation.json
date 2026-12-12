@@ -1,0 +1,90 @@
+{
+  "passed": true,
+  "inputs": {
+    "reference": "1665494e63c366759d80e35aa4d583f45f77ee0147a2dc49f4065130ae357983",
+    "originalGeometry": "3603d2615a85826f18e211d22baaa3dbc6f57067955f6b0953a0f022da84d038"
+  },
+  "originalUnchanged": true,
+  "defaultCatalogUnchanged": true,
+  "controlsAndGearsUnchanged": true,
+  "rotorPivotsUnchanged": true,
+  "maxHingeMotion": 1.5700924586837752e-16,
+  "gearPosesChecked": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1
+  ],
+  "triangles": {
+    "old": 19670,
+    "v2": 26598
+  },
+  "outerShellMetrics": {
+    "starboard": {
+      "sourceTriangles": 1169,
+      "oldTriangles": 294,
+      "newTriangles": 1254,
+      "referenceToOld": {
+        "samples": 12000,
+        "mean": 0.007414878438152212,
+        "p95": 0.018934742578944504,
+        "max": 0.03755408419453382
+      },
+      "referenceToV2": {
+        "samples": 12000,
+        "mean": 0.0005114681504434889,
+        "p95": 0.0012018153483663858,
+        "max": 0.010261316241080742
+      },
+      "oldToReference": {
+        "samples": 12000,
+        "mean": 0.009003762558424444,
+        "p95": 0.026927659989816118,
+        "max": 0.048098202204761145
+      },
+      "v2ToReference": {
+        "samples": 12000,
+        "mean": 0.000519596819338625,
+        "p95": 0.0011890940215842421,
+        "max": 0.011278481092722356
+      }
+    },
+    "port": {
+      "sourceTriangles": 1139,
+      "oldTriangles": 294,
+      "newTriangles": 1254,
+      "referenceToOld": {
+        "samples": 12000,
+        "mean": 0.007456035734289797,
+        "p95": 0.019055768822976122,
+        "max": 0.03778794930916282
+      },
+      "referenceToV2": {
+        "samples": 12000,
+        "mean": 0.0005359315763966837,
+        "p95": 0.0013160075374155586,
+        "max": 0.010392653686496882
+      },
+      "oldToReference": {
+        "samples": 12000,
+        "mean": 0.008955223809701825,
+        "p95": 0.02690717805022295,
+        "max": 0.048173764791006726
+      },
+      "v2ToReference": {
+        "samples": 12000,
+        "mean": 0.0005497619836577704,
+        "p95": 0.0013277613371992583,
+        "max": 0.012323503061425703
+      }
+    }
+  },
+  "method": "12000 area-stratified holdout barycentric samples per direction/side; seeds distinct from fit cuts; exact triangle distances. GLB-only mask: all materials in each local engine volume, X .435.. .815, radial band .095.. .185, radial-facing faces, top +-20deg excluded for pylon, accept within .002 of GLB own outermost radial hit. No model-dependent source selection. Triangle centroids define mask boundaries.",
+  "limits": [
+    "Exterior metric covers main nacelle shell only; excludes intake lip, exhaust, pylon and upper pylon sector. Boundary triangles can cross domain.",
+    "Port GLB was not used to fit the controls; mirrored procedural port is independently evaluated.",
+    "No whole-aircraft similarity or full animated collision acceptance claimed.",
+    "Fit data are section controls; no GLB mesh/loader in game."
+  ]
+}

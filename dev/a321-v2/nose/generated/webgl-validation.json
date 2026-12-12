@@ -1,0 +1,73 @@
+{
+  "passed": true,
+  "exitCode": 0,
+  "renderer": "Actual game createAirportRenderer via headless Edge/SwiftShader; not hardware performance validation.",
+  "screenshot": "webgl-comparison.png",
+  "moduleSha256": "45e34ae83a7e9ec9acc9e992cca0b68adf5fb340e68a710fa66f98aed05fcec3",
+  "browserResult": {
+    "passed": true,
+    "views": [
+      {
+        "stage": "精修前",
+        "view": "機鼻側面 · 素模",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "機鼻側面 · 素模",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "駕駛艙正面 · 塗裝",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "駕駛艙正面 · 塗裝",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "機鼻斜前 · 塗裝",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "機鼻斜前 · 塗裝",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "機鼻俯視 · 素模",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "機鼻俯視 · 素模",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "前輪艙 · 半收輪",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "前輪艙 · 半收輪",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "全機斜前 · 塗裝",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "全機斜前 · 塗裝",
+        "rendered": true
+      }
+    ],
+    "animatedRenderPoses": 3
+  }
+}

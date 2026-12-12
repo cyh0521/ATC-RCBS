@@ -1,0 +1,18 @@
+{
+  "candidateTriangles": 6166,
+  "outerAccepted": 3743,
+  "excluded": 2423,
+  "excludedReasons": {
+    "radially-occluded-or-open": 1886,
+    "transverse-or-nonradial": 537
+  },
+  "glassComponents": 6,
+  "primaryReferenceTriangles": 2515,
+  "outsideCandidates": 4894,
+  "outsideReasons": {
+    "other-material-or-volume-exclusion": 664,
+    "wheelwell-or-door-material-candidate": 82,
+    "gear-or-low-attachment-candidate": 4148
+  },
+  "glassComponentCount": 6
+}

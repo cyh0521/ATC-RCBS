@@ -1,5 +1,5 @@
 (function(root){
- const pairs={'B737-800':['mandarin'],'A321-200':['eva'],'ATR 72-600':['uni','mandarin'],'MD-82':['fat']};
+ const pairs={'B737-800':['mandarin','mandarin-ci'],'A321-200':['eva'],'ATR 72-600':['uni','mandarin'],'MD-82':['fat']};
  const presets=['morning','fog','crosswind','dusk','night'];
  function validate(m){
   const errors=[],num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;

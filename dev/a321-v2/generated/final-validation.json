@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "geometryMatchesMeasuredAndWebGLRenderedBuild": true,
+  "minimumSampledFanRadialClearance": 0.0028590804388247543,
+  "fanPhasesChecked": [
+    0,
+    0.3,
+    0.7,
+    1.3,
+    2.3,
+    3.8,
+    5.4
+  ],
+  "maximumRearSeamDistance": 1.1102230246251565e-16,
+  "rearSeamPoints": 256,
+  "newFixedEngineTriangles": 8060,
+  "newEngineDegenerates": 0,
+  "noRuntimeGlbLoader": true,
+  "moduleSha256": "f2b658ae67e153a0e26e1fd70f1831790e215252ceaff1f83c35b1cff58916da",
+  "referenceSha256": "1665494e63c366759d80e35aa4d583f45f77ee0147a2dc49f4065130ae357983",
+  "limits": "Vertex radial clearance at 7 fan phases is a local envelope check, not complete swept-solid collision proof."
+}

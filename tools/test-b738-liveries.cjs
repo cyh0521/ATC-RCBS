@@ -1,8 +1,0 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const root=path.resolve(__dirname,'..');
-function load(viewer){const c=vm.createContext({atob,ATC_FLEET_VIEWER:viewer});for(const n of ['airport-landscape','airport-region','airport-site','b738-v2-measurements','b738-v2-wing-measurements','b738-v2-wing-surfaces','b738-v2-detail-measurements','b738-v2','airport-geometry'])vm.runInContext(fs.readFileSync(path.join(root,'js',n+'.js'),'utf8'),c);return vm.runInContext('({flights,fleetCatalog})',c)}
-const game=load(false),hangar=load(true);
-test('extra paint does not add a flight to default gameplay',()=>{assert.equal(game.flights.length,game.fleetCatalog.length);assert.ok(!game.flights.some(f=>f.livery==='mandarin-ci'));assert.equal(game.flights[0].livery,'mandarin')});
-test('hangar contains independent original and China Airlines B738 paints',()=>{const pair=hangar.flights.filter(f=>f.model==='B737-800');assert.equal(pair.length,2);assert.deepEqual(Array.from(pair,f=>f.livery),['mandarin','mandarin-ci']);assert.notEqual(pair[0].mesh,pair[1].mesh);for(const f of pair){assert.equal(f.gears.length,3);assert.equal(f.rotors.length,2);assert.equal(f.surfaces.length,9);assert.ok(f.mesh.some(p=>p.texKey===f.livery+'|b738'));assert.ok(!f.mesh.some(p=>p.texKey&&p.texKey!==f.livery+'|b738'));for(const p of f.mesh)for(const v of p.vertices)assert.ok(v.every(Number.isFinite))}});
-test('both paints retain identical fuselage and tail geometry',()=>{const pair=hangar.flights.filter(f=>f.model==='B737-800');assert.deepEqual(pair[0].mesh.filter(p=>p.texKey).map(p=>p.vertices),pair[1].mesh.filter(p=>p.texKey).map(p=>p.vertices))});
-

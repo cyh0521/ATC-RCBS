@@ -1,0 +1,52 @@
+{
+  "passed": true,
+  "exitCode": 0,
+  "renderer": "Actual game createAirportRenderer via headless Edge/SwiftShader; not hardware performance validation.",
+  "screenshot": "webgl-comparison.png",
+  "browserResult": {
+    "passed": true,
+    "views": [
+      {
+        "model": "A321-200",
+        "view": "全機斜前",
+        "rendered": true
+      },
+      {
+        "model": "A321-200 v2",
+        "view": "全機斜前",
+        "rendered": true
+      },
+      {
+        "model": "A321-200",
+        "view": "右短艙側面",
+        "rendered": true
+      },
+      {
+        "model": "A321-200 v2",
+        "view": "右短艙側面",
+        "rendered": true
+      },
+      {
+        "model": "A321-200",
+        "view": "右短艙正面",
+        "rendered": true
+      },
+      {
+        "model": "A321-200 v2",
+        "view": "右短艙正面",
+        "rendered": true
+      },
+      {
+        "model": "A321-200",
+        "view": "右短艙斜前",
+        "rendered": true
+      },
+      {
+        "model": "A321-200 v2",
+        "view": "右短艙斜前",
+        "rendered": true
+      }
+    ],
+    "animatedRenderPoses": 3
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "method": "Independent 6000 area-weighted GLB lip-region probes per side, all source materials; X .825.. .855, radius .085.. .15 around inherited axis, top sector excluded; nearest all aircraft target triangles. Forward only, no equivalent original lip grouping claimed.",
+  "sides": {
+    "starboard": {
+      "triangles": 408,
+      "referenceToOld": {
+        "samples": 6000,
+        "mean": 0.020361826752078645,
+        "p95": 0.03879404109353028,
+        "max": 0.043747461668364365
+      },
+      "referenceToV2": {
+        "samples": 6000,
+        "mean": 0.001069213073015576,
+        "p95": 0.002503771422927235,
+        "max": 0.0035167547013199778
+      }
+    },
+    "port": {
+      "triangles": 408,
+      "referenceToOld": {
+        "samples": 6000,
+        "mean": 0.020305988338172723,
+        "p95": 0.03886401095220466,
+        "max": 0.0436501917913493
+      },
+      "referenceToV2": {
+        "samples": 6000,
+        "mean": 0.001048379933762959,
+        "p95": 0.0024527354072762645,
+        "max": 0.0035811805422918713
+      }
+    }
+  }
+}

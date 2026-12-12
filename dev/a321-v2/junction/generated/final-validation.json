@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "moduleSha256": "a00a43cc0fce6e65ae763fee8c64cef1d8e56260ccffbb93972a8d049ca9484e",
+  "runtimeSnapshotMatches": true,
+  "browserGeometryMatchesSnapshot": true,
+  "browserNumericQuantization": 1e-7,
+  "originalHingesAndMovingSurfacesUnchanged": true
+}

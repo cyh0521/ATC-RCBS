@@ -1,0 +1,74 @@
+{
+  "passed": true,
+  "exitCode": 0,
+  "renderer": "Actual game createAirportRenderer via headless Edge/SwiftShader; not hardware performance validation.",
+  "screenshot": "webgl-comparison.png",
+  "moduleSha256": "a00a43cc0fce6e65ae763fee8c64cef1d8e56260ccffbb93972a8d049ca9484e",
+  "browserResult": {
+    "passed": true,
+    "geometrySha256": "f5c528ecfb76f71bcfcf06e8f61438bb5402b91ac183ded4ddce9ea4c8c8f2f1",
+    "views": [
+      {
+        "stage": "精修前",
+        "view": "翼身交界俯視",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "翼身交界俯視",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "上側接縫特寫",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "上側接縫特寫",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "下側保護帶特寫",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "下側保護帶特寫",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "主輪艙半收輪",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "主輪艙半收輪",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "翼身塗裝",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "翼身塗裝",
+        "rendered": true
+      },
+      {
+        "stage": "精修前",
+        "view": "全機斜前",
+        "rendered": true
+      },
+      {
+        "stage": "精修後",
+        "view": "全機斜前",
+        "rendered": true
+      }
+    ],
+    "animatedRenderPoses": 3
+  }
+}

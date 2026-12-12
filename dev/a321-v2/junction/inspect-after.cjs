@@ -1,0 +1,4 @@
+const a=require('../audit-lib.cjs'),out=a.path.join(__dirname,'generated');a.fs.mkdirSync(out,{recursive:true});const {flights:[f]}=a.load(['A321-200 v2']),ref=a.reference();
+function heights(ts,x,z){const seg=a.cut(ts,0,x),hits=[];for(const s of seg){const[p,q]=s.points;if((p[2]<=z&&q[2]>z)||(q[2]<=z&&p[2]>z)){const y=p[1]+(q[1]-p[1])*(z-p[2])/(q[2]-p[2]);if(y>.25&&y<.85)hits.push({y,mesh:s.mesh,part:s.part});}}return hits.sort((a,b)=>a.y-b.y);}
+const body=a.tris(f.cleanMesh.filter(p=>p.airframePart==='a321V2BodySkin')),wing=a.tris(f.cleanMesh.filter(p=>p.airframePart==='fixed')),rr=ref.triangles.filter(t=>[20,21,26,27].includes(t.mesh));const rows=[];for(const x of [.3,.35])for(const z of [.29,.295,.30,.301,.302,.303,.304,.305,.31])rows.push({x,z,body:heights(body,x,z),wing:heights(wing,x,z),ref:heights(rr,x,z)});a.fs.writeFileSync(a.path.join(out,'inspection-after.json'),JSON.stringify(rows,null,2));console.log(JSON.stringify(rows,null,2));
+

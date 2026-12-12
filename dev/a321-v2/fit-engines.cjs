@@ -1,0 +1,18 @@
+const a=require('./audit-lib.cjs'),ref=a.reference();
+const body=ref.triangles.filter(t=>t.mesh===28&&t.v.some(p=>p[2]>.65&&p[2]<1.2));
+const cy=x=>.316+(.83-x)*.035,cz=.91698,cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+function hits(x,angle){const d=[Math.cos(angle),Math.sin(angle)],result=[];for(const s of a.cut(body,0,x)){const p=[s.points[0][1]-cy(x),s.points[0][2]-cz],v=[s.points[1][1]-s.points[0][1],s.points[1][2]-s.points[0][2]],den=cross(d,v);if(Math.abs(den)<1e-12)continue;const r=cross(p,v)/den,t=cross(p,d)/den;if(r>.001&&r<.185&&t>=-1e-8&&t<=1+1e-8)result.push(r);}return result.sort((a,b)=>a-b);}
+function solve(rows,values,n=5){const mat=Array.from({length:n},()=>Array(n+1).fill(0));for(let i=0;i<rows.length;i++)for(let j=0;j<n;j++){for(let k=0;k<n;k++)mat[j][k]+=rows[i][j]*rows[i][k];mat[j][n]+=rows[i][j]*values[i];}for(let j=0;j<n;j++){let pivot=j;for(let i=j+1;i<n;i++)if(Math.abs(mat[i][j])>Math.abs(mat[pivot][j]))pivot=i;[mat[j],mat[pivot]]=[mat[pivot],mat[j]];const div=mat[j][j];if(Math.abs(div)<1e-12)throw Error('Singular fit');for(let k=j;k<=n;k++)mat[j][k]/=div;for(let i=0;i<n;i++)if(i!==j){const f=mat[i][j];for(let k=j;k<=n;k++)mat[i][k]-=mat[j][k]*f;}}return mat.map(row=>+row[n].toFixed(8));}
+const basis=t=>[1,Math.cos(t),Math.cos(2*t),Math.cos(3*t),Math.cos(4*t)];
+const diagnostics=[];function profile(x,outer=true){const rows=[],values=[],observations=[];for(let j=0;j<72;j++){const angle=(j+.5)*Math.PI/36;if(Math.cos(angle)>.94)continue;const hs=hits(x,angle);if(!hs.length)continue;const radius=outer===true?hs.filter(r=>r>.095).at(-1):outer===false?hs.find(r=>r>.085&&r<.122):hs.filter(r=>r>.012&&r<.09).at(-1);if(radius===undefined)continue;rows.push(basis(angle));values.push(radius);observations.push({angle,radius});}if(rows.length<45)throw Error('Insufficient radial coverage '+x+' '+rows.length);const coeff=solve(rows,values);diagnostics.push({x,outer,points:observations,coeff});return {x,cy:+cy(x).toFixed(8),coeff};}
+function lip(angle){const cos=Math.cos(angle),sin=Math.sin(angle),F=p=>(p[1]-cy(p[0]))*sin-(p[2]-cz)*cos;let best=null;for(const t of body){const points=[];for(let j=0;j<3;j++){const u=t.v[j],v=t.v[(j+1)%3],fa=F(u),fb=F(v);if((fa<=0&&fb>0)||(fb<=0&&fa>0)){const q=fa/(fa-fb);points.push(u.map((x,k)=>x+(v[k]-x)*q));}}for(const p of points){const r=(p[1]-cy(p[0]))*cos+(p[2]-cz)*sin;if(r>.105&&r<.155&&p[0]>.81&&(!best||p[0]>best.x))best={x:p[0],radius:r};}}return best;}
+const lipRows=[],lipXs=[],lipRs=[],lipObservations=[];for(let j=0;j<72;j++){const angle=(j+.5)*Math.PI/36,row=lip(angle);if(row){lipRows.push(basis(angle));lipXs.push(row.x);lipRs.push(row.radius);lipObservations.push({angle,...row});}}
+const profiles=[.42,.44,.47,.51,.55,.59,.63,.67,.71,.75,.78,.80,.815,.825].map(x=>profile(x));
+const inner=[.77,.79,.81,.825].map(x=>profile(x,false));
+const core=[];
+const controls={version:1,outer:profiles,inner,core,lip:{x:solve(lipRows,lipXs),radius:solve(lipRows,lipRs)},axis:{y:.316,z:.91698,slope:.035,referenceX:.83},fan:{x:.779,radius:.09},sourceSha256:ref.sha256};
+a.fs.writeFileSync(a.path.join(a.out,'engine-controls.json'),JSON.stringify(controls,null,2));a.fs.writeFileSync(a.path.join(a.out,'fit-observations.json'),JSON.stringify({referenceSha256:ref.sha256,method:'Exact GLB triangle/plane cuts; 72 angles at fit stations; top +-20deg excluded for pylon; five cosine coefficients. No source triangles in runtime. Inner wall uses first hit in [.085,.122]. Lip uses radial-plane maximum X within radial band [.105,.155].',diagnostics,lipObservations},null,2));
+console.log(JSON.stringify({outer:profiles,inner,lip:controls.lip,lipExamples:lipObservations.filter((_,i)=>i%9===0)},null,2));
+
+
+

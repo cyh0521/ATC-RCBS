@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "moduleSha256": "db1c7dd6d2a2c3a133d69ca2cd30971e9144760c68a0e974785ecbc0c0339c33",
+  "referenceSha256": "1665494e63c366759d80e35aa4d583f45f77ee0147a2dc49f4065130ae357983",
+  "originalUnchanged": true,
+  "gearsDoorsHingesSurfacesRotorsUnchanged": true,
+  "allChangesFixedWing": true,
+  "changedPolygons": 176,
+  "triangles": {
+    "before": 35382,
+    "after": 35382
+  },
+  "degenerate": {
+    "before": 124,
+    "after": 124
+  },
+  "metrics": {
+    "referenceToBefore": {
+      "samples": 11568,
+      "mean": 0.01848683941955857,
+      "p95": 0.03517394801687891,
+      "max": 0.04215107849394047
+    },
+    "referenceToAfter": {
+      "samples": 11568,
+      "mean": 0.008853129080834393,
+      "p95": 0.024684734015712185,
+      "max": 0.03595845401338663
+    },
+    "beforeToReference": {
+      "samples": 15782,
+      "mean": 0.01810636226681069,
+      "p95": 0.03462397992827374,
+      "max": 0.04150117096553462
+    },
+    "afterToReference": {
+      "samples": 15986,
+      "mean": 0.008824597052014552,
+      "p95": 0.023643993419009253,
+      "max": 0.03422594731185819
+    }
+  },
+  "referenceCandidates": 16586,
+  "acceptedOuter": 180,
+  "method": "Positive wing root Z=.34..80, chord fraction .03..65, Y=.32..58. Exact box clipping and area weighted probes, up to 20,000 per direction before chord filter. Identical vertical outer-skin heuristic on GLB meshes26/27 and model fixed skin, excluding transverse internal loft end caps; exact nearest-triangle unsigned distances. Right-side controls mirrored, both model sides checked structurally. Same GLB, not independent test data.",
+  "limits": [
+    "Fixed root only; chord .55..75 fades to unchanged hinge. Span .34..40 fades in and .50..80 fades out.",
+    "No claim of full wing/body watertight union or swept-volume collision certification.",
+    "Reference segmentation is geometric; raw comparison and controls retained."
+  ]
+}
