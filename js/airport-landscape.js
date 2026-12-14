@@ -100,8 +100,8 @@ function buildEnvironmentDetails(){
    for(let k=0;k<3;k++)modelEllipsoid(sx+k*5-5,sz+(k%2)*3,.22,sr*.7,sr*.6,.65+k*.1,k%2?'#466441':'#577248',8,4);
   }
  });
- siteGroup('Service hangar doors, wall panels and roof seams',()=>{
-  for(const [x,z,w,d,h] of [[898,255,62,22,1.8],[855,262,39,16,1.15],[1240,143,20,53,2.2],[1266,145,21,40,1.9]]){
+ function hangarDetails(buildings){
+  for(const [x,z,w,d,h] of buildings){
    for(let j=0;j<3;j++){
     const xx=x+3+j*w/3.2;
     face([sitePoint([xx,z+d+.25],.15),sitePoint([xx+w/4,z+d+.25],.15),sitePoint([xx+w/4,z+d+.25],h*.82),sitePoint([xx,z+d+.25],h*.82)],'#647d80',3,2);
@@ -109,7 +109,9 @@ function buildEnvironmentDetails(){
    }
    for(let xx=x+1;xx<x+w;xx+=2.5)modelRibbon([[xx,z],[xx,z+d]],.22,'#e4e2d1',h+.035);
   }
- });
+ }
+ siteGroup('West apron legacy doors',()=>hangarDetails([[898,255,62,22,1.8],[855,262,39,16,1.15]]));
+ siteGroup('Service hangar doors, wall panels and roof seams',()=>hangarDetails([[1240,143,20,53,2.2],[1266,145,21,40,1.9]]));
  terminalGroup('Terminal landside facade, entrance canopy and stairs',()=>{
   for(let i=0;i<38;i++){
    const x=1325+i*5.2,z=236-i*.73;

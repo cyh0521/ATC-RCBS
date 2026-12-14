@@ -39,6 +39,7 @@ function playNextMarquee(ch){
  const dur=Math.min(5600,Math.max(1400,targetMs));
  const finish=()=>{
   marqueePlaying[ch]=false;
+  globalThis.AirportAudio?.playSquelchTail();
   if(marqueeQueue[ch].length){playNextMarquee(ch);return}
   marqueeHideTimer[ch]=setTimeout(()=>{
    el.closest('.ch-row')?.classList.remove('active');
@@ -201,13 +202,13 @@ function initConsole(){
   (get(isDepFlight(f)?'roster-dep':'roster-arr')||get('roster'))?.append(b);
  });
  if(get('briefing-modal')?.classList.contains('show'))game.paused=true;
- get('start-shift')?.addEventListener('click',()=>{get('briefing-modal')?.classList.remove('show');game.paused=false;previous=null;globalThis.AirportAudio?.unlock();ping(660,.07);render()});
+ get('start-shift')?.addEventListener('click',()=>{get('briefing-modal')?.classList.remove('show');game.paused=false;previous=null;globalThis.AirportAudio?.unlock();if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('start');else ping(660,.07);render()});
  get('res-again')?.addEventListener('click',restartSession);
  get('weather')?.addEventListener('change',e=>{game.setWeather(e.target.value);render()});
  get('atis-btn')?.addEventListener('click',()=>{
   if(!game.lastAtisText)return;
   showAtisBar(game.lastAtisText,Math.max(3,game.lastAtisText.length*.09));
-  ping(740,.06,.03);
+  if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('atis');else ping(740,.06,.03);
  });
  get('rate').onchange=()=>{game.rate=Number(get('rate').value);previous=null;render()};
  get('pause').onclick=()=>{game.paused=!game.paused;previous=null;render()};
@@ -228,14 +229,15 @@ function initConsole(){
  get('tools-close')?.addEventListener('click',closeTools);
  toolsModal?.addEventListener('click',e=>{if(e.target===toolsModal)closeTools();});
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTools();get('radar-modal')?.classList.remove('show');}});
- if(get('sound'))get('sound').onclick=()=>{soundOn=!soundOn;globalThis.AirportAudio?.setEnabled(soundOn);get('sound').setAttribute('aria-pressed',soundOn);get('sound').textContent=soundOn?'音效開':'靜音';if(soundOn)ping(660,.06)};
+ if(get('sound'))get('sound').onclick=()=>{soundOn=!soundOn;globalThis.AirportAudio?.setEnabled(soundOn);get('sound').setAttribute('aria-pressed',soundOn);get('sound').textContent=soundOn?'音效開':'靜音';if(soundOn){if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('ui');else ping(660,.06)}};
+ if(get('music-btn'))get('music-btn').onclick=()=>{const next=!(globalThis.AirportAudio?.isMusicEnabled?.()??true);globalThis.AirportAudio?.setMusicEnabled?.(next);get('music-btn').setAttribute('aria-pressed',next);get('music-btn').textContent=next?'配樂開':'配樂關';if(next)globalThis.AirportAudio?.playUiClick?.('ui')};
  const setAtcLang=lang=>{
   atcLang=lang==='en'?'en':'zh';
   get('lang-zh')?.setAttribute('aria-pressed',atcLang==='zh');
   get('lang-en')?.setAttribute('aria-pressed',atcLang==='en');
   game.setLang(atcLang);
   if(get('atis-bar')?.classList.contains('show')&&game.lastAtisText)showAtisBar(game.lastAtisText,Math.max(3,game.lastAtisText.length*.09));
-  ping(680,.05,.025);
+  if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('lang');else ping(680,.05,.025);
  };
  get('lang-zh')?.addEventListener('click',()=>setAtcLang('zh'));
  get('lang-en')?.addEventListener('click',()=>setAtcLang('en'));
@@ -480,11 +482,12 @@ function updateRadarTip(){
    const msg=game.conflict?game.conflict.msg:'';
    if(msg){
     banner.textContent=msg;banner.classList.add('show');
-    if(msg!==lastAlertMsg){lastAlertMsg=msg;ping(320,.14,.06)}
+    if(msg!==lastAlertMsg){lastAlertMsg=msg;if(globalThis.AirportAudio?.playAlert)globalThis.AirportAudio.playAlert();else ping(320,.14,.06)}
    }else{banner.classList.remove('show');lastAlertMsg=''}
   }
   while(lastScoreCount<game.scoreEvents.length){
    const ev=game.scoreEvents[lastScoreCount++];
+   globalThis.AirportAudio?.playScore(ev.delta);
    const toastBox=get('score-toast');
    if(toastBox){
     const div=document.createElement('div');
@@ -552,7 +555,7 @@ function updateRadarTip(){
      if(typeof setView==='function'&&typeof camera!=='undefined'&&restore!==camera.viewMode)setView(restore);
     }
     if(key==='offer')f.autoAssume=true;
-    if(game.issue(key))ping(520,.05);
+    if(game.issue(key)){if(globalThis.AirportAudio?.playPttTx)globalThis.AirportAudio.playPttTx();else ping(520,.05)}
     render();
    };
    get('actions').append(b);
@@ -560,7 +563,11 @@ function updateRadarTip(){
  }
  if(game.events.length>lastEventCount){
   const newest=game.events[game.events.length-1];
-  if(newest&&newest.who!==game.seat&&newest.channel!=='協調')ping(newest.text.includes('報到')?880:740,.08,.035);
+  if(newest&&newest.who!==game.seat&&newest.channel!=='協調'){
+   const checkIn=newest.text.includes('報到')||newest.text.includes('請求')||newest.text.includes('申請')||newest.text.includes('request');
+   if(globalThis.AirportAudio?.playRadioRx)globalThis.AirportAudio.playRadioRx(newest.channel,checkIn);
+   else ping(newest.text.includes('報到')?880:740,.08,.035);
+  }
   lastEventCount=game.events.length;
  }
  if(changed('log',game.events.length)){

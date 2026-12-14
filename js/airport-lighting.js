@@ -19,13 +19,71 @@ function createAirportRenderer(surface) {
  renderer.setClearColor(0x000000, 0);
 
  const scene = new THREE.Scene();
+ const westApron=surface.id==='lit-scene'&&typeof westApronBuildings==='function'&&westApronBuildings(THREE);
+ if(westApron){
+  westApron.scale.setScalar(siteScale);
+  westApron.position.set(siteX(855),.055,siteZ(278));
+  westApron.rotation.y=Math.atan2(5,106);
+  scene.add(westApron);
+ }
+ // The lead-ins run along Z. Only the stop bars are staggered.
+ const selector=surface.id==='lit-scene' && document.getElementById('terminal-version');
+ const doorCache=new WeakMap(),upAxis=new THREE.Vector3(0,1,0);
+ let terminal;
+ function showTerminal(){
+  if(!selector || selector.value!=='preview'){
+   if(terminal)terminal.visible=false;
+   return false;
+  }
+  if(!terminal){
+   try{
+    const {metresToMap,facade}=KINMEN_TERMINAL_LAYOUT;
+    const model=kinmenExterior(THREE,{gameMode:true});
+    model.scale.setScalar(siteScale*metresToMap);
+    model.position.set(siteX(1425),.055,siteZ(facade));
+    model.name='RCBS terminal preview';
+    scene.add(model);
+    terminal=model;
+   }catch(error){
+    console.error('Terminal preview unavailable',error);
+    selector.value='classic';
+    selector.disabled=true;
+    return false;
+   }
+  }
+  terminal.visible=true;
+  return true;
+ }
  scene.fog = new THREE.FogExp2(0xb8d0de, 0.00011);
 
  const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e3a1f, 0.55);
  scene.add(hemiLight);
 
+ // Kinmen Shangyi Airport (RCBS) physical solar position: 24°25'44"N 118°21'40"E, UTC+8, RWY 06 true bearing 063.36°.
+ const RCBS_LAT = (24 + 25 / 60 + 44 / 3600) * Math.PI / 180;
+ const RCBS_LON = 118 + 21 / 60 + 40 / 3600;
+ const RCBS_TZ = 8;
+ const RCBS_RWY_BRG = 63.36 * Math.PI / 180;
+ function computeKinmenSunDir(localHour, dayOfYear = 90) {
+  const gamma = (2 * Math.PI / 365) * (dayOfYear - 1 + (localHour - 12) / 24);
+  const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma) - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+  const decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma) - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma) - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+  const trueSolarMin = ((localHour * 60 + eqTime + 4 * (RCBS_LON - 15 * RCBS_TZ)) % 1440 + 1440) % 1440;
+  const hourAngle = (trueSolarMin / 4 - 180) * Math.PI / 180;
+  const sinAlt = Math.sin(RCBS_LAT) * Math.sin(decl) + Math.cos(RCBS_LAT) * Math.cos(decl) * Math.cos(hourAngle);
+  const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+  const cosAlt = Math.cos(alt);
+  const cosAz = cosAlt > 1e-6 ? Math.max(-1, Math.min(1, (Math.sin(decl) - Math.sin(RCBS_LAT) * Math.sin(alt)) / (Math.cos(RCBS_LAT) * cosAlt))) : 0;
+  const az = hourAngle > 0 ? 2 * Math.PI - Math.acos(cosAz) : Math.acos(cosAz);
+  const relAz = az - RCBS_RWY_BRG;
+  return [cosAlt * Math.cos(relAz), Math.sin(alt), cosAlt * Math.sin(relAz)];
+ }
+ const initSunDir = computeKinmenSunDir(8.5, 90);
+ const SUN_DIST = 1200;
+
  const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.15);
- sunLight.position.set(-820, 720, 420);
+ sunLight.position.set(initSunDir[0] * SUN_DIST, initSunDir[1] * SUN_DIST, initSunDir[2] * SUN_DIST);
+
  sunLight.castShadow = true;
  const shadowSize = Math.min(2048, renderer.capabilities.maxTextureSize || 2048);
  sunLight.shadow.mapSize.width = shadowSize;
@@ -42,7 +100,7 @@ function createAirportRenderer(surface) {
  const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: {
-   sunDir: { value: new THREE.Vector3(-0.82, 0.48, 0.42).normalize() },
+   sunDir: { value: new THREE.Vector3(...initSunDir).normalize() },
    zenithCol: { value: new THREE.Vector3(0.16, 0.38, 0.64) },
    horizonCol: { value: new THREE.Vector3(0.66, 0.78, 0.85) },
    sunCol: { value: new THREE.Vector3(0.65, 0.55, 0.38) }
@@ -406,7 +464,7 @@ function createAirportRenderer(surface) {
     g.restore();
    }
    const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
-   const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.36,metalness:.16,side:THREE.DoubleSide});liveryMats.set(texKey,mat);return mat;
+   const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.65,metalness:.02,side:THREE.DoubleSide});liveryMats.set(texKey,mat);return mat;
   }
   if(livery==='uni'&&acType==='atr'&&tailSide?.startsWith('engine-')){
    g.fillStyle='#f5f6f3';g.fillRect(0,0,2048,1024);g.fillStyle='#6b6e6d';g.textAlign='center';
@@ -415,7 +473,7 @@ function createAirportRenderer(surface) {
    g.font='900 165px Arial';g.fillText('600',cx,620,390);
    g.font='bold 55px Arial';g.fillText('72',cx+225,470);
    const tex=new THREE.CanvasTexture(cv);if(THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;else tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
-   const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.36,metalness:.16,side:THREE.DoubleSide});liveryMats.set(texKey,mat);return mat;
+   const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.65,metalness:.02,side:THREE.DoubleSide});liveryMats.set(texKey,mat);return mat;
   }
   // Top half (y: 0..512): Fuselage Port (0..256) & Starboard (256..512).
   // Bottom half (y: 512..1024): Vertical Tail Fin (true 2D side-view bounding box).
@@ -446,12 +504,15 @@ function createAirportRenderer(surface) {
   const maTailPoint=t=>[maBezier(-.9864,-1.42,-1.65,-1.67,t),maBezier(.560,.590,.730,.850,t)];
   const maTailBoundary=y=>{if(y>=.85)return -1.67+10*(y-.85)**2;let lo=0,hi=1;for(let k=0;k<26;k++){const t=(lo+hi)/2;if(maTailPoint(t)[1]<y)lo=t;else hi=t;}return maTailPoint((lo+hi)/2)[0];};
   const maUpper=u=>{if(u>=-.18)return maSegment(u,[-.18,-.02112676],[.02,-.27],[.23,-.18],[.325,maLower(.325)+.012]);const x=u*5.48;if(x<=-1.67)return 3;let lo=0,hi=1;for(let k=0;k<26;k++){const t=(lo+hi)/2;if(maTailPoint(t)[0]>x)lo=t;else hi=t;}return (maTailPoint((lo+hi)/2)[1]-.566)/.284;};
+  const paint=tailSide==='cabinV2'&&acType==='a321'&&typeof a321V2Paints!=='undefined'?a321V2Paints[livery]:null;
+  if(paint){cv.width=4096;cv.height=2048;g.scale(2,2);}
   const drawFuselage = (y0, isPort) => {
    g.save();
    g.beginPath(); g.rect(0, y0, 2048, 256); g.clip();
    g.fillStyle = '#f5f6f3'; g.fillRect(0, y0, 2048, 256);
    const px = u => (isPort ? (0.5 - u) : (u + 0.5)) * 2048;
    const py = ca => y0 + 128 * (1 - ca);
+   if(paint){paint.body(g,px,y0,isPort);g.restore();return;}
    if(livery==='uni'&&acType==='atr'){
     // B-17001: side-profile reference, with supplemental starboard/belly photos.
     // x is nose-to-tail fraction; y is physical height above the wheel datum.
@@ -685,6 +746,10 @@ function createAirportRenderer(surface) {
     }
     g.restore();return;
    }
+   if(acType==='a321'&&tailSide==='cabinV2'&&typeof drawA321V2Cabin==='function'){
+    drawA321V2Cabin(g,px,y0,isPort);
+    g.restore();return;
+   }
    const doors = acType === 'atr' ? [-0.224, 0.262] : acType === 'b738' ? [-0.353, 0.350] : acType === 'md82' ? [-0.180, 0.365] : [-0.340, -0.095, 0.160, 0.345];
    const doorW = acType === 'atr' ? 34 : acType === 'md82' ? 28 : 26;
    for (const du of doors) {
@@ -749,7 +814,7 @@ function createAirportRenderer(surface) {
   const modelKey={b738:'B737-800',a321:'A321-200',atr:'ATR 72-600',md82:'MD-82'}[acType];
   const layout=flights.find(f=>f.model===modelKey&&f.livery===livery)?.tailArtwork;
   const edgeAt=v=>{const rows=layout?.edges||[{v:0,le:0,te:1},{v:1,le:.7,te:1}];let i=rows.findIndex(r=>r.v>=v);if(i<1)i=1;const a=rows[i-1],b=rows[i],t=(v-a.v)/(b.v-a.v||1);return {le:a.le+(b.le-a.le)*t,te:a.te+(b.te-a.te)*t};};
-  if(livery==='uni'&&acType==='atr'){
+  if(paint){paint.fin(g);}else if(livery==='uni'&&acType==='atr'){
    g.fillStyle='#009342';g.fillRect(0,512,2048,512);
    // Physical fin bounding box, including the long dorsal leading edge.
    const X=x=>(-.65976262-x)/1.24023738*2048,Y=y=>1024-(y-.450057)/.617036*512;
@@ -803,14 +868,17 @@ function createAirportRenderer(surface) {
   g.restore();
   const tex = new THREE.CanvasTexture(cv);
   if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-  else if((livery==='uni'&&acType==='atr')||livery==='mandarin-ci'||(livery==='mandarin'&&acType==='b738'))tex.encoding=THREE.sRGBEncoding;
+  else if(paint||(livery==='uni'&&acType==='atr')||livery==='mandarin-ci'||(livery==='mandarin'&&acType==='b738'))tex.encoding=THREE.sRGBEncoding;
   tex.anisotropy = 8;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.36, metalness: 0.16, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.02, side: THREE.DoubleSide });
   liveryMats.set(texKey, mat);
   return mat;
  }
 
  // Viewer material variants share immutable position/normal/UV buffers; colours remain private.
+ const whiteEnamel=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65,metalness:.02,side:THREE.DoubleSide});
+ const cockpitGlazing=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.09,emissive:0x091420,side:THREE.DoubleSide});
+ const satinCabins=new WeakMap();
  const viewerGeometryCache=new WeakMap();
  function buildGeometry(polys, smooth, matId = 0) {
   const first=globalThis.ATC_FLEET_VIEWER&&polys[0]?.vertices;
@@ -1004,13 +1072,15 @@ function createAirportRenderer(surface) {
   if (meshCache.has(mesh)) return meshCache.get(mesh);
   const group = new THREE.Group();
   const v2=definition?.model==='ATR 72-600';
+  let satinKey;
   const openSet=v2?new Set(mesh):null,closedSet=v2?new Set(definition.stowedExterior):null;
   if(v2){group.userData.openSkin=[];group.userData.closedSkin=[];}
   const buckets = new Map();
   for (const poly of v2?[...mesh,...definition.stowedExterior.filter(p=>!openSet.has(p))]:mesh) {
    const m = poly.material || 0;
+   if(poly.satinCabin)satinKey=poly.texKey;
    const mode=v2?(openSet.has(poly)?closedSet.has(poly)?'shared':'open':'closed'):'';
-   const key = m + '|' + (poly.texKey || '') + '|' + (poly.smooth ? 1 : 0)+'|'+mode+'|'+!!poly.depthBias;
+   const key = m + '|' + (poly.texKey || '') + '|' + (poly.smooth ? 1 : 0)+'|'+mode+'|'+!!poly.depthBias+'|'+(poly.finish||'');
    if (!buckets.has(key)) buckets.set(key, { m, texKey: poly.texKey || '', smooth: !!poly.smooth, depthBias:!!poly.depthBias, mode, polys: [] });
    buckets.get(key).polys.push(poly);
   }
@@ -1018,12 +1088,23 @@ function createAirportRenderer(surface) {
    const isTerrain = m === 7 || m === 8;
    const geo = buildGeometry(polys, isTerrain || smooth, m);
    let mat = texKey ? getAircraftLiveryMat(texKey) : (materials[m] || materials[0]);
+   if(texKey&&texKey===satinKey){
+    if(!satinCabins.has(mat)){
+     const satin=mat.clone();satin.roughness=.87;satin.metalness=0;
+     if(texKey==='eva|a321|cabinV2'&&typeof a321V2Paints!=='undefined')a321V2Paints.eva.configureCabin?.(satin);
+     satinCabins.set(mat,satin);
+    }
+    mat=satinCabins.get(mat);
+   }
+   if(polys[0].finish==='glazing')mat=cockpitGlazing;
+   if(polys[0].finish==='enamel')mat=whiteEnamel;
    if(depthBias){mat=mat.clone();mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2;}
    const obj = new THREE.Mesh(geo, mat);
    obj.userData.origMat = mat;
    const isFlatGround = polys.every(p => p.vertices.every(v => v[1] < 0.35));
    obj.castShadow = !isFlatGround && m !== 4 && m !== 5 && m !== 6 && m !== 7;
    obj.receiveShadow = m !== 6;
+   if(polys[0].finish==='glazing')obj.castShadow=obj.receiveShadow=false;
    group.add(obj);
    if(mode==='open')group.userData.openSkin.push(obj);
    if(mode==='closed'){group.userData.closedSkin.push(obj);obj.visible=false;}
@@ -1033,16 +1114,38 @@ function createAirportRenderer(surface) {
    group.userData.gears = gears.map(g => {
     const pivotGrp=new THREE.Group();pivotGrp.position.set(...g.pivot);
     const wheelParts=landingWheelPolygons(g),wheelPolys=new Set(wheelParts.flatMap(w=>w.polys));
-    const shifted=g.mesh.filter(p=>!wheelPolys.has(p)).map(p=>({...p,vertices:p.vertices.map(v=>v.map((x,k)=>x-g.pivot[k]))}));
+    const shifted=g.mesh.filter(p=>!wheelPolys.has(p)&&!p.seat).map(p=>({...p,vertices:p.vertices.map(v=>v.map((x,k)=>x-g.pivot[k]))}));
     const rubber=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0,side:THREE.DoubleSide});
     const buckets=[{polys:shifted.filter(p=>p.gearPart==='tire'),mat:rubber},{polys:shifted.filter(p=>p.gearPart!=='tire'&&p.material===2),mat:materials[2]},{polys:shifted.filter(p=>p.gearPart!=='tire'&&p.material!==2),mat:materials[3]}];
     const leg=new THREE.Group();pivotGrp.add(leg);
+    const covers=g.mesh.filter(p=>p.seat);
+    let seatCover;
+    if(covers.length){
+     const local=covers.map(p=>({...p,vertices:p.vertices.map(v=>v.map((x,k)=>x-g.pivot[k]))}));
+     const geo=buildGeometry(local,false),pos=geo.attributes.position,base=pos.array.slice();
+     const target=buildGeometry(covers.map(p=>({...p,vertices:p.seat})),false).attributes.position.array;
+     const obj=new THREE.Mesh(geo,materials[3]);obj.userData.origMat=obj.material;
+     obj.castShadow=true;obj.receiveShadow=true;pivotGrp.add(obj);
+     let last=0;
+     seatCover=t=>{
+      if(last===t)return;
+      last=t;
+      for(let i=0;i<base.length;i++)pos.array[i]=base[i]+t*(target[i]-base[i]);
+      pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
+     };
+    }
     for(const {polys,mat} of buckets)if(polys.length){const obj=new THREE.Mesh(buildGeometry(polys,true),mat);obj.userData.origMat=mat;obj.castShadow=true;obj.receiveShadow=true;leg.add(obj);}group.add(pivotGrp);
     const braces=(g.braces||[]).map(b=>({definition:b,rods:[0,1].map(()=>{const rod=new THREE.Mesh(new THREE.CylinderGeometry(b.radius,b.radius,1,12),metal);rod.userData.origMat=metal;rod.castShadow=true;group.add(rod);return rod;})}));
     const doors=(g.doors||[]).map(d=>{
      const pg=new THREE.Group();pg.position.set(...d.pivot);const buckets=new Map();
      for(const p of d.mesh){const key=p.texKey||'';if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push({...p,vertices:p.vertices.map(v=>v.map((x,k)=>x-d.pivot[k]))});}
-     for(const [key,polys] of buckets){const mat=key?getAircraftLiveryMat(key):materials[3],obj=new THREE.Mesh(buildGeometry(polys,false),mat);obj.userData.origMat=mat;obj.castShadow=true;obj.receiveShadow=true;pg.add(obj);}group.add(pg);return {group:pg,definition:d};
+     for(const [key,polys] of buckets){const mat=key?getAircraftLiveryMat(key):materials[3],geo=buildGeometry(polys,false);
+      if(polys[0].downVertices){
+       const down=buildGeometry(polys.map(p=>({...p,vertices:p.downVertices.map(v=>v.map((x,k)=>x-d.pivot[k]))})),false);
+       geo.userData.doorFit={base:geo.attributes.position.array.slice(),target:down.attributes.position.array,amount:0};
+       geo.boundingSphere=null;
+      }
+      const obj=new THREE.Mesh(geo,mat);obj.userData.origMat=mat;obj.castShadow=true;obj.receiveShadow=true;pg.add(obj);}group.add(pg);return {group:pg,definition:d};
     });
     const wheels=wheelParts.map(w=>{
      const steer=new THREE.Group(),spin=new THREE.Group();steer.position.set(...w.centre.map((x,k)=>x-g.pivot[k]));steer.add(spin);pivotGrp.add(steer);
@@ -1055,7 +1158,7 @@ function createAirportRenderer(surface) {
     let closedSkin=null;
     const panels=g.closedSkin||g.stowedLegCover;
     if(panels?.length){closedSkin=new THREE.Group();const map=new Map();for(const p of panels){const key=p.texKey||'';if(!map.has(key))map.set(key,[]);map.get(key).push(p);}for(const [key,polys] of map){const mat=key?getAircraftLiveryMat(key):materials[3],obj=new THREE.Mesh(buildGeometry(polys,true),mat);obj.userData.origMat=mat;obj.castShadow=true;obj.receiveShadow=true;closedSkin.add(obj);}closedSkin.visible=false;group.add(closedSkin);}
-    return {leg,group:pivotGrp,definition:g,axis:g.axis,dir:g.dir,braces,doors,wheels,closedSkin,fixedAssembly};
+    return {leg,seatCover,group:pivotGrp,definition:g,axis:g.axis,dir:g.dir,braces,doors,wheels,closedSkin,fixedAssembly};
    });
   }
   if (rotors && rotors.length) {
@@ -1103,12 +1206,38 @@ function createAirportRenderer(surface) {
     const byTexture=new Map();
     for(const poly of shifted){const key=poly.texKey||'';if(!byTexture.has(key))byTexture.set(key,[]);byTexture.get(key).push(poly);}
     for(const [key,polys] of byTexture){
-     const geo=buildGeometry(polys,false),sMat=key?getAircraftLiveryMat(key):materials[3];
+     const geo=buildGeometry(polys,false),sMat=key?getAircraftLiveryMat(key):polys[0]?.finish==='enamel'?whiteEnamel:materials[3];
      const obj=new THREE.Mesh(geo,sMat);obj.userData.origMat=sMat;
      obj.castShadow=true;obj.receiveShadow=true;pivotGrp.add(obj);
     }
     group.add(pivotGrp);
-    return { group: pivotGrp, type: s.type, side: s.side || 0, axis: s.axis || 'z', hingeAxis: s.hingeAxis ? new THREE.Vector3(...s.hingeAxis) : null };
+    // Join the fixed and rotating track cross-sections without rotating the forward shell.
+    let trackSleeve;
+    if(s.trackJoint){
+     const {fixed,moving}=s.trackJoint,n=fixed.length,geo=new THREE.BufferGeometry(),indices=[];
+     const pos=new THREE.BufferAttribute(new Float32Array(n*6),3);
+     for(let i=0;i<n;i++){
+      pos.setXYZ(i,...fixed[i]);
+      const j=(i+1)%n;
+      indices.push(i,j,n+j,i,n+j,n+i);
+     }
+     geo.setAttribute('position',pos);geo.setIndex(indices);
+     const obj=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xc3cbcd,roughness:.65,side:THREE.DoubleSide}));
+     obj.userData.origMat=obj.material;obj.castShadow=true;obj.receiveShadow=true;group.add(obj);
+     const local=moving.map(v=>new THREE.Vector3(...v).sub(pivotGrp.position)),p=new THREE.Vector3();
+     let last;
+     trackSleeve=angle=>{
+      if(last===angle)return;
+      last=angle;
+      for(let i=0;i<n;i++){
+       p.copy(local[i]).applyQuaternion(pivotGrp.quaternion).add(pivotGrp.position);
+       pos.setXYZ(i+n,p.x,p.y,p.z);
+      }
+      pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
+     };
+     trackSleeve(0);
+    }
+    return { group: pivotGrp, trackSleeve, type: s.type, side: s.side || 0, axis: s.axis || 'z', hingeAxis: s.hingeAxis ? new THREE.Vector3(...s.hingeAxis) : null };
    });
   }
   meshCache.set(mesh, group);
@@ -1179,7 +1308,7 @@ function createAirportRenderer(surface) {
    sz = Math.round((cam.z + camY * 0.58) / texel) * texel;
   }
   sunLight.target.position.set(sx, 0, sz);
-  sunLight.position.set(sx - 820, 720, sz + 420);
+  // sunLight.position is updated below from physical Kinmen solar position.
   sunLight.target.updateMatrixWorld();
   const sCam = sunLight.shadow.camera;
   sCam.left = -reach; sCam.right = reach;
@@ -1187,12 +1316,12 @@ function createAirportRenderer(surface) {
   sCam.updateProjectionMatrix();
 
   const wxCfg = {
-   morning: { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], sDir: [-0.82, 0.48, 0.42], exp: 0.95 },
-   fog: { fogD: 0.0075, fogC: 0xcbd6da, sunC: 0xe2eaee, sunI: 0.55, hemiI: 0.75, zen: [0.66, 0.72, 0.75], hor: [0.80, 0.84, 0.86], sCol: [0.18, 0.19, 0.18], sDir: [-0.6, 0.6, 0.4], exp: 0.92 },
-   crosswind: { fogD: 0.00022, fogC: 0x9fb8c7, sunC: 0xf4f8fc, sunI: 1.05, hemiI: 0.58, zen: [0.14, 0.32, 0.52], hor: [0.58, 0.69, 0.77], sCol: [0.5, 0.48, 0.4], sDir: [-0.75, 0.52, 0.38], exp: 0.95 },
-   dusk: { fogD: 0.00032, fogC: 0xd19a78, sunC: 0xffa45b, sunI: 1.05, hemiI: 0.44, zen: [0.16, 0.18, 0.36], hor: [0.85, 0.52, 0.36], sCol: [0.95, 0.48, 0.2], sDir: [0.85, 0.16, 0.45], exp: 0.95 },
-   night: { fogD: 0.0002, fogC: 0x09111a, sunC: 0x6b84a8, sunI: 0.22, hemiI: 0.16, zen: [0.02, 0.04, 0.09], hor: [0.06, 0.10, 0.17], sCol: [0.12, 0.16, 0.24], sDir: [-0.5, 0.4, 0.3], exp: 0.80 }
-  }[weather] || { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], sDir: [-0.82, 0.48, 0.42], exp: 0.95 };
+   morning: { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], hour: 8.5, day: 90, exp: 0.95 },
+   fog: { fogD: 0.0075, fogC: 0xcbd6da, sunC: 0xe2eaee, sunI: 0.55, hemiI: 0.75, zen: [0.66, 0.72, 0.75], hor: [0.80, 0.84, 0.86], sCol: [0.18, 0.19, 0.18], hour: 7.5, day: 85, exp: 0.92 },
+   crosswind: { fogD: 0.00022, fogC: 0x9fb8c7, sunC: 0xf4f8fc, sunI: 1.05, hemiI: 0.58, zen: [0.14, 0.32, 0.52], hor: [0.58, 0.69, 0.77], sCol: [0.5, 0.48, 0.4], hour: 10.5, day: 300, exp: 0.95 },
+   dusk: { fogD: 0.00032, fogC: 0xd19a78, sunC: 0xffa45b, sunI: 1.05, hemiI: 0.44, zen: [0.16, 0.18, 0.36], hor: [0.85, 0.52, 0.36], sCol: [0.95, 0.48, 0.2], hour: 17.55, day: 265, exp: 0.95 },
+   night: { fogD: 0.0002, fogC: 0x09111a, sunC: 0x6b84a8, sunI: 0.22, hemiI: 0.16, zen: [0.02, 0.04, 0.09], hor: [0.06, 0.10, 0.17], sCol: [0.12, 0.16, 0.24], hour: 21.0, day: 265, exp: 0.80 }
+  }[weather] || { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], hour: 8.5, day: 90, exp: 0.95 };
   renderer.toneMappingExposure = wxCfg.exp;
   scene.fog.color.setHex(wxCfg.fogC);
   scene.fog.density = k > 0 ? wxCfg.fogD : (weather === 'fog' ? 0.0025 : 0);
@@ -1206,10 +1335,51 @@ function createAirportRenderer(surface) {
   skyMat.uniforms.zenithCol.value.set(...wxCfg.zen);
   skyMat.uniforms.horizonCol.value.set(...wxCfg.hor);
   skyMat.uniforms.sunCol.value.set(...wxCfg.sCol);
-  skyMat.uniforms.sunDir.value.set(...wxCfg.sDir).normalize();
+  const sunVec = computeKinmenSunDir(wxCfg.hour + time / 3600, wxCfg.day);
+  let lx = sunVec[0], ly = sunVec[1], lz = sunVec[2];
+  if (weather === 'night' || ly <= 0) {
+   // At night the sun is below the horizon; keep the dim moonlight source above the ground plane.
+   lx = -0.35; ly = 0.80; lz = 0.48;
+  } else if (ly < 0.12) {
+   ly = 0.12;
+  }
+  const lLen = Math.hypot(lx, ly, lz) || 1;
+  sunLight.position.set(sx + (lx / lLen) * SUN_DIST, (ly / lLen) * SUN_DIST, sz + (lz / lLen) * SUN_DIST);
+  skyMat.uniforms.sunDir.value.set(sunVec[0], sunVec[1], sunVec[2]).normalize();
 
+  const preview=showTerminal();
+  if(preview){
+   for(const [stand,move] of terminal.userData.bridges){
+    const item=items.find(o=>o.flight&&bridgeStand(o.flight)===stand&&bridgeExtension(o.flight,time)>0);
+    if(!item){move(0);continue}
+    const {flight,airframe}=item;
+    let door=doorCache.get(airframe);
+    if(!door){
+     const layout=B738_CI_CABIN;
+     const ci=airframe.model==='B737-800'&&['mandarin','mandarin-ci'].includes(airframe.livery);
+     const x=airframe.length*(ci?.5-(layout.doors[0]-layout.nose)/(layout.tail-layout.nose):bridgeDoors[airframe.model]);
+     // Sample the port skin at the painted L1 station, once per airframe.
+     let radius=0,height=0;
+     for(const {vertices:v} of airframe.cleanMesh){
+      for(let i=0;i<v.length;i++){
+       const a=v[i],b=v[(i+1)%v.length];
+       if((a[0]>x)===(b[0]>x))continue;
+       const t=(x-a[0])/(b[0]-a[0]),r=-a[2]-t*(b[2]-a[2]);
+       if(r>radius&&r<.34){radius=r;height=a[1]+t*(b[1]-a[1])}
+      }
+     }
+     door=new THREE.Vector3(x,height||.52,-(radius||.25));
+     doorCache.set(airframe,door);
+    }
+    const target=door.clone().applyAxisAngle(upAxis,-item.angle);
+    target.add(new THREE.Vector3(item.x,item.y,item.z)).sub(terminal.position).divide(terminal.scale);
+    move(bridgeExtension(flight,time),target);
+   }
+  }
   const nextGroups = new Set();
   for (const item of items) {
+   if(westApron && ['Airfield building 1','Airfield building 2','West apron legacy doors'].includes(item.name))continue;
+   if(preview && (item.legacyTerminal || item.name==='Kinmen Control Towers' || item.name==='Ground service vehicles and baggage equipment' || item.name==='Baggage train'))continue;
    const aircraftDefinition=flights.find(f=>f.cleanMesh===item.mesh||f.mesh===item.mesh);
    const v2=aircraftDefinition?.model==='ATR 72-600';
    const projectedSize=v2?scale*Math.max(aircraftDefinition.length,aircraftDefinition.span):Infinity;
@@ -1254,8 +1424,13 @@ function createAirportRenderer(surface) {
      if(g.definition.stowedLegCover){
       const parked=pose.travel===1;
       g.leg.visible=!parked;
+      if(g.seatCover)g.seatCover(parked?1-pose.doorOpen:0);
       for(const brace of g.braces)for(const rod of brace.rods)rod.visible=!parked;
-      if(g.closedSkin)g.closedSkin.visible=parked;
+      if(g.closedSkin){
+       const lift=g.definition.downCoverLift;
+       g.closedSkin.visible=parked||!!lift&&pose.travel===0&&pose.doorOpen<1;
+       if(lift)g.closedSkin.position.y=parked?0:lift*pose.doorOpen;
+      }
       for(const w of g.wheels)w.steer.visible=!parked||g.definition.bay.exposed||pose.doorOpen>0;
      }else if(g.closedSkin){const stowed=extension<=.001;g.closedSkin.visible=stowed;g.group.visible=!stowed;if(g.fixedAssembly)g.fixedAssembly.visible=!stowed;for(const d of g.doors)d.group.visible=!stowed;}
      for(const w of g.wheels||[]){
@@ -1272,7 +1447,17 @@ function createAirportRenderer(surface) {
        rod.position.copy(a).add(b).multiplyScalar(.5);rod.scale.set(1,d.length(),1);rod.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
       }
      }
-     for(const door of g.doors)door.group.quaternion.setFromAxisAngle(new THREE.Vector3(...door.definition.axis),door.definition.angle*landingGearDoorOpen(g.definition,door.definition,extension));
+     for(const door of g.doors){
+      const open=landingGearDoorOpen(g.definition,door.definition,extension);
+      door.group.quaternion.setFromAxisAngle(new THREE.Vector3(...door.definition.axis),door.definition.angle*open);
+      if(g.definition.downCoverLift)for(const obj of door.group.children){
+       const geo=obj.geometry,fit=geo.userData.doorFit,amount=pose.travel===0?1-open:0;
+       if(!fit||fit.amount===amount)continue;
+       const pos=geo.attributes.position;
+       for(let i=0;i<fit.base.length;i++)pos.array[i]=fit.base[i]+amount*(fit.target[i]-fit.base[i]);
+       fit.amount=amount;pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
+      }
+     }
      if(v2){g.group.visible=!exterior;if(g.fixedAssembly)g.fixedAssembly.visible=!exterior;for(const door of g.doors)door.group.visible=!exterior;for(const brace of g.braces)for(const rod of brace.rods)rod.visible=!exterior;}
     }
    }
@@ -1303,6 +1488,7 @@ function createAirportRenderer(surface) {
      if (s.hingeAxis) {
       const angle = s.type === 'aileron' ? -st.aileron * s.side : st[s.type];
       s.group.quaternion.setFromAxisAngle(s.hingeAxis, angle || 0);
+      if(s.trackSleeve)s.trackSleeve(angle||0);
      }
      else if (s.type === 'flap') s.group.rotation.z = st.flap;
      else if (s.type === 'elevator') s.group.rotation.z = st.elevator;

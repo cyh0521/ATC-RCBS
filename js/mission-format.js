@@ -1,7 +1,12 @@
 (function(root){
+ const catalog=typeof module!=='undefined'?require('./fleet-paints.js'):root.FleetPaints;
+ const variants=typeof module!=='undefined'?require('./fleet-variants.js'):root.FleetVariants;
  const pairs={'B737-800':['mandarin','mandarin-ci'],'A321-200':['eva'],'ATR 72-600':['uni','mandarin'],'MD-82':['fat']};
+ for(const [model,paints] of Object.entries(catalog.models))pairs[model]=paints.map(p=>p.id);
  const presets=['morning','fog','crosswind','dusk','night'];
  function validate(m){
+  m=variants.normalizeMission(m);
+  catalog.merge(m?.fleetPaints);
   const errors=[],num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
   if(!m||m.version!==1)return ['任務格式版本必須是 1'];
   if(!/^[a-z0-9-]{1,64}$/.test(m.id||''))errors.push('任務 ID 僅能使用小寫英文、數字與連字號');
@@ -15,7 +20,9 @@
   for(const f of m.flights){
    if(!f||typeof f.id!=='string'){errors.push('缺少班號');continue;}
    if(!/^[A-Z0-9]{2,12}$/.test(f.id)||ids.has(f.id))errors.push('班號無效或重複：'+f.id);ids.add(f.id);
-   if(!pairs[f.model]?.includes(f.livery))errors.push(f.id+'：此機型沒有指定塗裝');
+   if(!variants.get(f.model,f.variant))errors.push(f.id+'：外型版本無效');
+   if(!catalog.get(f.model,f.livery))errors.push(f.id+'：此機型沒有指定塗裝');
+   if(f.airlineId!==undefined&&catalog.get(f.model,f.livery)?.airlineId!==f.airlineId)errors.push(f.id+'：航空公司與塗裝不符');
    if(!['arrival','departure'].includes(f.kind))errors.push(f.id+'：航班類型無效');
    if(!num(f.enterAt,0,86400)||!num(f.callAt,f.enterAt,86400)||!num(f.sched,0,86400))errors.push(f.id+'：時間無效，呼叫時間必須晚於或等於進入時間');
    if(!Array.isArray(f.position)||f.position.length!==(f.kind==='arrival'?2:3)||!f.position.every(v=>num(v,-100000,100000))||!num(f.altitude,0,20000))errors.push(f.id+'：位置或高度無效');
@@ -32,6 +39,6 @@
    if(e.action==='goAround'&&!ids.has(e.flight))errors.push('重飛目標不存在');
   }return errors;
  }
- const api={pairs,presets,validate,serialize:m=>'window.ATC_MISSION = '+JSON.stringify(m,null,2)+';\n',parse:s=>JSON.parse(s.replace(/^\s*window\.ATC_MISSION\s*=\s*/,'').replace(/;\s*$/,''))};
+ const api={pairs,presets,validate,serialize:m=>'window.ATC_MISSION = '+JSON.stringify({...variants.normalizeMission(m),fleetPaints:catalog.custom()},null,2)+';\n',normalize:variants.normalizeMission,parse:s=>variants.normalizeMission(JSON.parse(s.replace(/^\s*window\.ATC_MISSION\s*=\s*/,'').replace(/;\s*$/,'')))};
  if(typeof module!=='undefined')module.exports=api;else root.MissionFormat=api;
 })(globalThis);

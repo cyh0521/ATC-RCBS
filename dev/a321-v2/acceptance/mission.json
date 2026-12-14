@@ -1,0 +1,16 @@
+{
+  "info": [
+    {
+      "variant": "standard",
+      "span": 5.154,
+      "triangles": 41331
+    },
+    {
+      "variant": "winglet",
+      "span": 5.368955074266211,
+      "triangles": 43467
+    }
+  ],
+  "moduleBytes": 122259,
+  "addedBytes": 2286
+}

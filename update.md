@@ -1,5 +1,59 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
-更新於 2026-12-11
+更新於 2026-12-14
+
+## 2026-12-14：接手狀態補充（A321 v2、材質及驗證）
+
+### A321-200 v2 技術驗收與版本判讀
+
+- 目前工作區已有多階段機鼻、機身、翼根、機翼、尾翼、起落架、操縱面及長榮塗裝改善，正式模組為 `js/aircraft/a321-200/a321-v2.js`；建構順序由 `dev/a321-v2/build-module.cjs` 管理。不要執行歷史階段的建構指令後直接當成最新版交付。
+- 2026-12-13 最新技術驗收見 [最終技術驗收與機隊容量](dev/a321-v2/final/report.md)。其結論為全白全細節模型通過該輪清理與保留檢查，可凍結外型及動畫；較早的 `release/report.md`「暫緩正式定版」及頂層 README「全白檢查版」是不同階段紀錄，須搭配 final 報告判讀。本次未重新執行整套驗收，不代表今日程式已再次通過。
+- final 報告記錄固定網格退化三角形清理至 0、收輪翼根三面共邊由 2 降至 0，並比對有效幾何與動畫資料保留。645 組控制面角度、三組起落架各 41 個位置及 27 組聯動姿態未檢出報告範圍內穿插；並非窮舉所有連桿、避震及轉向狀態。
+- 既有三視圖輪廓重疊率為側面 98.75%、正面 92.88%、俯視 97.19%；正面仍有較大差異。這是指定投影方法的結果，不代表全機逐面相同。兩具風扇目前依指定的 CFM56-5B 視覺配置為每具 36 葉，參考機實際引擎子型未被確定。
+- final 報告含 Intel Iris 5100／Edge ANGLE D3D11 的實際 WebGL 多機測試，未新增 LOD；1080p 多機仍有限制。其 FPS 僅適用當時裝置、鏡頭及測試負載，不能當作完整遊戲最低效能保證。
+
+### 共用塗裝材質反光
+
+- `js/airport-lighting.js` 的三處貼圖塗裝材質入口已改用 `roughness=.65`、`metalness=.02`，降低原 `.36`／`.16` 設定的反光；目前白色琺瑯材質也使用 `.65`／`.02`，與一般金屬或玻璃材質分開。
+- 既有 [材質對照頁](dev/material-review/generated/index.html) 與 `validation.json` 記錄當輪三處塗裝參數調整、幾何相同及 A321 v2／B737 的同鏡頭 WebGL 對照。該報告為先前版本的驗證，不應直接套用其整檔雜湊與「只改三處」結論到此後所有變更；本次僅核對目前參數，未重跑對照工具。
+- 此調整處理高光強度與範圍，不能代替機身曲率、接縫與法線修正；也不代表所有機型材質均已目視驗收。
+
+### 目前入口與本次檢查
+
+- `index.html` 為任務選單，`scene.html` 為遊戲場景，`mission-editor.html` 為匯入／編輯／匯出任務與自訂塗裝的入口；機隊檢視室為 `fleet-viewer/index.html`。舊劇情工作台與根目錄工具指令僅作歷史參考，以目前檔案及 script 引用為準。
+- 機隊檢視室目前透過 `assets/geometry-core.js`、`model-loader.js` 及 `js/aircraft/` 的機型模組載入模型，已不是早期直接載入單一 `airport-geometry.js` 的配置。新增或修正模型時須同時檢查遊戲 runtime 與機隊檢視器，不能只改歷史 source 副本。
+- 本次環境已找到可執行的 Node.js。執行 `node --check` 檢查 `js/airport-audio.js`、`js/airport-console.js`、`js/fleet-paints.js`、`js/mission-editor.js`、`js/fleet-paint-editor.js`、`js/aircraft/a321-200/a321-v2.js`，六支皆通過。這僅是語法檢查，未執行行為測試、瀏覽器或音訊驗收。
+- `assets/audio/bgm.mp3` 目前不存在；配樂載入介面已實作，不能描述為已有可播放的背景音樂。
+
+### 後續驗收
+
+- 以目前程式重跑 A321 v2 的 final 檢查與所需 WebGL 對照，核對 source／runtime／機庫一致，並確認真實長榮塗裝與白模的驗收範圍不同。
+- 驗證音效總開關與配樂開關、音訊解鎖、暫停／背景分頁、無線電避讓、得扣分與警告觸發；取得配樂音檔後另驗證載入及失敗行為。
+- 驗證任務匯入、格式檢查、匯出、自訂塗裝持久化及遊戲／機庫可用組合；舊航管回歸與 MD-82 收放重建仍依下方限制追蹤。
+
+## 2026-12-14：音效系統擴充與近期入口整理
+
+本節依目前工作區檔案實作整理，補充下方較早紀錄。
+
+### 音效與配樂系統（`js/airport-audio.js`、`js/airport-console.js`、`scene.html`）
+
+- **介面操作更新**：`scene.html`「設定與工具」（`#tools-modal`）除既有的 `#sound`（`音效開`／`靜音`，同步控制引擎、無線電與介面音效）外，新增 `#music-btn`（`配樂開`／`配樂關`），透過 `AirportAudio.setMusicEnabled()` 切換背景配樂。
+- **外部背景配樂（BGM）**：`ensureBgm()` 嘗試載入 `assets/audio/bgm.mp3`（循環播放、預設音量 `0.28`；目前工作區尚未放置該音檔，載入失敗時設 `bgmFailed = true` 靜默略過，不影響其餘音效）。模擬暫停時配樂音量降為 `0.18`，無線電發話／收訊避讓期間（`duckUntil`）降至 `0.14`。
+- **無線電與介面音效層（`sfxGain`）**：`AirportAudio` 新增獨立 `sfxGain`（目標增益 `0.72`）與避讓壓低（`duckUntil` 期間引擎 `masterGain` 由 `0.46` 降至 `0.32`），提供：
+  - `playPttTx()`：管制員發話 PTT 按鍵點擊、VHF 載波與靜噪尾音（`js/airport-console.js` 下達指令成功時呼叫）。
+  - `playRadioRx(channel, isCheckIn)`：航機進場／席位無線電靜噪開啟與依 `GND`/`TWR`/`APP` 區分音高的提示音（含 `報到` 三音階提醒）。
+  - `playSquelchTail()`：無線電跑馬燈結束時的靜噪尾音。
+  - `playAlert()`：衝突警告橫幅出現時的三連雙音警報（`880 Hz` / `622.25 Hz`）。
+  - `playScore(delta)`：得分／扣分提示音。
+  - `playUiClick(kind)`：任務開始（`start`）、檢視 ATIS（`atis`）、切換語言（`lang`）與一般按鈕機械點擊聲；`js/airport-console.js` 優先呼叫上述 `AirportAudio` 方法，僅於不可用時退回原 `ping()`。
+- **航機引擎與起落架音效強化**：
+  - 噴射引擎（`createJetVoice`）改採非對稱軟削波排氣（`getExhaustCurve()`）、渦輪次低頻（`subFilter`/`subGain`）、高旁通氣流（`bypassFilter`/`bypassGain`）、噪聲調頻風扇（`fmFilter`/`fmGain`）與 `smoothedRpm` 平滑轉速升降。
+  - 起落架收放維持 `createGearLayer()`、`scheduleImpact()` 與 `triggerGearClunk()`，以 `airFilter`、`panner` 與 `voiceGain` 進行 3D 空間衰減，區分開門（`start`）、放下雙段鎖定重擊（`downlock`）及收起上鎖接續 `80ms` 空心艙門關合（`uplock`）。
+
+### 近期檔案與入口整理
+
+- **任務與塗裝編輯**：`index.html` 右上角提供 `mission-editor.html`（「任務編輯」）入口，載入 `js/fleet-paints.js`、`js/mission-format.js`、`js/mission-editor.js` 與 `js/fleet-paint-editor.js`，支援匯入／編輯／驗證匯出任務 JS/JSON 及於瀏覽器本地新增自訂航空公司與塗裝；`fleet-viewer/index.html` 亦已掛載 `fleet-paint-editor.js`。
+- **機型模組整合**：`scene.html` 與 `fleet-viewer/index.html` 已整合 `js/aircraft/a321-200/a321-v2.js`、`js/aircraft/atr-*.js` 及 `js/airport-geometry-runtime.js`；開發用比對與檢視頁位於 `dev/a321-v2/`。
+- **驗證狀態（補正）**：目前接手環境可使用 Node.js；本次六支 JS 語法檢查通過，詳見上方補充。原先未執行的行為測試與瀏覽器／音訊驗收仍未完成。
 
 ## 2026-12-11：最新交接摘要與 ATR v2 進度
 
@@ -50,9 +104,10 @@
 
 ### 程序化航機音效（`js/airport-audio.js` + `js/airport-3d.js`）
 
-- `js/airport-3d.js` 每幀依航機 `phase` 與 `legT` 計算 `engineRpm`（例如 `pushback` 後段 `6.5`、地面待機 `7.5`、滑行 `9.5`、起飛 `7.5→13.2`、重飛 `missed` 最高 `14.1`、進場 `11.5`）及 `groundContact`，傳入 `AirportAudio.update()`。
+- `js/airport-3d.js` 每幀依航機 `phase` 與 `legT` 計算 `engineRpm`（例如 `pushback` 後段 `6.5`、地面待機 `7.5`、滑行 `9.5`、起飛 `7.5→13.2`、重飛 `missed` 最高 `14.1`、進場 `11.5`）、`groundContact` 及 `gear`（起落架開度 `0..1`），傳入 `AirportAudio.update()`。
 - `PROFILES` 提供四款機型聲學設定：`b738`、`a321`、`md82`（噴射引擎風扇音調、低通排氣噪聲與核心低頻）及 `atr72`（匹配 `ATR|DH8|Q400|SF34`，採雙螺旋槳 BPF 基頻／次諧波、LFO 調變與渦輪軸噪聲）。
-- 依攝影機視點動態計算 3D 距離衰減（低於 `0.004` 略過）、立體聲左右擺位（`StereoPannerNode`）、距離空氣低通濾波、速度都卜勒頻偏（`0.78–1.28`）、地面滾行／空中氣流噪聲層，以及落地滑跑（`roll`）反推力與重飛（`missed`）TOGA 推力加成。主輸出經 `masterGain`（啟用時目標值 `0.44`）接至 `DynamicsCompressorNode`。
+- 依攝影機視點動態計算 3D 距離衰減（低於 `0.004` 略過）、立體聲左右擺位（`StereoPannerNode`）、距離空氣低通濾波、速度都卜勒頻偏（`0.78–1.28`）、地面滾行／空中氣流噪聲層，以及落地滑跑（`roll`）反推力與重飛（`missed`）TOGA 推力加成。主輸出經 `masterGain`（啟用時目標值 `0.46`）接至 `DynamicsCompressorNode`。
+- **起落架收放機件音效**：`createGearLayer()`、`scheduleImpact()` 與 `triggerGearClunk()` 依 `gear` 變化偵測收放作動——開始作動時觸發艙門解鎖輕擊（`start`）；作動期間輸出液壓泵音調（收起 `840 Hz`／放下 `620 Hz`，含都卜勒頻偏）與機件氣流噪聲；抵達端點時依方向區分：放下鎖定為雙段錯落低頻重擊（`downlock`），收起鎖定為高頻鎖扣聲接續 `80ms` 後的空心艙門關合重擊（`uplock`），並共用 `airFilter`、`panner` 與 `voiceGain` 進行 3D 空間衰減。
 
 ### 無線電與介面提示音（`js/airport-console.js`）
 
@@ -474,7 +529,7 @@
 
 ## 2026-12-10 — B737-800 v2 外型精修版
 - 新增機隊檢視器機型 `B737-800 v2`，與原 `B737-800` 並存，使用華航第二組塗裝。正式關卡仍沿用原型。
-- `js/b738-v2.js` + `js/b738-v2-measurements.js` 使用 GLB 離線密集量測的機身 260 截面與兩引擎各 61 截面生成曲面。保留原版三組起落架、9 組操縱面與風扇旋轉架構。
+- `js/aircraft/b737-800/b738-v2.js` + `js/aircraft/b737-800/b738-v2-measurements.js` 使用 GLB 離線密集量測的機身 260 截面與兩引擎各 61 截面生成曲面。保留原版三組起落架、9 組操縱面與風扇旋轉架構。
 - `node tools/test-b738-v2.cjs` 已通過，瀏覽器側面、正面、斜前及動畫控制檢查通過。開口樣本填補、誤差比較範圍及重建方法詳見 `tools/generated/b738-v2-report.md`，不可將截面誤差解讀為全機外型完全一致。
 
 

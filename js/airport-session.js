@@ -1,3 +1,21 @@
+// Passenger service runs on simulation time, including pauses and fast-forward.
+const bridgeTravel=6, bridgeUnload=40;
+const bridgeDoors={'B737-800':.350,'A321-200':.345,'MD-82':.365};
+function bridgeStand(f){
+ if(!bridgeDoors[f.model])return 0;
+ const [x,z]=f.position;
+ return [1,2].find(n=>Math.abs(x-(1510-34*(n-1)))<2 && Math.abs(z-(305+2.6*(n-1)))<6)||0;
+}
+function bridgeExtension(f,time){
+ if(f.phase==='parked'){
+  const elapsed=time-f.completedAt;
+  return Math.max(0,Math.min(1,elapsed/bridgeTravel,(2*bridgeTravel+bridgeUnload-elapsed)/bridgeTravel));
+ }
+ if(f._turnedAround)return 0;
+ if(f.phase==='gate'||f.phase==='cleared')return 1;
+ if(f.phase==='pushback'&&f.bridgeUntil)return Math.max(0,Math.min(1,(f.bridgeUntil-time)/bridgeTravel));
+ return 0;
+}
 // RCBS introductory scenario. Kinematics and handoff windows are gameplay values.
 // Coordinates on the ground are in airfield-plan pixels. Radar fixes are NM east/north of RCBS.
 const seats = {
@@ -160,6 +178,7 @@ class AirportSession {
   );
  }
  loadMission(m){
+  m=FleetVariants.normalizeMission(m);
   this.mission=JSON.parse(JSON.stringify(m));this.missionEvents=this.mission.events.map(e=>({...e,fired:false}));
   this.weather=m.weather.preset;this.wind={dir:m.weather.dir,spd:m.weather.spd};
   this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};
@@ -266,6 +285,8 @@ class AirportSession {
   const isAcft=!/^(TWR|GND|APP|ATIS|協調)$/.test(who);
   const comma=this.lang==='en'?', ':'，',end=this.lang==='en'?'.':'。';
   const msg=isAcft&&!raw.startsWith('⚠')&&!raw.includes(who)?raw.replace(/[。.]$/,'')+comma+who+end:raw;
+  const enRaw=enText||text;
+  const enMsg=isAcft&&!enRaw.startsWith('⚠')&&!enRaw.includes(who)?enRaw.replace(/[。.]$/,'')+', '+who+'.':enRaw;
   if(channel==='協調'){
    this.events.push({time:Math.floor(this.time),channel,who,text:msg,dur:0});
    return;
@@ -274,11 +295,11 @@ class AirportSession {
   const dur=radioDur(msg);
   if(this.chBusy[ch]>this.time){
    const at=this.chBusy[ch]+.6;
-   this.pendingRadio.push({at,channel,who,text:msg,dur});
+   this.pendingRadio.push({at,channel,who,text:msg,en:enMsg,dur});
    this.chBusy[ch]=at+dur;
    if(channel&&this.chBusy[channel]!==undefined)this.chBusy[channel]=Math.max(this.chBusy[channel],at+dur);
   }else{
-   this.events.push({time:Math.floor(this.time),channel,who,text:msg,dur});
+   this.events.push({time:Math.floor(this.time),channel,who,text:msg,en:enMsg,dur});
    this.chBusy[ch]=this.time+dur;
    if(channel&&this.chBusy[channel]!==undefined)this.chBusy[channel]=Math.max(this.chBusy[channel],this.time+dur);
   }
@@ -295,19 +316,21 @@ class AirportSession {
   const zhReply=Array.isArray(reply)?reply[0]:reply,enReply=Array.isArray(reply)?reply[1]:reply;
   const body=this.t(zhText,enText),repBody=this.t(zhReply,enReply);
   const inst=f.id+(this.lang==='en'?', ':'，')+body;
+  const enInst=f.id+', '+enText;
   const instDur=radioDur(inst);
   const instStart=Math.max(this.time,this.chBusy[this.seat]);
   const instEnd=instStart+instDur;
   if(instStart<=this.time){
-   this.events.push({time:Math.floor(this.time),channel:this.seat,who:this.seat,text:inst,dur:instDur});
+   this.events.push({time:Math.floor(this.time),channel:this.seat,who:this.seat,text:inst,en:enInst,dur:instDur});
   }else{
-   this.pendingRadio.push({at:instStart,channel:this.seat,who:this.seat,text:inst,dur:instDur});
+   this.pendingRadio.push({at:instStart,channel:this.seat,who:this.seat,text:inst,en:enInst,dur:instDur});
   }
   const clean=repBody.replace(new RegExp('(?:[，,]\\s*'+f.id+')?[。.]?$'),'')+(this.lang==='en'?', '+f.id+'.':'，'+f.id+'。');
+  const enClean=enReply.replace(new RegExp('(?:[，,]\\s*'+f.id+')?[。.]?$'),'')+', '+f.id+'.';
   const replyAt=instEnd+.8;
   const replyDur=radioDur(clean);
   const replyEnd=replyAt+replyDur;
-  this.pendingRadio.push({at:replyAt,channel:this.seat,who:f.id,text:clean,dur:replyDur});
+  this.pendingRadio.push({at:replyAt,channel:this.seat,who:f.id,text:clean,en:enClean,dur:replyDur});
   this.chBusy[this.seat]=replyEnd;
   this.chBusy.ACFT=Math.max(this.chBusy.ACFT,replyEnd);
   if(clearance)f.last=zhText;
@@ -520,6 +543,10 @@ class AirportSession {
     ['使用 '+f.rwy+' 跑道，許可後推開車，機頭朝'+dirText+'對正 N。','Runway '+f.rwy+', pushback and start approved, face '+dirEn+' on November.'],
     ['使用 '+f.rwy+' 跑道，後推朝'+dirText+'。','Runway '+f.rwy+', pushback approved, face '+dirEn+'.']);
    f.moveAfter=f.busy;
+   if(bridgeStand(f)&&!f._turnedAround){
+    f.bridgeUntil=this.time+bridgeTravel;
+    f.moveAfter=Math.max(f.moveAfter,f.bridgeUntil);
+   }
    this.route(f,'pushback',this.actionLegs(f,id));
   }else if(id.startsWith('taxi')){
    const name=id.slice(4),twyMap={D,C,B,A},ph=twyPhonetic[name]||name;
@@ -715,7 +742,7 @@ class AirportSession {
    if(item.channel&&this.chBusy[item.channel]!==undefined)this.chBusy[item.channel]=Math.max(this.chBusy[item.channel],this.time+dur);
    const p=this.planes.find(pl=>pl.id===item.who);
    if(p){p.reported=true;p.busy=Math.max(p.busy,this.time+dur);}
-   this.events.push({time:Math.floor(this.time),channel:item.channel,who:item.who,text:msgText,dur});
+   this.events.push({time:Math.floor(this.time),channel:item.channel,who:item.who,text:msgText,en:item.en||item.text,dur});
   }
   for(const f of this.planes){
    if(f.phase==='parked'&&f.turnaroundAt&&this.time>=f.turnaroundAt){
@@ -733,19 +760,21 @@ class AirportSession {
    if(h?.stage==='tuning'&&f.busy<=this.time){
     const to=h.to;
     h.stage='reported';f.radio=to;
-    const callText=this.t(seats[to].label+'，'+phaseLabel(f)+'報到，'+f.id+'。',seats[to].enLabel+', '+f.id+', '+enPhaseLabel(f)+'.');
+    const callEn=seats[to].enLabel+', '+f.id+', '+enPhaseLabel(f)+'.';
+    const callText=this.t(seats[to].label+'，'+phaseLabel(f)+'報到，'+f.id+'。',callEn);
     const callDur=radioDur(callText);
     const callStart=Math.max(this.time,this.chBusy[to]);
     const callEnd=callStart+callDur;
-    if(callStart<=this.time)this.events.push({time:Math.floor(this.time),channel:to,who:f.id,text:callText,dur:callDur});
-    else this.pendingRadio.push({at:callStart,channel:to,who:f.id,text:callText,dur:callDur});
+    if(callStart<=this.time)this.events.push({time:Math.floor(this.time),channel:to,who:f.id,text:callText,en:callEn,dur:callDur});
+    else this.pendingRadio.push({at:callStart,channel:to,who:f.id,text:callText,en:callEn,dur:callDur});
     let endBusy=callEnd;
     if(to!=='TWR'&&to!=='GND'){
-     const replyText=this.t(f.id+'，'+seats[to].label+'收到，請依目前指示繼續。',f.id+', '+seats[to].enLabel+', roger, continue as cleared.');
+     const replyEn=f.id+', '+seats[to].enLabel+', roger, continue as cleared.';
+     const replyText=this.t(f.id+'，'+seats[to].label+'收到，請依目前指示繼續。',replyEn);
      const replyDur=radioDur(replyText);
      const replyAt=callEnd+.8;
      endBusy=replyAt+replyDur;
-     this.pendingRadio.push({at:replyAt,channel:to,who:to,text:replyText,dur:replyDur});
+     this.pendingRadio.push({at:replyAt,channel:to,who:to,text:replyText,en:replyEn,dur:replyDur});
     }
     this.chBusy[to]=endBusy;
     f.owner=to;f.handoff=null;f.busy=endBusy;f.idleWait=0;
@@ -898,7 +927,7 @@ class AirportSession {
     }
    }
   }
-  const allFinished=this.planes.every(p=>p.returnRoute?p.phase==='departed':(p.phase==='departed'||p.phase==='parked'));
+  const allFinished=this.planes.every(p=>p.returnRoute?p.phase==='departed':(p.phase==='departed'||(p.phase==='parked'&&(!bridgeStand(p)||this.time>=p.completedAt+2*bridgeTravel+bridgeUnload))));
   if(allFinished){
    if(this.allDoneAt===null)this.allDoneAt=this.time;
    this.done=this.time-this.allDoneAt>=10;

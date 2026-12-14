@@ -1,0 +1,254 @@
+{
+  "passed": true,
+  "exitCode": 0,
+  "renderer": "Actual game createAirportRenderer via Edge D3D11; see reported GPU.",
+  "screenshot": "accept-comparison.png",
+  "moduleSha256": "d1909db6de141ab0dac7c9c77f715d1af6f89c52703b5fd8e3f71a02bb8e7b3a",
+  "browserResult": {
+    "stats": [
+      {
+        "count": 1,
+        "medianMs": 18.700000017881393,
+        "maxMs": 21.200000017881393
+      },
+      {
+        "count": 4,
+        "medianMs": 22.19999998807907,
+        "maxMs": 25.599999994039536
+      },
+      {
+        "count": 8,
+        "medianMs": 22,
+        "maxMs": 23.5
+      }
+    ],
+    "gpu": "ANGLE (Intel, Intel(R) Iris(TM) Graphics 5100 (0x00000A2E) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "rotorAngles": [
+      [
+        0.17909999996422954,
+        0.17909999996422954
+      ],
+      [
+        0.32909999996423167,
+        0.32909999996423167
+      ],
+      [
+        0.4790999999642338,
+        0.4790999999642338
+      ],
+      [
+        0.6290999999642359,
+        0.6290999999642359
+      ],
+      [
+        0.7790999999642274,
+        0.7790999999642274
+      ]
+    ],
+    "passed": true,
+    "geometrySha256": "f2c90ad1c4c71f52027cfbecd03270b5dd0d82d1dcbb5bc94fda5d7a79b3ffaa",
+    "views": [
+      {
+        "label": "全機 · 斜前",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "before"
+      },
+      {
+        "label": "全機 · 斜前",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "after"
+      },
+      {
+        "label": "全機 · 正面",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "before"
+      },
+      {
+        "label": "全機 · 正面",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "after"
+      },
+      {
+        "label": "左外側",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "before"
+      },
+      {
+        "label": "左外側",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "after"
+      },
+      {
+        "label": "右外側",
+        "dir": [
+          420,
+          520,
+          860
+        ],
+        "gear": 1,
+        "stage": "before"
+      },
+      {
+        "label": "右外側",
+        "dir": [
+          420,
+          520,
+          860
+        ],
+        "gear": 1,
+        "stage": "after"
+      },
+      {
+        "label": "左前方",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "before"
+      },
+      {
+        "label": "左前方",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "after"
+      },
+      {
+        "label": "右後方",
+        "dir": [
+          420,
+          520,
+          860
+        ],
+        "gear": 1,
+        "stage": "before"
+      },
+      {
+        "label": "右後方",
+        "dir": [
+          420,
+          520,
+          860
+        ],
+        "gear": 1,
+        "stage": "after"
+      },
+      {
+        "label": "左燈與接合",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "before"
+      },
+      {
+        "label": "左燈與接合",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "after"
+      },
+      {
+        "label": "右燈與接合",
+        "dir": [
+          420,
+          520,
+          860
+        ],
+        "gear": 1,
+        "stage": "before"
+      },
+      {
+        "label": "右燈與接合",
+        "dir": [
+          420,
+          520,
+          860
+        ],
+        "gear": 1,
+        "stage": "after"
+      },
+      {
+        "label": "俯視",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "before"
+      },
+      {
+        "label": "俯視",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 1,
+        "stage": "after"
+      },
+      {
+        "label": "收輪",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 0,
+        "stage": "before"
+      },
+      {
+        "label": "收輪",
+        "dir": [
+          480,
+          245,
+          -985
+        ],
+        "gear": 0,
+        "stage": "after"
+      }
+    ],
+    "animatedRenderPoses": 3
+  }
+}

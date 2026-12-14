@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模型檢視室</title><link rel="stylesheet" href="hangar.css"></head>
+<body><header class="viewer-header"><div class="viewer-brand"><img class="brand-mark" src="../assets/ui/atr-chibi-cute-k.png" alt="" width="110" height="76"><div><div class="airport-ident"><span class="ident-light" aria-hidden="true"></span>RCBS ／ KINMEN AIRPORT</div><h1 class="viewer-title">模型檢視室<span>MODEL VIEWER</span></h1></div></div><nav class="modes"><a aria-current="page" href="index.html">航機</a><a href="terminal.html">場景</a></nav><a class="back-link" href="../index.html">← 返回首頁</a></header>
+<main><section class="stage" aria-label="模型檢視">
+<div class="heading"><small id="airline"></small><h2 id="name">模型檢視室</h2></div>
+<div id="empty-state" class="empty-state" role="status"><strong>選擇一架航機，開始檢視</strong><span>請點選右側的「機型」選項。</span></div><canvas id="scene" tabindex="0" aria-label="機體三維檢視，方向鍵旋轉，加減鍵縮放"></canvas>
+<div id="error" role="alert" hidden>無法啟動 3D 畫面，請確認瀏覽器已開啟 WebGL 與硬體加速。</div>
+<p id="load-status" role="status" aria-live="polite"></p><p class="stage-hint">拖曳旋轉 · 滾輪縮放 · 方向鍵調整視角</p><nav id="views" aria-label="相機視角"></nav></section>
+<aside aria-label="機隊控制"><section class="control-group"><h2>機體與外觀</h2>
+<div class="pair"><label>機型<select id="model"></select></label><label>航空公司<select id="operator"></select></label></div>
+<div class="pair"><label>外型版本<select id="variant" disabled></select></label><label>塗裝<select id="paint"></select></label></div>
+</section>
+<section class="control-group"><h2>起落架<span class="check"><input type="checkbox" id="loop"><label for="loop">循環收放</label></span></h2>
+<div class="pair"><label>光照<select id="light"><option value="morning">日間</option><option value="night">夜間</option></select></label></div>
+<div class="pair"><label>觀察位置<select id="focus"><option value="all">全機</option><option value="nose">前起落架</option><option value="main">主起落架</option></select></label><label>播放速度<select id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div>
+<label for="gear">放下比例 <output id="percent">100%</output></label><input id="gear" type="range" min="0" max="100" value="100" step=".1">
+<div class="row"><button id="up">收起</button><button id="pause">暫停</button><button id="down">放下</button></div></section>
+<section class="control-group"><h2>動作與鏡頭</h2><div class="pair"><label class="check"><input type="checkbox" id="engine">發動機運轉</label><label class="check"><input type="checkbox" id="controls">操縱面展示</label></div>
+<div class="row"><button id="minus" aria-label="縮小">−</button><button id="home">重設鏡頭</button><button id="plus" aria-label="放大">＋</button></div></section>
+</aside></main>
+<script>globalThis.ATC_FLEET_VIEWER=true;</script><script src="../vendor/three.min.js"></script><script src="../js/airport-lighting.js?v=v2-eva27-3"></script><script src="../js/fleet-variants.js?v=winglet-2"></script><script src="../js/fleet-paints.js?v=custom-2"></script><script src="assets/geometry-core.js?v=winglet-2"></script><script src="model-loader.js?v=aircraft-folders-1"></script><script src="hangar.js?v=custom-2"></script><script src="../js/fleet-paint-editor.js"></script></body></html>
+
+
+
+
+
+
+
+

@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'../..'),out=path.join(__dirname,'generated');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 function load(models=['A321-200'],file='js/airport-geometry.js'){
  const c=vm.createContext({atob,ATC_MISSION:{flights:models.map((model,i)=>({id:'AUDIT'+i,model,livery:'eva'}))}});
- for(const p of ['js/airport-landscape.js','js/airport-region.js','js/airport-site.js',...(fs.existsSync(path.join(root,'js/aircraft/a321-v2.js'))?['js/aircraft/a321-v2.js']:[]),file])vm.runInContext(fs.readFileSync(path.join(root,p),'utf8'),c,{filename:p});
+ for(const p of ['js/airport-landscape.js','js/airport-region.js','js/airport-site.js',...(fs.existsSync(path.join(root,'js/aircraft/a321-200/a321-v2.js'))?['js/aircraft/a321-200/a321-v2.js']:[]),file])vm.runInContext(fs.readFileSync(path.join(root,p),'utf8'),c,{filename:p});
  const flights=vm.runInContext('flights',c);if(flights.some(f=>!f.cleanMesh))vm.runInContext('flights.forEach(f=>{f.mesh=aircraft(f);})',c);return {c,flights};
 }
 const polys=f=>[...f.cleanMesh,...f.surfaces.flatMap(s=>s.mesh),...f.gears.flatMap(g=>g.mesh),...f.rotors.flatMap(r=>r.mesh)];

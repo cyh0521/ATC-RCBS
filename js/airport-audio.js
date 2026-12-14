@@ -3,8 +3,9 @@
 // MD-82 (JT8D-217 low-bypass), and ATR 72-600 (PW127M 6-blade turboprop).
 (() => {
  'use strict';
- let ctx = null, masterGain = null, compressor = null, noiseBuffer = null;
- let enabled = true, paused = false, hidden = false;
+ let ctx = null, masterGain = null, sfxGain = null, compressor = null, noiseBuffer = null;
+ let enabled = true, musicEnabled = true, paused = false, hidden = false, duckUntil = 0;
+ let bgm = null, bgmFailed = false;
  const voices = new Map();
  const motionState = new Map();
  const shaperCurves = new Map();
@@ -123,6 +124,11 @@
   masterGain = ctx.createGain();
   masterGain.gain.value = 0;
   masterGain.connect(compressor);
+
+  sfxGain = ctx.createGain();
+  sfxGain.gain.value = enabled && !hidden ? 0.72 : 0;
+  sfxGain.connect(compressor);
+
   compressor.connect(ctx.destination);
   ensureNoiseBuffer(ctx);
   return ctx;
@@ -132,6 +138,10 @@
   const ac = ensureContext();
   if (ac && ac.state === 'suspended') {
    ac.resume().catch(() => {});
+  }
+  if (musicEnabled) {
+   ensureBgm();
+   syncBgm();
   }
   return ac;
  }
@@ -168,6 +178,114 @@
   rollFilter.connect(rollGain);
   rollGain.connect(airFilter);
   return { rollFilter, rollGain };
+ }
+
+ function createGearLayer(ac, noiseSrc, airFilter, t0) {
+  const gearHydOsc = ac.createOscillator();
+  gearHydOsc.type = 'sawtooth';
+  gearHydOsc.frequency.value = 760;
+
+  const gearHydFilter = ac.createBiquadFilter();
+  gearHydFilter.type = 'bandpass';
+  gearHydFilter.frequency.value = 840;
+  gearHydFilter.Q.value = 2.6;
+
+  const gearHydGain = ac.createGain();
+  gearHydGain.gain.value = 0;
+
+  gearHydOsc.connect(gearHydFilter);
+  gearHydFilter.connect(gearHydGain);
+  gearHydGain.connect(airFilter);
+  gearHydOsc.start(t0);
+
+  const gearMechFilter = ac.createBiquadFilter();
+  gearMechFilter.type = 'bandpass';
+  gearMechFilter.frequency.value = 320;
+  gearMechFilter.Q.value = 0.9;
+
+  const gearMechGain = ac.createGain();
+  gearMechGain.gain.value = 0;
+
+  noiseSrc.connect(gearMechFilter);
+  gearMechFilter.connect(gearMechGain);
+  gearMechGain.connect(airFilter);
+
+  return { gearHydOsc, gearHydFilter, gearHydGain, gearMechFilter, gearMechGain };
+ }
+
+ function scheduleImpact(ac, dest, at, fStart, fEnd, dur, oscPeak, snapFreq, snapPeak, noiseFreq, noisePeak) {
+  const osc = ac.createOscillator();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(fStart, at);
+  osc.frequency.exponentialRampToValueAtTime(fEnd, at + dur);
+
+  const oscGain = ac.createGain();
+  oscGain.gain.setValueAtTime(0.0001, at);
+  oscGain.gain.linearRampToValueAtTime(oscPeak, at + 0.004);
+  oscGain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+
+  osc.connect(oscGain);
+  oscGain.connect(dest);
+  osc.start(at);
+  osc.stop(at + dur + 0.02);
+  osc.onended = () => {
+   try { osc.disconnect(); oscGain.disconnect(); } catch {}
+  };
+
+  if (snapFreq > 0 && snapPeak > 0) {
+   const snap = ac.createOscillator();
+   snap.type = 'square';
+   snap.frequency.setValueAtTime(snapFreq, at);
+   snap.frequency.exponentialRampToValueAtTime(snapFreq * 0.42, at + 0.032);
+   const snapGain = ac.createGain();
+   snapGain.gain.setValueAtTime(0.0001, at);
+   snapGain.gain.linearRampToValueAtTime(snapPeak, at + 0.002);
+   snapGain.gain.exponentialRampToValueAtTime(0.0001, at + 0.035);
+   snap.connect(snapGain);
+   snapGain.connect(dest);
+   snap.start(at);
+   snap.stop(at + 0.045);
+   snap.onended = () => {
+    try { snap.disconnect(); snapGain.disconnect(); } catch {}
+   };
+  }
+
+  if (noiseBuffer && noisePeak > 0) {
+   const nSrc = ac.createBufferSource();
+   nSrc.buffer = noiseBuffer;
+   const nFilter = ac.createBiquadFilter();
+   nFilter.type = 'bandpass';
+   nFilter.frequency.value = noiseFreq;
+   nFilter.Q.value = 1.1;
+   const nGain = ac.createGain();
+   nGain.gain.setValueAtTime(0.0001, at);
+   nGain.gain.linearRampToValueAtTime(noisePeak, at + 0.003);
+   nGain.gain.exponentialRampToValueAtTime(0.0001, at + dur * 0.75);
+   nSrc.connect(nFilter);
+   nFilter.connect(nGain);
+   nGain.connect(dest);
+   nSrc.start(at, Math.random() * 1.5, dur);
+   nSrc.onended = () => {
+    try { nSrc.disconnect(); nFilter.disconnect(); nGain.disconnect(); } catch {}
+   };
+  }
+ }
+
+ function triggerGearClunk(ac, v, kind, now) {
+  if (!v || !v.airFilter) return;
+  const dest = v.airFilter;
+  if (kind === 'start') {
+   // Door unlatch click + light bay-door open thump
+   scheduleImpact(ac, dest, now, 165, 68, 0.065, 0.42, 760, 0.14, 460, 0.75);
+  } else if (kind === 'downlock') {
+   // Staggered heavy strut down-and-locked "KER-THUNK" (main gear + nose gear)
+   scheduleImpact(ac, dest, now, 128, 36, 0.155, 1.15, 1180, 0.28, 320, 1.6);
+   scheduleImpact(ac, dest, now + 0.058, 112, 32, 0.17, 1.30, 960, 0.24, 260, 1.4);
+  } else {
+   // Retract uplock snap, followed 80ms later by hollow bay-door slam shut
+   scheduleImpact(ac, dest, now, 195, 76, 0.075, 0.65, 1280, 0.30, 540, 0.9);
+   scheduleImpact(ac, dest, now + 0.08, 235, 82, 0.105, 0.95, 620, 0.20, 440, 1.5);
+  }
  }
 
  function createJetVoice(ac, profileKey, idx) {
@@ -253,6 +371,7 @@
   const { rollFilter, rollGain } = createRollLayer(ac, noiseSrc, airFilter);
 
   const t0 = ac.currentTime;
+  const gearLayer = createGearLayer(ac, noiseSrc, airFilter, t0);
   noiseSrc.start(t0);
   fanOsc1.start(t0);
   fanOsc2.start(t0);
@@ -267,7 +386,8 @@
    bypassFilter, bypassGain,
    fanOsc1, fanOsc2, fanFilter, fanGain,
    rollFilter, rollGain,
-   nodes: [noiseSrc, fanOsc1, fanOsc2]
+   ...gearLayer,
+   nodes: [noiseSrc, fanOsc1, fanOsc2, gearLayer.gearHydOsc]
   };
  }
 
@@ -336,6 +456,7 @@
   const { rollFilter, rollGain } = createRollLayer(ac, noiseSrc, airFilter);
 
   const t0 = ac.currentTime;
+  const gearLayer = createGearLayer(ac, noiseSrc, airFilter, t0);
   propOsc1.start(t0);
   propOsc2.start(t0);
   propSub.start(t0);
@@ -350,7 +471,8 @@
    propOsc1, propOsc2, propSub, propFilter, propGain,
    lfo, turbFilter, turbGain,
    rollFilter, rollGain,
-   nodes: [propOsc1, propOsc2, propSub, lfo, noiseSrc]
+   ...gearLayer,
+   nodes: [propOsc1, propOsc2, propSub, lfo, noiseSrc, gearLayer.gearHydOsc]
   };
  }
 
@@ -364,23 +486,33 @@
   } catch {}
  }
 
- function computeVelocity(key, x, y, z, simTime) {
+ function computeVelocity(key, x, y, z, gear, simTime) {
+  const gVal = typeof gear === 'number' ? gear : 1;
   const prev = motionState.get(key);
   if (!prev || typeof simTime !== 'number') {
-   motionState.set(key, { x, y, z, t: simTime || 0, vx: 0, vy: 0, vz: 0 });
-   return { vx: 0, vy: 0, vz: 0, speed: 0 };
+   motionState.set(key, { x, y, z, t: simTime || 0, vx: 0, vy: 0, vz: 0, gear: gVal, gearMoving: false });
+   return { vx: 0, vy: 0, vz: 0, speed: 0, gearMoving: false, gearStarted: false, gearEnded: false, gearDir: 0 };
   }
   const dt = simTime - prev.t;
+  let gearMoving = prev.gearMoving, gearStarted = false, gearEnded = false, gearDir = 0;
   if (dt > 0.002 && dt < 2.5) {
    const alpha = clamp(dt * 8, 0.12, 0.65);
    prev.vx += ((x - prev.x) / dt - prev.vx) * alpha;
    prev.vy += ((y - prev.y) / dt - prev.vy) * alpha;
    prev.vz += ((z - prev.z) / dt - prev.vz) * alpha;
+   const dg = gVal - prev.gear;
+   gearMoving = Math.abs(dg) > 1e-4 && gVal > 0.001 && gVal < 0.999;
+   gearStarted = !prev.gearMoving && gearMoving;
+   gearEnded = prev.gearMoving && ((prev.gear < 0.999 && gVal >= 0.999) || (prev.gear > 0.001 && gVal <= 0.001));
+   gearDir = dg < 0 ? -1 : (dg > 0 ? 1 : 0);
   } else if (dt >= 2.5) {
    prev.vx = 0; prev.vy = 0; prev.vz = 0;
+   gearMoving = false;
   }
   prev.x = x; prev.y = y; prev.z = z; prev.t = simTime;
-  return { vx: prev.vx, vy: prev.vy, vz: prev.vz, speed: Math.hypot(prev.vx, prev.vy, prev.vz) };
+  prev.gear = gVal;
+  prev.gearMoving = gearMoving;
+  return { vx: prev.vx, vy: prev.vy, vz: prev.vz, speed: Math.hypot(prev.vx, prev.vy, prev.vz), gearMoving, gearStarted, gearEnded, gearDir };
  }
 
  function update(sources, camera, w, h, scale, isPaused, simTime) {
@@ -390,7 +522,10 @@
 
   const now = ac.currentTime;
   const active = enabled && !paused && !hidden;
-  masterGain.gain.setTargetAtTime(active ? 0.46 : 0, now, 0.06);
+  const targetMaster = active ? (now < duckUntil ? 0.32 : 0.46) : 0;
+  masterGain.gain.setTargetAtTime(targetMaster, now, 0.06);
+  if (sfxGain) sfxGain.gain.setTargetAtTime(enabled && !hidden ? 0.72 : 0, now, 0.04);
+  syncBgm();
 
   if (!active || !sources || !sources.length) {
    for (const v of voices.values()) {
@@ -422,7 +557,7 @@
    }
    if (!v && s.rpm <= 0.1) continue;
 
-   const vel = computeVelocity(key, s.x, s.y, s.z, simTime);
+   const vel = computeVelocity(key, s.x, s.y, s.z, s.gear, simTime);
 
    const dx = s.x - camera.x;
    const dy = s.y - (camera.y || 0);
@@ -481,6 +616,21 @@
     v.rollGain.gain.setTargetAtTime(speedNorm * 0.11 * spool, now, 0.08);
    }
 
+   if (vel.gearStarted) triggerGearClunk(ac, v, 'start', now);
+   if (vel.gearEnded) triggerGearClunk(ac, v, (s.gear ?? 1) >= 0.999 ? 'downlock' : 'uplock', now);
+   if (vel.gearMoving) {
+    const isRetract = vel.gearDir < 0;
+    const hydFreq = (isRetract ? 840 : 620) * doppler;
+    v.gearHydOsc.frequency.setTargetAtTime(hydFreq, now, 0.06);
+    v.gearHydFilter.frequency.setTargetAtTime(hydFreq * 1.1, now, 0.06);
+    v.gearHydGain.gain.setTargetAtTime(isRetract ? 0.21 : 0.16, now, 0.05);
+    v.gearMechFilter.frequency.setTargetAtTime((240 + speedNorm * 180) * doppler, now, 0.06);
+    v.gearMechGain.gain.setTargetAtTime(0.55 + speedNorm * 0.25, now, 0.05);
+   } else {
+    v.gearHydGain.gain.setTargetAtTime(0, now, 0.05);
+    v.gearMechGain.gain.setTargetAtTime(0, now, 0.05);
+   }
+
    if (v.kind === 'jet') {
     const jetCutoff = (p.jetCutoffBase + thrust * p.jetCutoffSpan + reverse * p.revCutoffBoost) * spoolPitch * (0.9 + 0.1 * doppler);
     v.jetFilter.frequency.setTargetAtTime(jetCutoff, now, 0.08);
@@ -521,26 +671,192 @@
   }
  }
 
+ function syncMaster() {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  if (masterGain) {
+   const active = enabled && !paused && !hidden;
+   masterGain.gain.setTargetAtTime(active ? (now < duckUntil ? 0.32 : 0.46) : 0, now, 0.05);
+  }
+  if (sfxGain) {
+   sfxGain.gain.setTargetAtTime(enabled && !hidden ? 0.72 : 0, now, 0.04);
+  }
+  syncBgm();
+ }
+
+ function ensureSfx() {
+  if (!enabled || hidden) return null;
+  const ac = unlock();
+  if (!ac || !sfxGain) return null;
+  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  return ac;
+ }
+
+ function playNoiseBurst(ac, t, dur, freq, q, vol, type = 'bandpass') {
+  const src = ac.createBufferSource();
+  src.buffer = ensureNoiseBuffer(ac);
+  src.loop = true;
+  const flt = ac.createBiquadFilter();
+  flt.type = type;
+  flt.frequency.value = freq;
+  flt.Q.value = q;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + Math.min(0.006, dur * 0.25));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(flt);
+  flt.connect(g);
+  g.connect(sfxGain);
+  src.start(t, Math.random() * 1.5);
+  src.stop(t + dur + 0.01);
+ }
+
+ function playTone(ac, t, dur, f0, f1, vol, type = 'sine') {
+  const o = ac.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + Math.min(0.008, dur * 0.25));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g);
+  g.connect(sfxGain);
+  o.start(t);
+  o.stop(t + dur + 0.01);
+ }
+
+ // Controller PTT transmit click + brief VHF carrier + squelch tail.
+ function playPttTx() {
+  const ac = ensureSfx();
+  if (!ac) return;
+  const t = ac.currentTime;
+  duckUntil = t + 0.35;
+  syncMaster();
+  playNoiseBurst(ac, t, 0.015, 2400, 1.8, 0.22, 'highpass');
+  playTone(ac, t, 0.018, 1280, 740, 0.055, 'triangle');
+  playNoiseBurst(ac, t + 0.012, 0.065, 1550, 1.2, 0.095, 'bandpass');
+  playNoiseBurst(ac, t + 0.075, 0.05, 2100, 2.0, 0.12, 'bandpass');
+ }
+
+ // Incoming aircraft VHF squelch break + seat-coded notification chime.
+ function playRadioRx(channel, isCheckIn = false) {
+  const ac = ensureSfx();
+  if (!ac) return;
+  const t = ac.currentTime;
+  duckUntil = t + 0.42;
+  syncMaster();
+  playNoiseBurst(ac, t, 0.042, 1600, 1.5, 0.11, 'bandpass');
+  const tones = {
+   GND: [523.25, 659.25],
+   TWR: [659.25, 880.0],
+   APP: [783.99, 1046.5]
+  }[channel] || [659.25, 880.0];
+  playTone(ac, t + 0.018, 0.065, tones[0], tones[0], 0.055, 'sine');
+  playTone(ac, t + 0.075, 0.085, tones[1], tones[1], 0.065, 'sine');
+  if (isCheckIn) {
+   playTone(ac, t + 0.145, 0.095, tones[1] * 1.18, tones[1] * 1.18, 0.05, 'sine');
+  }
+ }
+
+ // Subtle VHF squelch tail when a radio transmission finishes scrolling.
+ function playSquelchTail() {
+  const ac = ensureSfx();
+  if (!ac) return;
+  const t = ac.currentTime;
+  playNoiseBurst(ac, t, 0.05, 1950, 1.7, 0.10, 'bandpass');
+ }
+
+ // Tower / radar conflict alert (two-tone triple pulse).
+ function playAlert() {
+  const ac = ensureSfx();
+  if (!ac) return;
+  const t = ac.currentTime;
+  for (let i = 0; i < 3; i++) {
+   const st = t + i * 0.14;
+   playTone(ac, st, 0.065, 880, 880, 0.085, 'triangle');
+   playTone(ac, st + 0.065, 0.065, 622.25, 622.25, 0.08, 'triangle');
+  }
+ }
+
+ // Score toast feedback (subtle positive confirmation or low negative nudge).
+ function playScore(delta) {
+  const ac = ensureSfx();
+  if (!ac) return;
+  const t = ac.currentTime;
+  if (delta >= 0) {
+   playTone(ac, t, 0.055, 698.46, 698.46, 0.035, 'sine');
+   playTone(ac, t + 0.05, 0.08, 932.33, 932.33, 0.04, 'sine');
+  } else {
+   playTone(ac, t, 0.075, 349.23, 311.13, 0.05, 'triangle');
+   playTone(ac, t + 0.075, 0.11, 277.18, 233.08, 0.05, 'triangle');
+  }
+ }
+
+ // Soft mechanical console click for seat/lang/ATIS/start buttons.
+ function playUiClick(kind = 'ui') {
+  const ac = ensureSfx();
+  if (!ac) return;
+  const t = ac.currentTime;
+  if (kind === 'start') {
+   playTone(ac, t, 0.06, 523.25, 523.25, 0.05, 'sine');
+   playTone(ac, t + 0.055, 0.09, 783.99, 783.99, 0.06, 'sine');
+   return;
+  }
+  const f = kind === 'atis' ? 740 : kind === 'lang' ? 680 : 610;
+  playNoiseBurst(ac, t, 0.01, 2200, 1.5, 0.05, 'highpass');
+  playTone(ac, t, 0.04, f, f * 0.96, 0.035, 'sine');
+ }
+
+ // --- External BGM player (place file at assets/audio/bgm.mp3) ---
+ function ensureBgm() {
+  if (bgm || bgmFailed || typeof Audio === 'undefined') return bgm;
+  bgm = new Audio('assets/audio/bgm.mp3');
+  bgm.loop = true;
+  bgm.preload = 'none';
+  bgm.volume = 0.28;
+  bgm.addEventListener('error', () => { bgmFailed = true; });
+  return bgm;
+ }
+
+ function syncBgm() {
+  if (!bgm || bgmFailed) return;
+  const active = enabled && musicEnabled && !hidden;
+  if (!active) {
+   if (!bgm.paused) bgm.pause();
+   return;
+  }
+  const now = ctx ? ctx.currentTime : 0;
+  bgm.volume = now < duckUntil ? 0.14 : (paused ? 0.18 : 0.28);
+  if (bgm.paused) bgm.play().catch(() => {});
+ }
+
+ function setMusicEnabled(on) {
+  musicEnabled = !!on;
+  if (musicEnabled) {
+   ensureBgm();
+   unlock();
+  }
+  syncBgm();
+ }
+
+ function setMusicWeather() {}
+
  function setEnabled(on) {
   enabled = !!on;
   if (enabled) unlock();
-  if (ctx && masterGain) {
-   const active = enabled && !paused && !hidden;
-   masterGain.gain.setTargetAtTime(active ? 0.46 : 0, ctx.currentTime, 0.05);
-  }
+  syncMaster();
  }
 
  function reset() {
   for (const key of [...voices.keys()]) disposeVoice(key);
   motionState.clear();
+  duckUntil = 0;
  }
 
  document.addEventListener('visibilitychange', () => {
   hidden = document.hidden;
-  if (ctx && masterGain) {
-   const active = enabled && !paused && !hidden;
-   masterGain.gain.setTargetAtTime(active ? 0.46 : 0, ctx.currentTime, 0.05);
-  }
+  syncMaster();
  });
 
  ['pointerdown', 'keydown'].forEach(ev => {
@@ -553,8 +869,17 @@
   update,
   setEnabled,
   isEnabled: () => enabled,
+  setMusicEnabled,
+  isMusicEnabled: () => musicEnabled,
+  setMusicWeather,
   unlock,
   reset,
+  playPttTx,
+  playRadioRx,
+  playSquelchTail,
+  playAlert,
+  playScore,
+  playUiClick,
   getContext: () => unlock()
  };
  globalThis.AirportAudio = api;

@@ -19,6 +19,7 @@ function terminalGroup(name,build){
  siteGroup(name,build);
  const angle=2.1*Math.PI/180, cos=Math.cos(angle), sin=Math.sin(angle);
  const pivotX=siteX(1425), pivotZ=siteZ(255);
+ siteGroups.at(-1).legacyTerminal=true;
  const mesh=siteGroups.at(-1).mesh;
  for(const polygon of mesh){
   polygon.vertices=polygon.vertices.map(([x,y,z])=>[
@@ -137,7 +138,7 @@ function buildSite(){
   volume(outline,0,h,wall,i>=2);
   if(i<2)face(outline.map(p=>sitePoint(p,h)),'#62705d',3,0);
  }));
- siteGroup('Kinmen Control Tower and TAR radar',()=>{
+ siteGroup('Kinmen Control Towers',()=>{
   volume([[1292,248],[1310,246],[1314,267],[1292,268]],0,1.7,'#adb5af');
   volume(footprint(1297,252,11,11),1.7,5.25,'#dde2dc');
   // Exterior catwalk deck & outward-sloped anti-glare tower cab glazing.
@@ -160,6 +161,8 @@ function buildSite(){
   volume(footprint(1277,256,8,8),0,3.6,'#c4c8c0');
   volume(footprint(1275,254,12,12),3.6,4.25,'#3c686e');
   volume(footprint(1274,253,14,14),4.25,4.48,'#dde2dc');
+ });
+ siteGroup('TAR radar and west airfield buildings',()=>{
   // TAR radar tower north of MIL apron.
   volume(footprint(836,238,8,8),0,3.2,'#b7beb8');
   box(siteX(838),siteZ(241),.9,.35,.75,['#dde3dc','#cfd6cf','#95a39e'],3.25);

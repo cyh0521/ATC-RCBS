@@ -30,7 +30,8 @@ window.ATC_MISSION = {
       "returnDestEn": "",
       "callZh": "金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，AE102。",
       "callEn": "Kinmen Ground, AE102 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.",
-      "approachAltitude": 4000
+      "approachAltitude": 4000,
+      "variant": "standard"
     },
     {
       "id": "B7205",
@@ -52,7 +53,8 @@ window.ATC_MISSION = {
       "returnDestEn": "Kaohsiung",
       "callZh": "高雄近場，CUBON 1C 到場，已抄收資訊 A，請求進場指示，B7205。",
       "callEn": "Kaohsiung Approach, B7205 on CUBON 1C arrival, Information Alpha, request approach.",
-      "approachAltitude": 4000
+      "approachAltitude": 4000,
+      "variant": "standard"
     },
     {
       "id": "B7306",
@@ -75,7 +77,8 @@ window.ATC_MISSION = {
       "returnDestEn": "",
       "callZh": "金門地面，5 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，B7306。",
       "callEn": "Kinmen Ground, B7306 at Bay 5, Information Alpha, destination Songshan, request IFR clearance.",
-      "approachAltitude": 4000
+      "approachAltitude": 4000,
+      "variant": "standard"
     },
     {
       "id": "AE208",
@@ -97,7 +100,8 @@ window.ATC_MISSION = {
       "returnDestEn": "Chiayi",
       "callZh": "高雄近場，自台中起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，AE208。",
       "callEn": "Kaohsiung Approach, AE208 from Taichung on CUBON 1C arrival, 7500 feet, Information Alpha, request approach.",
-      "approachAltitude": 5000
+      "approachAltitude": 5000,
+      "variant": "standard"
     },
     {
       "id": "FE308",
@@ -119,7 +123,8 @@ window.ATC_MISSION = {
       "returnDestEn": "Songshan",
       "callZh": "高雄近場，自台北松山起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，FE308。",
       "callEn": "Kaohsiung Approach, FE308 from Songshan on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.",
-      "approachAltitude": 5000
+      "approachAltitude": 5000,
+      "variant": "standard"
     }
   ],
   "events": [],

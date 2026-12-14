@@ -1,0 +1,108 @@
+{
+  "passed": true,
+  "viewerCases": 18,
+  "viewerModels": [
+    "A321-200",
+    "B737-800",
+    "ATR 72-600",
+    "MD-82"
+  ],
+  "gameModels": [
+    {
+      "model": "B737-800",
+      "variant": "standard",
+      "polys": 107869
+    },
+    {
+      "model": "A321-200",
+      "variant": "standard",
+      "polys": 20417
+    },
+    {
+      "model": "ATR 72-600",
+      "variant": "standard",
+      "polys": 300549
+    },
+    {
+      "model": "ATR 72-600",
+      "variant": "standard",
+      "polys": 300549
+    },
+    {
+      "model": "MD-82",
+      "variant": "standard",
+      "polys": 10736
+    }
+  ],
+  "gameRenderCaptured": true,
+  "errors": [],
+  "limits": "Automated browser rendering and animation input states verified. No frame-by-frame visual regression comparison.",
+  "moduleContentIdentical": true,
+  "moduleChecksums": [
+    {
+      "path": "js/aircraft/a321-200/a321-v2.js",
+      "sha256": "d1909db6de141ab0dac7c9c77f715d1af6f89c52703b5fd8e3f71a02bb8e7b3a"
+    },
+    {
+      "path": "js/aircraft/atr72-600/atr-archive.js",
+      "sha256": "5afc047e0ad13b1dc0446ebf4bca9fff59142117ad184c99631c2d45e326e07c"
+    },
+    {
+      "path": "js/aircraft/atr72-600/atr-detail.js",
+      "sha256": "3e19a76055d11d2f3cfa8d96bda2ff76c76de511a2b1667d7b6f4e5d93d6f92a"
+    },
+    {
+      "path": "js/aircraft/atr72-600/atr-game.js",
+      "sha256": "309a49c4ea24b12b3ce71365d4fe38e97a5c5fc67d9548977049962d5f02e6fe"
+    },
+    {
+      "path": "js/aircraft/atr72-600/atr-lod-palette.js",
+      "sha256": "a8bd012b3679ca96733e96681f3097dde4eb46af67d6825205ee474e4a6d6444"
+    },
+    {
+      "path": "js/aircraft/atr72-600/atr-lod.js",
+      "sha256": "332b0398c73d1902002b921fa5611ff98bd95cdad9814b7c70be1dbfe56b14d6"
+    },
+    {
+      "path": "js/aircraft/atr72-600/atr-palette.js",
+      "sha256": "ae48a2017fc5c973b3fcf325755d68ff47aa75ffd75f2a6961f162ba6d2caeba"
+    },
+    {
+      "path": "js/aircraft/atr72-600/atr-shared.js",
+      "sha256": "20b72fff81cd38d70a3ca071efceacc761c326a6776f966e868bac4dba39bc43"
+    },
+    {
+      "path": "js/aircraft/b737-800/b738-v2-detail-measurements.js",
+      "sha256": "1b823e8f69f9356ecd3f35e9b5316b36f3d1e00ddda26a90953c78b13c38ae98"
+    },
+    {
+      "path": "js/aircraft/b737-800/b738-v2-measurements.js",
+      "sha256": "f08a3bece2d9811521e087e64e621bf8e559ac30d6437998d7104a90338e17b8"
+    },
+    {
+      "path": "js/aircraft/b737-800/b738-v2-wing-measurements.js",
+      "sha256": "0da7bf3c6df7630aca26b457d2980e72d8dc25771b900a80ea988518b648d133"
+    },
+    {
+      "path": "js/aircraft/b737-800/b738-v2-wing-surfaces.js",
+      "sha256": "a64cf2460bbfee82c5f3619e44d2f05186171f4f869a4eb3666c95d899f70088"
+    },
+    {
+      "path": "js/aircraft/b737-800/b738-v2.js",
+      "sha256": "14778c98e0890903ecf0685b0290cf7d99883db1ca20fc49ac412c06b45158e8"
+    },
+    {
+      "path": "js/aircraft/b737-800/b738.js",
+      "sha256": "32a630b2c12e211d7a6f895ed2e4e19d9e0d58203039c82e2a084e2b6291283f"
+    },
+    {
+      "path": "js/aircraft/md-82/md82.js",
+      "sha256": "10c5a362791849aab003a55eb6901ad7217f32bb505daf67e1b5bbd3b56ef529"
+    }
+  ],
+  "retainedBuildProgram": "dev/a321-v2/build-module.cjs",
+  "cleanup": {
+    "removedFiles": 7,
+    "freedBytes": 53198
+  }
+}

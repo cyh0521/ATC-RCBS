@@ -35,9 +35,15 @@ const fleetCatalog=[
 
 // Extra paint schemes are opt-in in the hangar; default mission traffic stays unchanged.
 const fleetLiveryVariants=[{...fleetCatalog[0],id:'CI738V2',livery:'mandarin-ci',color:'#263b88',accent:'#8a9cc5',gold:'#cf3775'}];
-const fleetGeometryVariants=[{...fleetCatalog[1],id:'B7205V2',model:'A321-200 v2'}];
-const availableFleet=[...fleetCatalog,...fleetLiveryVariants,...fleetGeometryVariants];
-const flights=(globalThis.ATC_MISSION?ATC_MISSION.flights:globalThis.ATC_FLEET_VIEWER?availableFleet:fleetCatalog).map(f=>({...availableFleet.find(t=>t.model===f.model&&t.livery===f.livery),id:f.id}));
+const availableFleet=[...fleetCatalog,...fleetLiveryVariants,{...fleetCatalog[1],id:'A321WHITE',livery:'white'}];
+if(typeof FleetPaints!=='undefined'){
+ FleetPaints.merge(globalThis.ATC_MISSION?.fleetPaints);
+ for(const [model,ps] of Object.entries(FleetPaints.models))for(const p of ps)if(p.baseLivery){
+ const base=availableFleet.find(f=>f.model===model&&f.livery===p.baseLivery);
+ if(base)availableFleet.push({...base,id:'CUSTOM-'+p.id,livery:p.id,airline:p.airline,airlineId:p.airlineId});
+ }
+}
+const flights=(globalThis.ATC_MISSION?ATC_MISSION.flights:globalThis.ATC_FLEET_VIEWER?availableFleet:fleetCatalog).map(f=>{const selected=FleetVariants.normalizeFlight(f);return {...availableFleet.find(t=>t.model===selected.model&&t.livery===selected.livery),id:selected.id,variant:selected.variant};});
 
 function liveryBand(f,u,ca){
  if(f.livery==='mandarin-ci')return '#f5f6f3';
@@ -1210,7 +1216,7 @@ function atr72(f){
  if(f.livery==='uni')atrV2WhiteLivery(f);
  const result=target;target=saved;return result;
 }
-function a321(f, refinement=null){
+function buildA321Airframe(f, refinement){
  const saved=target;target=[];f.rotors=[];f.gears=[];f.surfaces=[];
  const L=f.length,S=f.span,W=.298,axis=.575;
  // [u, widthScale, heightScale, centerY] matched to Airbus A321-200 3-view & Front photo.
@@ -1250,7 +1256,7 @@ function a321(f, refinement=null){
  }
  // APU exhaust cone at tailcone tip & rounded nose radome cap.
  closeTailCap(shell,-.500,'#2a3437',.726,-.501*L);
- if(refinement?.noseCap)refinement.noseCap(shell,f);else closeNoseCap(shell,.500,'#f4f5f0',f,f.livery+'|a321',.489);
+ refinement.noseCap(shell,f);
  // Streamlined belly wing-body fairing.
  if(refinement?.fairing){refinement.fairing(f,shell);}else{
  const wb=refineFairingStations([
@@ -1273,39 +1279,6 @@ function a321(f, refinement=null){
   }
  }
  }
- // Match front-view window coordinates without distorting them by radial projection.
- // Intersect the nose with each (height, lateral) coordinate; x supplies the
- // windshield rake. Subdivide the skin so the glazing never sinks into the nose.
- function cockpitPane(pts,side,color){
-  function onNose(y,z,lift){
-   let lo=.32,hi=.500;
-   for(let k=0;k<32;k++){
-    const u=(lo+hi)*.5;
-    const i=stations.findIndex(r=>r[0]>=u),b=stations[i],c=stations[i-1];
-    const t=(u-c[0])/(b[0]-c[0]);
-    const sw=c[1]+(b[1]-c[1])*t,sh=c[2]+(b[2]-c[2])*t,cy=c[3]+(b[3]-c[3])*t;
-    const ca=(y-cy)/(.313*sh);
-    const width=Math.abs(ca)<=1?W*sw*Math.sqrt(1-ca*ca):0;
-    if(width>z)lo=u;else hi=u;
-   }
-   return [(lo+hi)*.5*L+lift,y,side*z];
-  }
-  const sample=(u,v)=>{
-   const a=pts[0].map((x,k)=>x+(pts[1][k]-x)*u);
-   const b=pts[3].map((x,k)=>x+(pts[2][k]-x)*u);
-   return a.map((x,k)=>x+(b[k]-x)*v);
-  };
-  for(const [inset,col,lift] of [[0,'#aab3b4',.0015],[.045,color,.0025]]){
-   const n=6;
-   for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-    const vertex=(u,v)=>{
-     const [z,y]=sample(inset+u*(1-2*inset),inset+v*(1-2*inset));
-     return onNose(y,z,lift);
-    };
-    face([vertex(i/n,j/n),vertex((i+1)/n,j/n),vertex((i+1)/n,(j+1)/n),vertex(i/n,(j+1)/n)],col,3,3,{smooth:true});
-   }
-  }
- }
  // Dense cambered airfoil: rounded leading edge and a sharp trailing edge.
  const airfoil=[];
  for(let j=0;j<=20;j++){
@@ -1319,13 +1292,7 @@ function a321(f, refinement=null){
   airfoil.push([x,.08*Math.sin(Math.PI*x)-h*.8]);
  }
  for(const side of [-1,1]){
-  // Six-pane Airbus glazing matched to the supplied front photo.
-  // Narrow central mullion, nearly level lower sill, swept outer side panes.
-  if(refinement?.cockpit){refinement.cockpit(f,side,shell);}else{
-  cockpitPane([[.006,.737],[.123,.742],[.143,.672],[.007,.670]],side,'#101a23');
-  cockpitPane([[.132,.742],[.159,.742],[.205,.655],[.153,.671]],side,'#15232e');
-  cockpitPane([[.166,.740],[.186,.736],[.234,.652],[.216,.654]],side,'#1b2b37');
-  }
+  refinement.cockpit(f,side,shell);
   // Swept wing with trailing-edge kink & airfoil cross-section.
   const halfS=S*.5;
   const wingStations=[
@@ -1353,20 +1320,6 @@ function a321(f, refinement=null){
    {a:.36*halfS,b:.68*halfS,cut:.75,type:'flap'},
    {a:.70*halfS,b:.95*halfS,cut:.75,type:'aileron'}
   ],side,refinement?.rootStations);
-  // Classic A321-200 swept arrow-head Wingtip Fence (scaled to 1.15m real height per A321-200 3-view).
-  const wt=wingStations[wingStations.length-1],fc=wt.le-wt.te;
-  for(const dz of [0,side*.008]){
-   const fz=side*halfS+dz;
-   // Upper swept fin (+0.095) + lower swept fin (-0.065).
-   face([[wt.le+.014,wt.y+.006,fz],[wt.le-fc*.34,wt.y+.095,fz],[wt.te-.008,wt.y+.084,fz],[wt.te-.010,wt.y+.004,fz]],f.color,3,3);
-   face([[wt.le+.010,wt.y-.004,fz],[wt.te-.010,wt.y-.004,fz],[wt.te-.008,wt.y-.056,fz],[wt.le-fc*.38,wt.y-.065,fz]],f.color,3,3);
-  }
-  const fz0=side*halfS,fz1=side*(halfS+.008);
-  face([[wt.le+.014,wt.y+.006,fz0],[wt.le-fc*.34,wt.y+.095,fz0],[wt.le-fc*.34,wt.y+.095,fz1],[wt.le+.014,wt.y+.006,fz1]],'#e6ecea',3,2);
-  face([[wt.le+.010,wt.y-.004,fz0],[wt.le-fc*.38,wt.y-.065,fz0],[wt.le-fc*.38,wt.y-.065,fz1],[wt.le+.010,wt.y-.004,fz1]],'#e6ecea',3,2);
-  // Wingtip nav light.
-  const [wx,wy,wz]=wPt(wt,.15,.4);
-  face([[wx+.018,wy+.008,wz],[wx-.028,wy+.008,wz],[wx-.028,wy+.025,wz+side*.016],[wx+.018,wy+.025,wz+side*.016]],side<0?'#ef5350':'#4ce08a',3,6);
   // 4 streamlined flap track canoe fairings under each wing.
   for(const fs of [.24,.42,.60,.78]){
    const zF=side*fs*halfS;
@@ -1381,28 +1334,7 @@ function a321(f, refinement=null){
   }
   // Circular CFM56-5B / V2500 nacelle (short realistic length per A321-200 3-view).
   const nz=side*.91698,ny=.316,nr=.154,nFront=.83,nLen=.55;
-  if(refinement?.engine){refinement.engine(f,side,{nz,ny,nr,nFront,nLen});}else{
-  const nSec=[[0,.86],[.08,.94],[.28,1],[.51,.95],[.78,.88],[.78,.50],[.70,.48]];
-  const nPt=(d,sc,a)=>[nFront-nLen*d,ny+nLen*d*.035+.161*sc*Math.cos(a),nz+nr*sc*Math.sin(a)];
-  for(let i=1;i<nSec.length;i++)for(let j=0;j<48;j++){
-   const a0=j*Math.PI/24,a1=(j+1)*Math.PI/24;
-   const col=['#d8e0e2','#f4f5f0','#ecefe8','#c4cfd0','#525f62','#242e30'][i-1];
-   face([nPt(...nSec[i-1],a0),nPt(...nSec[i],a0),nPt(...nSec[i],a1),nPt(...nSec[i-1],a1)],col,3,i===1?2:3,{smooth:true});
-  }
-  for(let j=0;j<16;j++){
-   const a0=j*Math.PI/8,a1=(j+1)*Math.PI/8;
-   face([nPt(.78,.50,a0),nPt(1.14,.28,a0),nPt(1.14,.28,a1),nPt(.78,.50,a1)],'#6d7b80',3,2);
-   face([nPt(1.04,.30,a0),[nFront-nLen*1.22,ny,nz],nPt(1.04,.30,a1)],'#4f5b5e',3,2);
-  }
-  face(Array.from({length:24},(_,j)=>nPt(.16,.83,j*Math.PI/12)),'#1e272c',3,3);
-  // Fan rotor + spinner (co-rotating).
-  const rotorTarget=[];
-  const rFace=(vertices,color)=>rotorTarget.push({vertices,color,layer:3,material:3});
-  for(let j=0;j<20;j++){const a=j*Math.PI/10;rFace([nPt(.14,.15,a),nPt(.14,.81,a+.22),nPt(.14,.81,a+.31)],'#5f6d71')}
-  const hub=Array.from({length:12},(_,j)=>nPt(.12,.22,j*Math.PI/6));
-  for(let i=0;i<hub.length;i++)rFace([hub[i],hub[(i+1)%hub.length],[nFront-.018,ny,nz]],'#c5cecb');
-  f.rotors.push({mesh:rotorTarget,pivot:[nFront,ny,nz],dir:1});
-  }
+  refinement.engine(f,side,{nz,ny,nr,nFront,nLen});
   // Aerodynamic engine pylon.
   for(const off of [-.028,.028]){
    face([[nFront-nLen*.20,ny+nr*.78,nz+off],[.39,.52,nz+off],[.02,.48,nz+off],[nFront-nLen*.76,ny+nr*.70,nz+off]],'#9dabac',3,3);
@@ -1678,11 +1610,10 @@ function md82(f){
 }
 // Local X points through the nose; stations are fractions of fuselage length.
 function aircraft(f){
- if(f.model.startsWith('ATR 72'))return atr72(f);
- if(f.model==='B737-800')return b738v2(f);
- if(f.model==='A321-200 v2')return a321V2(f);
- if(f.model==='A321-200')return a321(f);
- if(f.model==='MD-82')return md82(f);
+ const custom=typeof FleetPaints!=='undefined'&&FleetPaints.get(f.model,f.livery);
+ if(custom?.baseLivery){const chosen=f.livery;f.livery=custom.baseLivery;try{return aircraft(f);}finally{f.livery=chosen;}}
+
+ if(FleetVariants.list(f.model).length)return FleetVariants.build(f,{atr72:f=>atr72(f),b738v2:f=>b738v2(f),a321V2:f=>a321V2(f),a321Winglet:f=>a321Winglet(f),md82:f=>md82(f)});
  const saved=target;target=[];f.rotors=[];
  const L=f.length,S=f.span,atr=f.model.startsWith('ATR 72'),boeing=f.model==='B737-800';
  const radius=atr?.20:boeing?.261:.275, axis=atr?.28:boeing?.50:.52;
@@ -1876,4 +1807,5 @@ function apronTraffic(seconds){
 
   {name:"Baggage train",mesh:baggageTrain,x:siteX(1420+70*Math.sin(a)),z:siteZ(340-3*Math.cos(a)),angle:Math.atan2(3*Math.sin(a),70*Math.cos(a))}];
 }
+
 

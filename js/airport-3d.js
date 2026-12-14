@@ -2,10 +2,18 @@
 const canvas = document.querySelector('#view');
 const ctx = canvas.getContext('2d');
 const get = id => document.getElementById(id);
-const towerEye = {x:siteX(1302.5), y:6.0, z:siteZ(268)};
+const classicTowerEye = {x:siteX(1302.5), y:6.0, z:siteZ(268)};
 let drawLitScene;
 try { drawLitScene=createAirportRenderer(get('lit-scene')); }
 catch(error){console.warn('Airport lighting unavailable',error)}
+const terminalVersion=get('terminal-version');
+terminalVersion.disabled=!drawLitScene || typeof kinmenExterior!=='function';
+terminalVersion.value='classic';
+function previewTowerEye(){
+ const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
+ return {x:siteX(1425+(x+5.5)*k),y:.055+(h+1)*k*siteScale,z:siteZ(facade+(z+5.5)*k)};
+}
+terminalVersion.onchange=()=>render();
 const runway06View={viewMode:3,tracking:false,yaw:-1.68,pitch:.085,zoom:3.55,x:-86,y:0,z:12,plan:false,perspective:true};
 const runway24View={viewMode:4,tracking:false,yaw:1.46,pitch:.085,zoom:3.55,x:85,y:0,z:10,plan:false,perspective:true};
 const runwayWest=siteX(27),runwayEast=siteX(1642);
@@ -22,9 +30,11 @@ function viewPose(mode,w,h){
  if(!planeInScene(subject))return viewPose(5,w,h);
  const [px,py,pz]=worldPoint(subject.position);
  if(mode===1){
+  const towerEye=terminalVersion.value==='preview'?previewTowerEye():classicTowerEye;
   const dx=px-towerEye.x,dz=pz-towerEye.z;
   return {viewMode:1,tracking:true,x:px,y:py,z:pz,yaw:Math.hypot(dx,dz)>.5?Math.atan2(dx,dz):camera.yaw,pitch:.22,zoom:14,plan:false,perspective:true};
  }
+ const towerEye=terminalVersion.value==='preview'?previewTowerEye():classicTowerEye;
  const vx=towerEye.x-px,vz=towerEye.z-pz,vy=towerEye.y-py,horiz=Math.max(1,Math.hypot(vx,vz));
  return {
   viewMode:2,tracking:true,x:px,y:py,z:pz,yaw:Math.atan2(vx,vz),
@@ -116,8 +126,9 @@ function render(){
   else if(f.phase==='missed')engineRpm=11.5+2.6*clamp(legT/.28,0,1);
   else if(['air','departed'].includes(f.phase))engineRpm=altFt<1500?13.4:13.4-.5*clamp((altFt-1500)/2500,0,1);
   else if(['approach','arrival','holding'].includes(f.phase))engineRpm=11.5;
-  const groundContact=f.position[2]<.3&&(f.gear??1)>.98;
-  audioSources.push({id:f.id,model:f.model,x,y,z,rpm:engineRpm,phase:f.phase,legT,groundContact});
+  const gear=f.gear??(f.position[2]>4?0:1);
+  const groundContact=f.position[2]<.3&&gear>.98;
+  audioSources.push({id:f.id,model:f.model,x,y,z,rpm:engineRpm,phase:f.phase,legT,groundContact,gear});
   // Compute physically accurate control surface deflections (flaps, elevators, rudder, ailerons).
   let flap=0;
   if(['taxi','hold','backtrack','turn','lined','takeoff'].includes(f.phase))flap=.42;
@@ -133,11 +144,12 @@ function render(){
   const elevator=clamp(-(f.pitch||0)*1.6-(f.phase==='takeoff'&&legT>.45?.18:0)-(f.phase==='approach'&&altFt<120?.22:0),-.38,.38);
   const rudder=clamp(yawRate*.42+(f.bank||0)*.55,-.42,.42);
   const aileron=clamp((f.bank||0)*1.35,-.38,.38);
-  items.push({mesh:drawLitScene?flights[i].cleanMesh:[...flights[i].cleanMesh,...flights[i].rotors.flatMap(r=>r.mesh),...flights[i].surfaces.flatMap(s=>s.mesh),...landingGearMesh(flights[i],f.gear??1)],gears:flights[i].gears,rotors:flights[i].rotors,surfaces:flights[i].surfaces,surfaceAngles:{flap,elevator,rudder,aileron},engineRpm,groundContact,motionTime:game.time,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
+  items.push({flight:f,airframe:flights[i],mesh:drawLitScene?flights[i].cleanMesh:[...flights[i].cleanMesh,...flights[i].rotors.flatMap(r=>r.mesh),...flights[i].surfaces.flatMap(s=>s.mesh),...landingGearMesh(flights[i],f.gear??1)],gears:flights[i].gears,rotors:flights[i].rotors,surfaces:flights[i].surfaces,surfaceAngles:{flap,elevator,rudder,aileron},engineRpm,groundContact,motionTime:game.time,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
   const [sx,sy,,lens]=project([x,y+1,z]);
   if(lens>.03&&sx>0&&sx<w&&sy>0&&sy<h)hits.push({x:sx,y:sy,i});
  });
- if(drawLitScene){try{drawLitScene(items,camera,w,h,scale,dpr,game.time,game.weather,game.paused)}catch(e){console.error(e);drawLitScene=null}}
+ if(drawLitScene){try{drawLitScene(items,camera,w,h,scale,dpr,game.time,game.weather,game.paused)}catch(e){console.error(e);drawLitScene=null;terminalVersion.value='classic';terminalVersion.disabled=true}}
+ globalThis.AirportAudio?.setMusicWeather?.(game.weather);
  globalThis.AirportAudio?.update(audioSources,camera,w,h,scale,game.paused||game.done,game.time);
  if(!drawLitScene){
   for(const item of items){
@@ -189,7 +201,12 @@ function render(){
   for(const [tx,tz] of [[851,288],[994,289],[1071,311],[1224,311],[1287,319],[1554,314]]){
    ptHalo(tx,4.9,tz,14,'255,235,180',game.weather==='night'?.52:.25);
   }
-  if(Math.sin(game.time*4)>.2)ptHalo(1302.5,6.8,268,4.2,'255,70,60',.9);
+  if(Math.sin(game.time*4)>.2){
+   if(terminalVersion.value==='preview'){
+    const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
+    ptHalo(1425+x*k,.055+(h+3.3)*k*siteScale,facade+z*k,4.2,'255,70,60',.9);
+   }else ptHalo(1302.5,6.8,268,4.2,'255,70,60',.9);
+  }
  }
  // Aircraft navigation/strobe/landing lights and touchdown tire smoke.
  for(let i=0;i<game.planes.length;i++){
@@ -208,8 +225,11 @@ function render(){
   const nightOrFog=game.weather==='night'||game.weather==='fog';
   const rScale=clamp(scale*.032,1.1,4.0)*(nightOrFog?1.25:.75);
   const navAlpha=nightOrFog?.58:.26;
-  glow(pt(-halfLen*.25,.42,-halfSpan),rScale,'255,90,80',navAlpha);
-  glow(pt(-halfLen*.25,.42,halfSpan),rScale,'90,245,150',navAlpha);
+  const [navX,navY,navZ]=flights[i].model==='A321-200'
+   ?(flights[i].variant==='winglet'?[-.451,.619,2.582]:[-.474,.617,2.577])
+   :[-halfLen*.25,.42,halfSpan];
+  glow(pt(navX,navY,-navZ),rScale,'255,90,80',navAlpha);
+  glow(pt(navX,navY,navZ),rScale,'90,245,150',navAlpha);
   if(!['gate','parked'].includes(f.phase)&&Math.sin(game.time*7+i*2.1)>.62)glow(pt(0,.82,0),rScale*1.15,'255,95,70',nightOrFog?.68:.35);
   if(['takeoff','approach','roll','backtrack','taxi'].includes(f.phase)){
    glow(pt(halfLen,.18,0),rScale*1.3,'255,244,205',['approach','takeoff'].includes(f.phase)?(nightOrFog?.80:.42):(nightOrFog?.42:.22));

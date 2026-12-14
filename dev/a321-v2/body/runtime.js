@@ -15,12 +15,12 @@ function a321V2BodyShell(u,angle,offset,base){const c=A321V2BodyControls,x=u*6.1
 function a321V2CombinedShell(u,a,offset,base){return u*6.18>=2.12?a321V2NoseShell(u,a,offset,base):a321V2BodyShell(u,a,offset,base);}
 function buildA321V2Body(f,options){
  // Establish the existing procedural mechanical rig once at build time.
- const reference={...f};a321(reference,{...options,rootPoint:undefined,rootStations:undefined});
+ const reference={...f};buildA321Airframe(reference,{...options,rootPoint:undefined,rootStations:undefined});
  const settings={...options,bodyRefinement:true,noseShell:a321V2CombinedShell,noseNormal:a321V2NoseNormal,noseStations:options.noseStations.concat(A321V2BodyControls.sections.map(s=>s.x/6.18),[-.32,-.20,.05,.17].map(x=>x/6.18)).filter((u,i,rows)=>rows.findIndex(v=>Math.abs(v-u)<1e-10)===i),fairing:()=>{}};
- a321(f,settings);
+ buildA321Airframe(f,settings);
  let generated=f.gears;
  // Inner loft subdivision must not redefine existing wheel-bay closure patches.
- if(options.closureRootPoint){const closed={...f};a321(closed,{...settings,rootPoint:options.closureRootPoint,rootStations:undefined});generated=closed.gears;}
+ if(options.closureRootPoint){const closed={...f};buildA321Airframe(closed,{...settings,rootPoint:options.closureRootPoint,rootStations:undefined});generated=closed.gears;}
  f.gears=reference.gears.map((g,i)=>({...g,closedSkin:generated[i].closedSkin,stowedLegCover:generated[i].stowedLegCover}));
  // Fixed collars connect the new skin rim to the unchanged straight hinges.
  f.cleanMesh=f.cleanMesh.map(p=>{if(p.gearPart!=='baySeal')return p;const z=p.vertices[0][2],door=f.gears.flatMap(g=>g.doors).find(d=>Math.abs(d.pivot[2]-z)<1e-8&&p.vertices.every(v=>v[0]>=d.hingeEnds[0][0]-1e-8&&v[0]<=d.hingeEnds[1][0]+1e-8));if(!door)return p;const [a,b]=door.hingeEnds;return {...p,vertices:p.vertices.map((v,i)=>i<2?v:[v[0],a[1]+(b[1]-a[1])*(v[0]-a[0])/(b[0]-a[0]),v[2]])};});

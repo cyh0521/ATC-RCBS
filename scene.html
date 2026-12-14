@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>金門 06 早班 · RCBS 塔台模擬</title>
-<script src="js/mission-loader.js?v=20261211-mission"></script>
+<script src="js/fleet-variants.js?v=winglet-2"></script><script src="js/fleet-paints.js"></script><script src="js/mission-format.js"></script><script src="js/mission-loader.js?v=editor-preview-1"></script>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;height:100dvh;margin:0;overflow:hidden;background:#0c1719;color:#e6f2ee;font:13px system-ui,"Microsoft JhengHei",sans-serif}
@@ -247,7 +247,7 @@ button:disabled{opacity:.45;cursor:default}
 .brief-notes p{font-size:12px;color:#a7c4bb}
 #mission-picker{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}#mission-picker a{color:#82d4b8;font-size:12px}
 @media(max-width:600px){.brief-notes{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="css/mission-briefing.css"><script src="js/mission-loader.js"></script></head><body>
+</style><link rel="stylesheet" href="css/mission-briefing.css"></head><body>
 <div id="loading-screen" role="status" aria-live="polite"><div class="ld-ring"></div><div class="ld-kicker">PREPARING YOUR SHIFT</div><h1 class="ld-title"><span>GO!</span>KINMEN TOWER</h1><p class="ld-caption">金門空域的安全，由你來守護！</p><div class="ld-bar"><div class="ld-fill" id="ld-fill"></div></div><div class="ld-sub" id="ld-status">載入 3D 引擎與金門地形圖資…</div></div>
 
 <div class="stage" id="stage">
@@ -347,6 +347,10 @@ button:disabled{opacity:.45;cursor:default}
  <div class="modal-card" style="width:min(380px,100%)">
   <div class="modal-head"><h2 id="tools-title">設定與工具</h2><span class="modal-badge">PAUSED</span></div>
   <div class="tool-row">
+   <label for="terminal-version">航廈外觀</label>
+   <select id="terminal-version"><option value="classic">原版</option><option value="preview">新版試用</option></select>
+  </div>
+  <div class="tool-row">
    <span>氣象與時段</span>
    <select id="weather" aria-label="氣象情境" title="切換金門氣象與時段">
     <option value="morning" selected>晴朗早班</option>
@@ -359,6 +363,10 @@ button:disabled{opacity:.45;cursor:default}
   <div class="tool-row">
    <span>無線電提示音</span>
    <button id="sound" aria-pressed="true" title="切換無線電提示音">音效開</button>
+  </div>
+  <div class="tool-row">
+   <span>背景配樂</span>
+   <button id="music-btn" aria-pressed="true" title="切換塔台背景配樂">配樂開</button>
   </div>
   <div class="tool-row">
    <span>重新開始執勤</span>
@@ -411,5 +419,8 @@ button:disabled{opacity:.45;cursor:default}
  </div>
 </div>
 
-<script defer src="vendor/three.min.js"></script><script defer src="js/airport-landscape.js"></script><script defer src="js/kinmen-dem.js"></script><script defer src="js/kinmen-osm.js"></script><script defer src="js/airport-region.js"></script><script defer src="js/airport-site.js"></script><script defer src="js/kinmen-sat.js"></script><script defer src="js/airport-lighting.js?v=20261212-b738-doors-14"></script><script defer src="js/b738-v2-measurements.js"></script><script defer src="js/b738-v2-wing-measurements.js"></script><script defer src="js/b738-v2-wing-surfaces.js?v=20261212-tail-root-1"></script><script defer src="js/b738-v2-detail-measurements.js?v=20261210-b738-v2r7"></script><script defer src="js/b738-v2.js?v=20261211-b738-final-name"></script><script defer src="js/aircraft/atr-archive.js?v=atr-game-1"></script><script defer src="js/aircraft/atr-shared.js?v=20261212-fleet-paints-6"></script><script defer src="js/aircraft/atr-detail.js?v=atr-game-1"></script><script defer src="js/aircraft/atr-palette.js?v=atr-game-1"></script><script defer src="js/aircraft/atr-lod.js?v=atr-game-1"></script><script defer src="js/aircraft/atr-lod-palette.js?v=atr-game-1"></script><script defer src="js/aircraft/atr-game.js?v=atr-game-1"></script><script defer src="js/aircraft/a321-v2.js?v=20261212-a321-v2-junction-1"></script><script defer src="js/airport-geometry-runtime.js?v=20261212-a321-v2-junction-1"></script><script defer src="js/airport-details.js"></script><script defer src="js/airport-session.js?v=20261212-atr-final-name"></script><script defer src="js/airport-audio.js"></script><script defer src="js/airport-console.js"></script><script defer src="js/airport-3d.js?v=atr-game-1"></script></body></html>
+<script defer src="vendor/three.min.js"></script><script defer src="js/airport-landscape.js?v=west11"></script><script defer src="js/kinmen-dem.js"></script><script defer src="js/kinmen-osm.js"></script><script defer src="js/airport-region.js"></script><script defer src="js/airport-site.js?v=shared5"></script><script defer src="js/kinmen-sat.js"></script><script defer src="viewer/exterior.js?v=west12"></script><script defer src="js/airport-lighting.js?v=west11"></script><script defer src="js/aircraft/b737-800/b738-v2-measurements.js"></script><script defer src="js/aircraft/b737-800/b738-v2-wing-measurements.js"></script><script defer src="js/aircraft/b737-800/b738-v2-wing-surfaces.js?v=20261212-tail-root-1"></script><script defer src="js/aircraft/b737-800/b738-v2-detail-measurements.js?v=20261210-b738-v2r7"></script><script defer src="js/aircraft/b737-800/b738-v2.js?v=20261211-b738-final-name"></script><script defer src="js/aircraft/atr72-600/atr-archive.js?v=atr-game-1"></script><script defer src="js/aircraft/atr72-600/atr-shared.js?v=20261212-fleet-paints-6"></script><script defer src="js/aircraft/atr72-600/atr-detail.js?v=atr-game-1"></script><script defer src="js/aircraft/atr72-600/atr-palette.js?v=atr-game-1"></script><script defer src="js/aircraft/atr72-600/atr-lod.js?v=atr-game-1"></script><script defer src="js/aircraft/atr72-600/atr-lod-palette.js?v=atr-game-1"></script><script defer src="js/aircraft/atr72-600/atr-game.js?v=atr-game-1"></script><script defer src="js/aircraft/a321-200/a321-v2.js?v=winglet-2"></script><script defer src="js/airport-geometry-runtime.js?v=winglet-2"></script><script defer src="js/airport-details.js"></script><script defer src="js/airport-session.js?v=bridge3"></script><script defer src="js/airport-audio.js"></script><script defer src="js/airport-console.js"></script><script defer src="js/airport-3d.js?v=nav321-1"></script></body></html>
+
+
+
 
