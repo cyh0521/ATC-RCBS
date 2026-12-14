@@ -104,5 +104,20 @@
   "cleanup": {
     "removedFiles": 7,
     "freedBytes": 53198
+  },
+  "additionalCleanup": {
+    "removedFiles": [
+      "dev/material-review/generated/before-lighting.js",
+      "dev/material-review/generated/index.html",
+      "dev/material-review/generated/webgl-browser.log",
+      "dev/material-review/generated/webgl-review-dom.html",
+      "dev/material-review/render.cjs",
+      "dev/material-review/review.html",
+      "dev/material-review/verify.cjs",
+      "js/b738-glb.js"
+    ],
+    "freedBytes": 16523818,
+    "referenceAssetsRetained": true,
+    "runtimeHashesVerified": true
   }
 }

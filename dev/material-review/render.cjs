@@ -1,1 +1,0 @@
-process.env.A321_REVIEW_OUT=require('node:path').join(__dirname,'generated');process.env.A321_REVIEW_PAGE='/dev/material-review/review.html';process.env.A321_REVIEW_HEIGHT='1900';require('../a321-v2/render-review.cjs');
