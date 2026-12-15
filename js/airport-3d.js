@@ -2,39 +2,35 @@
 const canvas = document.querySelector('#view');
 const ctx = canvas.getContext('2d');
 const get = id => document.getElementById(id);
-const classicTowerEye = {x:siteX(1302.5), y:6.0, z:siteZ(268)};
 let drawLitScene;
 try { drawLitScene=createAirportRenderer(get('lit-scene')); }
 catch(error){console.warn('Airport lighting unavailable',error)}
-const terminalVersion=get('terminal-version');
-terminalVersion.disabled=!drawLitScene || typeof kinmenExterior!=='function';
-terminalVersion.value='classic';
 function previewTowerEye(){
  const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
  return {x:siteX(1425+(x+5.5)*k),y:.055+(h+1)*k*siteScale,z:siteZ(facade+(z+5.5)*k)};
 }
-terminalVersion.onchange=()=>render();
+
 const runway06View={viewMode:3,tracking:false,yaw:-1.68,pitch:.085,zoom:3.55,x:-86,y:0,z:12,plan:false,perspective:true};
 const runway24View={viewMode:4,tracking:false,yaw:1.46,pitch:.085,zoom:3.55,x:85,y:0,z:10,plan:false,perspective:true};
 const runwayWest=siteX(27),runwayEast=siteX(1642);
 const planView={viewMode:5,tracking:false,yaw:0,pitch:Math.PI/2,zoom:1,x:(runwayEast+runwayWest)/2,y:0,z:siteZ(455),plan:true,perspective:false};
 const camera = {...planView,manualOrbit:false,clay:location.hash==='#clay'};
 let game=new AirportSession(),previous=null,hits=[],scale=1,camAnim=null;
-function worldPoint(p){return [siteX(p[0]),p[2]+.072,siteZ(p[1])]}
+function worldPoint(p){return [siteX(p[0]),p[2]+tyreContactHeight,siteZ(p[1])]}
 function planeInScene(f){return Math.hypot(f.position[0]-836,f.position[1]-471)<=75000}
 function viewPose(mode,w,h){
  if(mode===3)return {...runway06View};
  if(mode===4)return {...runway24View};
- if(mode===5)return {...planView,zoom:Math.max(1,(w*.96/(runwayEast-runwayWest))/Math.min(w/285,h/137))};
+ if(mode===5)return {...planView};
  const subject=game.planes[game.selected];
  if(!planeInScene(subject))return viewPose(5,w,h);
  const [px,py,pz]=worldPoint(subject.position);
  if(mode===1){
-  const towerEye=terminalVersion.value==='preview'?previewTowerEye():classicTowerEye;
+  const towerEye=previewTowerEye();
   const dx=px-towerEye.x,dz=pz-towerEye.z;
   return {viewMode:1,tracking:true,x:px,y:py,z:pz,yaw:Math.hypot(dx,dz)>.5?Math.atan2(dx,dz):camera.yaw,pitch:.22,zoom:14,plan:false,perspective:true};
  }
- const towerEye=terminalVersion.value==='preview'?previewTowerEye():classicTowerEye;
+ const towerEye=previewTowerEye();
  const vx=towerEye.x-px,vz=towerEye.z-pz,vy=towerEye.y-py,horiz=Math.max(1,Math.hypot(vx,vz));
  return {
   viewMode:2,tracking:true,x:px,y:py,z:pz,yaw:Math.atan2(vx,vz),
@@ -92,6 +88,7 @@ function render(){
    if(camera.viewMode===2)camera.zoom=pose.zoom;
   }else Object.assign(camera,planView);
  }
+ if(camera.manualOrbit&&camera.viewMode===1&&camera.y<.5)camera.pitch=Math.max(.13,camera.pitch);
  // Two percent of the canvas width remains beyond each runway end.
  scale=(camera.plan ? w*.96/(runwayEast-runwayWest) : Math.min(w/285,h/137))*camera.zoom;
  // Fit the viewport itself inside the modeled region, including tall or ultrawide displays.
@@ -109,12 +106,22 @@ function render(){
  return [w/2+(x*cy-z*sy)*scale/Math.max(.01,lens),h*.52+(depth*sp-y*cp)*scale/Math.max(.01,lens),forward,lens]}
  const queue=[];
  function add(vertices,color,layer){const pts=vertices.map(project);if(pts.some(p=>p[3]<=.02))return;queue.push({pts,color,layer,depth:pts.reduce((sum,p)=>sum+p[2],0)/pts.length})}
- const items=[...siteGroups,...apronTraffic(game.time).filter(item=>!item.name.includes('Gate 1'))];
+ const items=[...siteGroups];
  const audioSources=[];
  hits=[];
  game.planes.forEach((f,i)=>{
   if((f.spawnAt&&f.spawnAt>game.time)||Math.hypot(f.position[0]-836,f.position[1]-471)>75000)return;
-  const [x,y,z]=worldPoint(f.position);
+  const [x,baseY,z]=worldPoint(f.position);
+  // Pitch and residual bank during touchdown can lower one main wheel.
+  const spec=landingGearSpecs[f.model],pitch=f.pitch||0,bank=f.bank||0;
+  let y=baseY;
+  if(spec&&f.position[2]<.3&&(f.gear??1)>.98){
+   for(const wheel of [spec.nose,spec.main]){
+    const [ax,ay,az]=wheel.axle;
+    const low=ax*Math.sin(pitch)+(ay*Math.cos(bank)-(Math.abs(az)+wheel.spacing)*Math.abs(Math.sin(bank)))*Math.cos(pitch);
+    y=Math.max(y,tyreContactHeight+wheel.radius-low);
+   }
+  }
   const leg=f.path&&f.path[0],legT=leg&&leg.duration?clamp(leg.elapsed/leg.duration,0,1):0;
   const altFt=f.position[2]*sceneFeet;
   let engineRpm=0;
@@ -148,7 +155,7 @@ function render(){
   const [sx,sy,,lens]=project([x,y+1,z]);
   if(lens>.03&&sx>0&&sx<w&&sy>0&&sy<h)hits.push({x:sx,y:sy,i});
  });
- if(drawLitScene){try{drawLitScene(items,camera,w,h,scale,dpr,game.time,game.weather,game.paused)}catch(e){console.error(e);drawLitScene=null;terminalVersion.value='classic';terminalVersion.disabled=true}}
+ if(drawLitScene){try{drawLitScene(items,camera,w,h,scale,dpr,game.time,game.weather,game.paused)}catch(e){console.error(e);drawLitScene=null;}}
  globalThis.AirportAudio?.setMusicWeather?.(game.weather);
  globalThis.AirportAudio?.update(audioSources,camera,w,h,scale,game.paused||game.done,game.time);
  if(!drawLitScene){
@@ -157,7 +164,7 @@ function render(){
    for(const m of item.mesh)add(m.vertices.map(([x,y,z])=>{
     const ry=y*cb-z*sb,rz=y*sb+z*cb,px=x*cp2-ry*sp2,py=x*sp2+ry*cp2;
     return [(item.x||0)+px*c-rz*s,(item.y||0)+py,(item.z||0)+px*s+rz*c];
-   }),m.color,m.layer);
+   }),m.color,item.flight?Math.max(4,m.layer||0):m.layer);
   }
   queue.sort((a,b)=>a.layer-b.layer||a.depth-b.depth);
   for(const q of queue){ctx.beginPath();q.pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=q.color;ctx.fill()}
@@ -173,36 +180,12 @@ function render(){
    g.addColorStop(0,`rgba(${col},${a*lMul})`);g.addColorStop(1,`rgba(${col},0)`);
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p[0],p[1],rad,0,Math.PI*2);ctx.fill();
   };
-  for(let x=39;x<1635;x+=24)for(const s of [-1,1]){
-   ptHalo(x,.26,rwC(x)+s*28.2,3.4,x<286?'232,124,102':x>1300?'255,205,110':'255,244,195',.78);
-  }
-  for(let s=-24;s<=24;s+=8){
-   ptHalo(286,.16,rwC(286)+s,3.2,'110,242,158',.85);
-   ptHalo(1639,.16,rwC(1639)+s,3.2,Math.abs(s)<=18?'110,242,158':'242,107,99',.85);
-  }
-  for(const [px,reds] of [[445,2],[1475,2]]){
-   const pz=rwC(px)-32;
-   for(let i=0;i<4;i++)ptHalo(px,.42,pz-i*4.2,3.6,i<reds?'245,90,78':'255,246,214',.9);
-  }
-  for(let x=60;x<=260;x+=40){
-   const z=rwC(x);
-   for(const s of [-4,0,4])ptHalo(x,.15,z+s,3.5,'255,244,204',.8);
-  }
-  const rabbit=Math.floor(game.time*12)%6;
-  ptHalo(60+rabbit*40,.2,rwC(60+rabbit*40),5.5,'255,255,240',.95);
-  for(let x=1665;x<=1785;x+=30){
-   const z=rwC(x);
-   for(const s of (x===1725?[-6,0,6]:[0]))ptHalo(x,.35,z+s,3.5,'255,244,204',.8);
-  }
-  for(let x=755;x<1600;x+=27){
-   if([780,1027,1410].some(c=>Math.abs(c-x)<34))continue;
-   for(const s of [-1,1])ptHalo(x,.25,395-x*.0058+s*16,2.8,'90,175,255',.78);
-  }
-  for(const [tx,tz] of [[851,288],[994,289],[1071,311],[1224,311],[1287,319],[1554,314]]){
-   ptHalo(tx,4.9,tz,14,'255,235,180',game.weather==='night'?.52:.25);
+  if(!drawLitScene)for(const lamp of fieldLights){
+   const c=sy>0?lamp.b:lamp.a;
+   if(c)ptHalo(lamp.x,lamp.y,lamp.z,3,[(c>>16),(c>>8)&255,c&255].join(','),.9);
   }
   if(Math.sin(game.time*4)>.2){
-   if(terminalVersion.value==='preview'){
+   if(true){
     const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
     ptHalo(1425+x*k,.055+(h+3.3)*k*siteScale,facade+z*k,4.2,'255,70,60',.9);
    }else ptHalo(1302.5,6.8,268,4.2,'255,70,60',.9);
@@ -384,6 +367,10 @@ function render(){
 function select(i){
  if(i<0)return;
  game.selected=i;
+ if(game.actions(game.planes[i]).some(([key])=>previewLegsFor(game.planes[i],key)?.length)){
+  if(savedViewBeforeHold===null)savedViewBeforeHold=camera.viewMode;
+  return setView(5);
+ }
  if(planeInScene(game.planes[i]))setView(camera.viewMode===2?2:1);else render();
 }
 let drag=null,pinchDist=0;

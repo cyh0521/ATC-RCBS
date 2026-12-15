@@ -25,13 +25,12 @@ function modelColumn(x,z,r,base,height,c,sides=10){
 }
 function buildLandscape(){
  // Subdivided land and graded infield: physical relief with vertex colours.
- const nx=220,nz=94;
- const point=(i,j)=>{const x=1672*i/nx,z=685*j/nz;return [x,z,terrainHeight(x,z)]};
+ const nx=288,nz=94;
+ const point=(i,j)=>{const x=-256+2160*i/nx,z=676*j/nz;return [x,z,terrainHeight(x,z)]};
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
-  const p=[point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)],x=p[0][0],z=p[0][1];
-  const mix=.35+.18*Math.sin(x*.027)*Math.sin(z*.031)+.08*Math.sin(x*.15+z*.13);
-  const c=z<335?mColor('#425b3c','#6c7d4b',mix):mColor('#748254','#a6a572',mix);
-  modelPatch([p[0],p[1],p[2]],c);modelPatch([p[0],p[2],p[3]],c);
+  const p=[point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)];
+  modelPatch([p[0],p[1],p[2]],'#838355',10);
+  modelPatch([p[0],p[2],p[3]],'#838355',10);
  }
  // A single mesh spans the airport and its surroundings at the tidal interface.
  const xs=[-2400];
@@ -42,8 +41,13 @@ function buildLandscape(){
  const water=(x,z)=>-1.29+.10*Math.sin(z*.52+x*.032)+.055*Math.sin(x*.24+z*.31);
  for(let i=1;i<xs.length;i++){
   const a=xs[i-1],b=xs[i];
+  if(a>1100&&b<1800){
+   const wall=(x,d,h)=>[x,650+Math.min(55,Math.max(0,x-1706)*.95)+d,h];
+   modelPatch([wall(a,0,.02),wall(b,0,.02),wall(b,3,.04),wall(a,3,.04)],'#c1bda7');
+   modelPatch([wall(a,3,.04),wall(b,3,.04),wall(b,13,-.085),wall(a,13,-.085)],i%3?'#827f71':'#918d7e');
+  }
   for(let row=0;row<18;row++){
-   const point=(x,t)=>[x,675+(coastLine(x)-675)*t,-.12-1.12*t+.21*Math.sin(t*Math.PI)*Math.sin(x*.045+t*18)];
+   const point=(x,t)=>[x,676+(coastLine(x)-676)*t,-.09+(water(x,coastLine(x))+.09)*t+.21*Math.sin(t*Math.PI)*Math.sin(x*.045+t*18)];
    const t=row/18,n=(row+1)/18;
    modelPatch([point(a,t),point(b,t),point(b,n),point(a,n)],mColor('#e0cfa5','#b7a885',Math.max(0,(t-.62)*1.9)));
   }
@@ -84,48 +88,36 @@ function buildEnvironmentDetails(){
    }
   }
  });
- siteGroup('Airfield grass tufts and dune vegetation',()=>{
-  for(let i=0;i<13500;i++){
-   const x=rand()*1672,z=413+rand()*261;
-   if(z>505&&z<576||[780,1027,1410,1623].some(u=>Math.abs(u-x)<24))continue;
-   const base=terrainHeight(x,z),h=.025+rand()*.1,c=['#738755','#899866','#a6a36b'][i%3];
-   face([sitePoint([x-.4,z],base),sitePoint([x,z],base+h),sitePoint([x+.4,z+.3],base)],c);
-   face([sitePoint([x,z-.35],base),sitePoint([x+.1,z],base+h*.8),sitePoint([x,z+.4],base)],c);
-  }
+ siteGroup('Dune vegetation',()=>{
   for(let i=0;i<460;i++){
    const x=rand()*1672,z=650+rand()*30;
    modelEllipsoid(x,z,.02,1+rand()*1.5,1+rand(),.16+rand()*.16,'#78845b',7,4);
   }
-  for(const [sx,sz,sr] of [[140,615,7],[290,605,8],[640,612,6],[910,600,7.5],[1020,618,6.5],[1190,610,7]]){
-   for(let k=0;k<3;k++)modelEllipsoid(sx+k*5-5,sz+(k%2)*3,.22,sr*.7,sr*.6,.65+k*.1,k%2?'#466441':'#577248',8,4);
+ });
+ siteGroup('Western woodland and coastal windbreak',()=>{
+  let seed=617;
+  const pick=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  function tree(x,z,r){
+   const h=.24+r*.17;
+   modelColumn(x,z,.32,-.09,h,'#594937',5);
+   const leaf=['#315638','#45633b','#314f38','#536b3d','#3d6043'][Math.floor(pick()*5)];
+   modelEllipsoid(x,z,h,r,r*.91,r*.145,leaf,7,4);
+   modelEllipsoid(x+r*.44,z-r*.3,h+.22,r*.72,r*.68,r*.14,leaf,6,4);
+  }
+  for(let i=0;i<1480;i++){
+   const x=-146+pick()*874,z=390+pick()*109;
+   const rim=(x<142?484:439)+7*Math.sin(x*.049)+5*Math.sin(x*.16);
+   if(z<rim&&roadDistance(x,z)>10)tree(x,z,3.1+pick()*4.1);
+  }
+  for(let i=0;i<590;i++){
+   const x=-45+pick()*660;
+   if(Math.abs(x-245)<6||Math.abs(x-423)<5||x<115&&pick()<.67)continue;
+   const start=Math.min(655,634+x*.1)+3*Math.sin(x*.071);
+   const width=(1-Math.max(0,x-350)/285)*(25+6*Math.sin(x*.055));
+   tree(x,Math.min(672,start+pick()*width+3*Math.cos(x*.11)),2.4+pick()*3.4);
   }
  });
- function hangarDetails(buildings){
-  for(const [x,z,w,d,h] of buildings){
-   for(let j=0;j<3;j++){
-    const xx=x+3+j*w/3.2;
-    face([sitePoint([xx,z+d+.25],.15),sitePoint([xx+w/4,z+d+.25],.15),sitePoint([xx+w/4,z+d+.25],h*.82),sitePoint([xx,z+d+.25],h*.82)],'#647d80',3,2);
-    for(let r=1;r<7;r++)modelRibbon([[xx,z+d+.3],[xx+w/4,z+d+.3]],.3,'#a5b5b0',h*.82*r/7);
-   }
-   for(let xx=x+1;xx<x+w;xx+=2.5)modelRibbon([[xx,z],[xx,z+d]],.22,'#e4e2d1',h+.035);
-  }
- }
- siteGroup('West apron legacy doors',()=>hangarDetails([[898,255,62,22,1.8],[855,262,39,16,1.15]]));
- siteGroup('Service hangar doors, wall panels and roof seams',()=>hangarDetails([[1240,143,20,53,2.2],[1266,145,21,40,1.9]]));
- terminalGroup('Terminal landside facade, entrance canopy and stairs',()=>{
-  for(let i=0;i<38;i++){
-   const x=1325+i*5.2,z=236-i*.73;
-   face([sitePoint([x,z-.2],.3),sitePoint([x+4.8,z-.87],.3),sitePoint([x+4.8,z-.87],1.45),sitePoint([x,z-.2],1.45)],'#527f8c',3,2);
-  }
-  for(let i=0;i<18;i++)modelColumn(1341+i*9.3,222-i*.72,.35,0,1.45,'#b8c1b8',8);
-  volume([[1337,220],[1508,205],[1509,211],[1338,226]],1.41,1.55,'#ced5cb');
-  for(let j=0;j<6;j++)box(siteX(1411),siteZ(208-j*1.2),6, .2,.055*(j+1),['#bec5bb','#a0aea4','#8f9e95']);
- });
- siteGroup('Drainage channels and ground equipment shelters',()=>{
-  for(const z of [445,615]){
-   modelRibbon([[40,z],[1625,z-4]],2.4,'#687968',-.045);
-   modelRibbon([[40,z],[1625,z-4]],.8,'#3a5956',-.025);
-  }
+ siteGroup('Ground equipment shelters',()=>{
   for(const [x,z] of [[324,330],[384,333],[1343,584],[1390,603]]){
    box(siteX(x),siteZ(z),2.4,1.2,.85,['#ced2c5','#a4b2a6','#8a9b90']);
    for(let j=0;j<5;j++)box(siteX(x+j*2.4),siteZ(z)+1.205,.025,.012,.5,['#5b6b64','#5b6b64','#5b6b64'],.18);

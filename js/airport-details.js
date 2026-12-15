@@ -1,14 +1,18 @@
-// All details are real world-space geometry, traced against airport-aerial.png.
+// World-space airport details. Apron markings include satellite-based visual estimates.
 // Pixel coordinates retain the reference layout; elevation is in scene units.
 function buildAirportDetails(){
- const white='#e9e9dc', yellow='#e8bf53', dark='#3c4748', silver='#c6cfca';
- const quad=(p,h,c,mat=0)=>face(p.map(v=>sitePoint(v,h)),c,3,mat);
+ const white='#e9e9dc', yellow='#e8bf53', runwayYellow='#d3c38e', dark='#3c4748', silver='#c6cfca';
+ let airside=true,apronPaint=false;
+ const quad=(p,h,c,mat=0)=>{
+  const y=airside?airfieldHeight(h):h;
+  face(p.map(v=>sitePoint(v,y)),c,3,apronPaint?14:c===runwayYellow?11:mat);
+ };
  function strip(a,b,width,h,c,mat=0){
   const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<.001)return;
   const x=-dz/l*width/2,z=dx/l*width/2;
   quad([[a[0]+x,a[1]+z],[b[0]+x,b[1]+z],[b[0]-x,b[1]-z],[a[0]-x,a[1]-z]],h,c,mat);
  }
- function path(points,width,h,c){for(let i=1;i<points.length;i++)strip(points[i-1],points[i],width,h,c)}
+ function path(points,width,h,c,mat=0){for(let i=1;i<points.length;i++)strip(points[i-1],points[i],width,h,c,mat)}
  function block(x,z,w,d,h,base=0,c=silver){box(siteX(x),siteZ(z),w*siteScale,d*siteScale,h,[c,c,'#7d8b8b'],base)}
  function pole(x,z,r,h,base=0,c=silver,n=10){
   const p=Array.from({length:n},(_,i)=>[x+r*Math.cos(i*2*Math.PI/n),z+r*Math.sin(i*2*Math.PI/n)]);
@@ -26,13 +30,30 @@ function buildAirportDetails(){
   const center=x=>544.3-x*.0062;
   strip([29,center(29)],[1640,center(1640)],66,.065,'#7e8174');
   strip([29,center(29)],[1640,center(1640)],54,.08,'#434b4e',5);
-  for(const s of [-1,1])strip([30,center(30)+s*26],[1640,center(1640)+s*26],.95,.095,white);
-  for(let x=375;x<1550;x+=48)strip([x,center(x)],[x+25,center(x+25)],1.4,.099,white);
-  for(const end of [0,1]){
-   const x=end?1610:286;
-   for(let j=0;j<10;j++){const z=center(x)-22.5+j*5;strip([x,z],[x+27,z-.17],2.2,.101,white)}
-   for(const d of [160,290,440])for(const side of [-1,1]){
-    const xx=end?1640-d:286+d;strip([xx,center(xx)+side*16],[xx+23,center(xx+23)+side*16],d===160?7.8:2.4,.101,white);
+  strip([30,center(30)-26],[1640,center(1640)-26],.95,.095,white);
+  for(const [a,b] of [[30,286],[388,1537]])strip([a,center(a)+26],[b,center(b)+26],.95,.095,white);
+  for(let x=375;x<1535;x+=48)strip([x,center(x)],[x+25,center(x+25)],1.15,.099,white,12);
+  for(const end of ['06','24']){
+   const {at,start,legs}=runwayTurn(end);
+   const rim=[at(0,26),at(0,53),at(60,53),at(102,26)];
+   quad(rim,.081,'#59605f');
+   path(rim,.72,.096,'#d6d4bd');
+   for(let u=7;u<60;u+=12)strip(at(u,27),at(u,52),.17,.088,'#494e4e');
+   for(const side of [-1,1]){
+    for(let i=0;i<6;i++){
+     const z=side*(3.2+i*3.8);
+     strip(at(3,z),at(end==='24'?13:21,z),1.95,.101,white);
+    }
+    for(const u of [115,230,345,460]){
+     const aim=u===230;
+     strip(at(u,side*14),at(u+(aim?42:19),side*14),aim?6.2:2.1,.101,white);
+    }
+   }
+   // Game guidance through the turn pad, joining the white runway axis.
+   let from=start;
+   for(const [to,,control] of legs){
+    if(control)path(curve(from,control,to,48),.79,.116,runwayYellow);
+    from=to;
    }
   }
   function ribbon(rawPts,width,h,c,closed=false){
@@ -65,178 +86,233 @@ function buildAirportDetails(){
    2:[{closed:false,pts:[...curve([1,3.6],[1,0],[4,0],14),...curve([4,0],[7,0],[7,3.8],14),...curve([7,3.8],[7,7],[1,16.2],18),[1,17],[7.3,17]]}],
    4:[{closed:false,pts:[[5.8,0],[.9,11.2],[7.8,11.2]]},{closed:false,pts:[[5.9,0],[5.9,17]]}]
   };
-  for(const [x,label,sign] of [[324,'06',1],[1595,'24',-1]])for(let d=0;d<2;d++)for(const s of strokes[label[d]]){
+  for(const [x,label,sign] of [[342,'06',1],[1583,'24',-1]])for(let d=0;d<2;d++)for(const s of strokes[label[d]]){
    ribbon(s.pts.map(([u,v])=>[x+sign*(17-v),center(x)+sign*(u+d*11-9)]),1.9,.11,white,s.closed);
   }
-  quad([[270,554],[276,575],[320,574],[327,551]],.082,'#485451');
+  // Displaced 06 threshold. Weathered panels, separate from white paint.
+  const slab=(x,d)=>[x,center(x)+d];
+  for(let i=0;i<40;i++){
+   const a=30+i*4,b=a+4;
+   for(let j=0;j<6;j++){
+    const d=-24+j*8;
+    quad([slab(a,d),slab(b,d),slab(b,d+8),slab(a,d+8)],.083,
+     ['#b6ac93','#bfb399','#b3a994','#c2b9a0','#bcb099'][(i*13+j*7+i*j)%5]);
+   }
+   strip(slab(a,-24),slab(a,24),.24,.089,'#d6cdb5');
+  }
+  for(let d=-24;d<=24;d+=8)strip(slab(30,d),slab(190,d),.3,.089,'#ddd4bb');
+  strip(slab(190,-25),slab(190,25),.85,.092,'#393c3a');
   strip([284,center(284)-25],[284,center(284)+25],2.2,.106,white);
-  for(let x=66;x<265;x+=53){
+  for(let x=59;x<280;x+=32){
    strip([x-26,center(x)],[x-1,center(x)],1.1,.105,white);
-   path([[x-12,center(x)-5],[x,center(x)],[x-12,center(x)+5]],1.1,.105,white);
+   path([[x-9,center(x)-3],[x,center(x)],[x-9,center(x)+3]],1.1,.105,white);
   }
   // RWY 24 threshold bar, east blast pad and yellow chevrons pointing toward runway.
   strip([1639,center(1639)-25],[1639,center(1639)+25],2.2,.106,white);
-  strip([1640,center(1640)],[1668,center(1668)],54,.078,'#434b4e',5);
-  for(const cx of [1646,1657])path([[cx+10,center(cx)-20],[cx,center(cx)],[cx+10,center(cx)+20]],1.1,.105,yellow);
-  // Rubber accumulation in the touchdown zones.
-  for(let j=0;j<100;j++){
-   const x=439+(j%25)*6+(j>49?910:0),z=center(x)+(j%7-3)*.7;
-   strip([x,z],[x+15+j%11,z],.15,.103,'#303a3c');
-  }
+  strip(slab(1670,0),slab(1718,0),56,.073,'#a69e91');
+  strip(slab(1640,0),slab(1745,0),32,.078,'#707474',5);
+  strip(slab(1730,0),slab(1754,0),45,.077,'#92928a');
+  for(const cx of [1644,1648,1659,1663,1678,1695,1712,1729])path([[cx+10,center(cx)-14],[cx,center(cx)],[cx+10,center(cx)+14]],1.1,.105,runwayYellow);
  });
  siteGroup('Taxiway fillets, guidance lines and holding points',()=>{
-  path([[743,391],[1574,387],...curve([1574,387],[1623,387],[1623,436]),[1623,493],...curve([1623,493],[1623,531],[1591,534])],29,.07,'#8b918b');
-  path([[780,390.5],[1574,387],...curve([1574,387],[1623,387],[1623,436]),[1623,508]],.9,.105,yellow);
-  for(const x of [780,1027,1410]){
-   const top=395-x*.0058,bottom=544-x*.0062;
-   const p=x===780?[[x,top],[x,bottom-26]]:
-    [...curve([x-37,top],[x,top],[x,top+35]),[x,bottom-26]];
-   path(p,28,.073,'#91958e');path(p,.85,.108,yellow);
-   const q=[...curve([x+37,top],[x,top],[x,top+35])];path(q,28,.073,'#91958e');path(q,.85,.108,yellow);
-  }
-  for(const x of [780,1027,1410,1623]){
-   for(const z of [466,468])strip([x-12,z],[x+12,z],.94,.12,yellow);
-   for(const z of [470,472])for(let j=-12;j<12;j+=4)strip([x+j,z],[x+j+2.2,z],.94,.12,yellow);
-   for(const s of [-1,1]){
-    quad([[x+s*3,458],[x+s*11,458],[x+s*11,463],[x+s*3,463]],.115,'#9e3b33');
-    strip([x+s*4,460.5],[x+s*10,460.5],1,.12,white);
+  path([[743,391],[1574,387],...curve([1574,387],[1623,387],[1623,436]),[1623,493],...curve([1623,493],[1623,531],[1591,534])],29,.07,'#8b918b',13);
+  const north=x=>395.3-x*.0058;
+  path([[817,north(817)],[1574,north(1574)],...curve([1574,north(1574)],[1623,north(1623)],[1623,436]),[1623,544.3-1623*.0062-34]],.9,.105,yellow);
+  // N shoulder paint stops at the apron mouths and taxiway fillets.
+  function edgeRun(a,b,side,dashed=false){
+   const edge=(x,d)=>[x,north(x)+side*d];
+   for(const d of [10.25,10.75]){
+    if(dashed){
+     for(let x=a;x+3<=b;x+=8)strip(edge(x,d),edge(x+3,d),.2,.112,yellow);
+    }else strip(edge(a,d),edge(b,d),.21,.112,yellow);
    }
+   if(!dashed)for(let x=a+7;x<b-3;x+=23)strip(edge(x,10.85),edge(x,14.3),.65,.113,yellow);
   }
-  // West MIL apron: two parallel parking lines curving onto TWY N + hangar spur.
-  for(const [ax,dir] of [[895,-1],[955,1]]){
-   path([[ax,306],[ax,362],...curve([ax,362],[ax,388],[ax+dir*24,388])],.65,.106,yellow);
-   strip([ax-5,312],[ax+5,312],.7,.108,yellow);
+  for(const [a,b] of [[817,990],[1064,1241],[1315,1574]])edgeRun(a,b,1);
+  for(const [a,b] of [[780,854],[992,1078],[1223,1289],[1556,1574]])edgeRun(a,b,-1);
+  for(const [a,b] of [[856,991],[1080,1221],[1291,1554]])edgeRun(a,b,-1,true);
+  // Cross markings flank B on N. Leave the centre stripe clear.
+  for(const x of [1237,1319]){
+   const z=north(x);
+   strip([x,z-10],[x,z+10],1.05,.114,dark);
+   for(const side of [-1,1])for(let k=1;k<10;k+=2)
+    strip([x,z+side*k],[x,z+side*(k+1)],.59,.116,white);
+   strip([x,z-.6],[x,z+.6],.91,.117,yellow);
   }
-  path([[925,388],[925,306],...curve([925,306],[925,284],[960,284])],.55,.105,yellow);
-  // East remote apron: symmetrical loop + central lead-in, and terminal east apron-to-N link.
-  for(const [a,b,c] of [[[1108,389],[1108,306],[1151,306]],[[1194,389],[1194,306],[1151,306]],[[1544,320],[1574,345],[1574,387]]])path(curve(a,b,c),.7,.105,yellow);
+  // Follow the inside shoulder around each southbound exit.
+  for(const x of [780,1027,1278,1623])for(const side of [-1,1]){
+   if((x===780&&side<0)||(x===1623&&side>0))continue;
+   const span=x===1623?49:37,depth=x===1623?436-north(x):35;
+   for(const t of [.22,.5,.78]){
+    const at=d=>[x+side*((1-t)**2*span+(2*t-t*t)*d),north(x+side*span)*(1-t)**2+north(x)*(2*t-t*t)+d*(1-t*t)+depth*t*t];
+    strip(at(10.85),at(13.8),.65,.113,yellow);
+   }
+   for(const d of [10.25,10.75])
+    path(curve([x+side*span,north(x+side*span)+d],[x+side*d,north(x)+d],[x+side*d,north(x)+depth]),.21,.112,yellow);
+  }
+  for(const x of [780,1027,1278]){
+   const top=north(x),bottom=544.3-x*.0062;
+   const p=x===780?[[x,top+35],[x,bottom-34]]:
+    [...curve([x-37,north(x-37)],[x,top],[x,top+35]),[x,bottom-34]];
+   path(p,28,.073,'#91958e',13);path(p,.85,.108,yellow);
+   const q=[...curve([x+37,north(x+37)],[x,top],[x,top+35])];path(q,28,.073,'#91958e',13);path(q,.85,.108,yellow);
+  }
+  for(const x of [780,1027,1278,1623]){
+   const rw=t=>544.3-t*.0062,stop=linkHoldZ(x),end=rw(x)-34;
+   const start=x===1623?436:north(x)+35;
+   for(const side of [-1,1]){
+    const offset=d=>x+side*d;
+    const outer=x===1623&&side===1;
+    const lip=rw(x)-26,neck=lip-22;
+    const edge=t=>[offset(10.5+22*t*t),neck+22*(2*t-t*t)];
+    if(!outer){
+     const rim=Array.from({length:17},(_,i)=>edge(i/16));
+     for(let i=1;i<rim.length;i++){
+      const a=rim[i-1],b=rim[i];
+      quad([[x,a[1]],a,b,[x,b[1]]],.084,'#91958e',13);
+     }
+     for(const d of [-.25,.25])path(rim.map(([u,v])=>[u+side*d,v-d]),.21,.112,yellow);
+     for(const t of [.23,.5,.77]){
+      const [u,v]=edge(t),k=3.6/Math.hypot(t,1-t);
+      strip([u,v],[u+side*k*(1-t),v-k*t],.68,.113,yellow);
+     }
+     const tip=offset(34);
+     path(curve([x,end],[x,rw(x)],[tip,rw(tip)],40),.85,.108,runwayYellow);
+    }
+    const z0=outer?north(x):start,z1=outer?lip:neck;
+    for(const d of [10.25,10.75])strip([offset(d),z0],[offset(d),z1],.21,.112,yellow);
+    for(let z=z0+6;z<z1-2;z+=16)strip([offset(10.8),z],[offset(14),z],.68,.113,yellow);
+    for(let z=stop-3;z>start+2;z-=3.6)
+     strip([offset(1),z],[offset(1),z-2.1],.38,.115,yellow);
+   }
+   // Solid pair faces departing traffic. Dashed pair faces the runway.
+   // Thin high-contrast border on light concrete, centred on the same hold point.
+   const span=10.15,spacing=.55,width=.26;
+   strip([x-span,stop+1.5*spacing],[x+span,stop+1.5*spacing],2.28,.118,'#474944');
+   for(const z of [stop,stop+spacing])strip([x-10,z],[x+10,z],width,.121,yellow);
+   for(const z of [stop+2*spacing,stop+3*spacing])for(let j=-8;j<=8;j++)
+    strip([x+j*1.2-.39,z],[x+j*1.2+.39,z],width,.121,yellow);
+  }
+  // West apron: three paired entries. Inner bends are estimated from faded paint.
+  const westLine=points=>path(points,.42,.106,'#d5be79',14);
+  for(const x of [879,924,969]){
+   const neck=[x,north(x)-16];
+   for(const side of [-1,1]){
+    const end=x+side*16;
+    westLine(curve(neck,[x,north(x)],[end,north(end)],32));
+   }
+   westLine([neck,[x,314]]);
+  }
+  for(const side of [-1,1]){
+   const x=924+side*45;
+   westLine([...curve([x,314],[x,297],[x-side*16,297],24),
+             ...curve([924+side*15,297],[924,297],[924,314],24)]);
+  }
+  // East remote apron: symmetrical loop + central lead-in.
+  for(const [a,b,c] of [[[1108,389],[1108,306],[1151,306]],[[1194,389],[1194,306],[1151,306]]])path(curve(a,b,c),.7,.105,yellow);
   strip([1151,306],[1151,388],.65,.106,yellow);
   strip([1146,312],[1156,312],.7,.108,yellow);
+  apronPaint=true;
+  function bayPaint(bay,x,park){
+   // Equipment staging on the opposite side of the passenger route.
+   const a=x+7,b=park-21;
+   path([[a,b],[a+5,b],[a+5,b+8],[a,b+8],[a,b]],.27,.113,white);
+   if(bay>2)return;
+    // Pivot at (-14,9) metres, retracted cab at (-8,11).
+   // Cover pivot radius 2.24 and cab depth 3.54 through the nearest L1 station.
+   const left=x-17*k,right=x-1.12,top=facade+6*k,bottom=park-12.5+2.65*k,red='#bc493e';
+   path([[left,top],[right,top],[right,bottom],[left,bottom],[left,top]],.34,.113,red);
+   for(let t=1.4;t<right-left+bottom-top;t+=1.4){
+    const lo=Math.max(0,t-(bottom-top)),hi=Math.min(right-left,t);
+    strip([left+lo,top+t-lo],[left+hi,top+t-hi],.24,.112,red);
+   }
+  }
+  // Game layout in map units. Stand centres follow the arrival route in airport-session.
+  const {metresToMap:k,facade,crossing,walkwayOffset}=KINMEN_TERMINAL_LAYOUT;
+  const width=1.2,half=width/2;
+  function walk(x,z,u,v){
+   const length=Math.hypot(u-x,v-z),pitch=.72,bar=.36;
+   const n=Math.floor((length-bar)/pitch)+1;
+   if(n<1)return;
+   const margin=(length-bar-(n-1)*pitch)/2;
+   for(let j=0;j<n;j++){
+    const t=(margin+j*pitch)/length,d=bar/length;
+    const point=f=>[x+(u-x)*f,z+(v-z)*f];
+    strip(point(t),point(t+d),width,.116,white);
+   }
+  }
   for(let i=0;i<6;i++){
-   const x=1340+i*34,z=303-i*2.6;
-   path([[x,z],[x,361],...curve([x,361],[x,388],[x+24,388])],.7,.11,yellow);
-   strip([x-7,z],[x+7,z],.8,.115,yellow);
-   strip([x-4,z+14],[x+4,z+14],.6,.115,yellow);
-   quad([[x-10,z+2],[x-4,z+2],[x-4,z+7],[x-10,z+7]],.112,'#343e3f');
-   strip([x-8.5,z+4.5],[x-5.5,z+4.5],1.2,.116,yellow);
-   path([[x-13,z-7],[x-13,z+34],[x+13,z+34],[x+13,z-7]],.45,.115,'#c9cbbd');
-  }
-  for(let x=1280;x<1550;x+=11)strip([x,330],[x+6,330],.8,.12,white);
-  // White zebra pedestrian crosswalks & red hatched safety zones per Shangyi photos.
-  for(let x=1310;x<1535;x+=3.2)strip([x,294],[x+1.5,294],2.6,.116,white);
-  for(const gx of [1374,1408,1442,1476]){
-   for(let z=296;z<312;z+=2.8)strip([gx-11,z],[gx-11,z+1.4],2.2,.116,white);
-  }
-  for(const rx of [1355,1495])quad([[rx,326],[rx+14,326],[rx+14,335],[rx,335]],.114,'#a8463e');
- });
- siteGroup('Concrete expansion joints and apron service lanes',()=>{
-  for(const [x,z,w,d] of [[856,281,135,106],[1080,285,141,102],[1291,284,263,103]]){
-   for(let u=x;u<x+w;u+=12)strip([u,z],[u,z+d],.18,.085,'#727e79');
-   for(let v=z;v<z+d;v+=12)strip([x,v],[x+w,v],.18,.086,'#727e79');
-  }
-  path([[1239,304],[1272,304],[1272,340],[1567,340]],9,.12,'#687675');
-  for(let x=1280;x<1550;x+=14)strip([x,340],[x+7,340],.6,.13,white);
- });
- terminalGroup('Terminal roof ribs, parapets, glazing and structural columns',()=>{
-  const front=t=>[1354+169*t,269-12*t];
-  for(let i=0;i<=34;i++){
-   const [x,z]=front(i/34);beam([x,z,1.61],[x,z,2.72],.045,'#d6d9cd');
-   beam([x,z,2.77],[x-.7,z-39,2.77],.035,'#e1e2d7');
-  }
-  for(const h of [1.75,2.17,2.61])beam([...front(0),h],[...front(1),h],.035,silver);
-  const edge=[[1353,227],[1519,213],[1523,257],[1354,269],[1353,227]];
-  for(let i=1;i<edge.length;i++)beam([...edge[i-1],2.82],[...edge[i],2.82],.07,'#e3e3d6');
-  for(let i=0;i<11;i++){
-   const x=1398+i*8,z=235-i*.07;block(x,z,4.5,4,.26,3.03,'#a1afaf');
-   pole(x+2,z+2,1.3,.08,3.29,'#536566',16);
-   for(let j=0;j<4;j++)strip([x+j,z],[x+j,z+4],.22,3.4,'#cad3ce');
-  }
-  for(let i=0;i<6;i++)block(1360+i*23,242-i*1.6,12,6,.12,2.76,'#7da5b0');
-  for(let i=0;i<4;i++){
-   const z=221-i*2;strip([1359,z],[1380,z-2],.8,2.8,'#bcc7c1');
-  }
- });
- terminalGroup('Jet bridge glazing, accordion joints and wheel assemblies',()=>{
-  const gates=[[1322,279,1337,297],[1364,276,1379,294],[1395,273,1411,291],[1429,270,1446,289],[1465,267,1481,285],[1500,264,1517,283]];
-  gates.forEach(([x,z,u,v])=>{
-   for(const s of [-1,1]){
-    beam([x+s*1.8,z,.91],[u+s*1.8,v, .91],.075,'#547b89');
-    beam([x+s*1.8,z,1.24],[u+s*1.8,v,1.24],.045,silver);
-    for(let j=1;j<9;j++){
-     const t=j/10;beam([x+(u-x)*t+s*1.9,z+(v-z)*t,.76],[x+(u-x)*t+s*1.9,z+(v-z)*t,1.38],.025,silver);
+   const bay=6-i,x=1340+i*34,park=bay<=2?307.6:318-i*2.6;
+   bayPaint(bay,x,park);
+   const join=north(x);
+   // Loaded gear axle distances are world units, while the apron uses map units.
+   const stops=['MD-82','A321-200','B737-800','ATR 72-600'].map(model=>
+    park-landingGearSpecs[model].nose.axle[0]/siteScale);
+   strip([x,stops[0]],[x,join-standBend.depth],.4,.11,yellow);
+   for(const dir of [-1,1]){
+    const entry=x+dir*standBend.span;
+    const branch=curve([x,join-standBend.depth],[x,join],[entry,north(entry)],32);
+    path(branch,.4,.11,yellow);
+
+   }
+   // Stagger the two closely spaced jet bars so both remain legible at a distance.
+   stops.forEach((z,j)=>{
+    const reach=[2.7,2.2,1.7,1.35][j];
+    strip([x-(bay<=2?Math.min(reach,.62):reach),z],[x+reach,z],.28,.115,yellow);
+   });
+   // Half a bay pitch keeps the longitudinal leg between adjacent wing tips.
+   const side=x-17,front=bay<=2?park-9:park-13.5,rear=park+10;
+   const exit=bay===6?x-21*k:x-walkwayOffset*k;
+   const tip=facade+(crossing+(bay===6?5:-1.5))*k;
+   if(bay>=3){
+    const bend=tip+3;
+    walk(exit,tip+.12,exit,bend+half);
+    if(bay===6){
+     walk(exit,bend+half,exit,front+half);
+     walk(exit+half,front,x-4,front);
+    }else{
+     walk(side+half,bend,exit-half,bend);
+     walk(side,bend-half,side,front+half);
+     walk(side+half,front,x-4,front);
     }
-    block(u+s*2.1,v-1,1.1,2,.25,.12,'#263638');
+   }else{
+    // Alternate ground access outside the bridge base.
+    walk(side,facade+4,side,front+half);
+    walk(side+half,front,x-4,front);
    }
-   for(let j=0;j<5;j++)beam([u-2.8,v-j*.55,.7],[u+2.8,v-j*.55,.7],.06,'#4b585a');
-  });
- });
- terminalGroup('Airside boarding gallery and entrance canopy',()=>{
-  const front=x=>282-(x-1323)*.095;
-  for(let x=1326;x<1526;x+=6){
-   const z=front(x),end=front(x+5.8);
-   face([sitePoint([x,z+.24],.3),sitePoint([x+5.8,end+.24],.3),sitePoint([x+5.8,end+.24],1.39),sitePoint([x,z+.24],1.39)],'#426978',3,2);
-   beam([x,z+.38,.25],[x,z+.38,1.55],.037,'#d8d4c6');
-   beam([x,z+.5,.89],[x+6,end+.5,.89],.024,'#b7c4bd');
-  }
-  for(const h of [.2,1.46])beam([1324,front(1324)+.6,h],[1528,front(1528)+.6,h],.085,'#d1d6c9');
-  const curb=x=>230-(x-1360)*.115;
-  for(let x=1360;x<1492;x+=12){
-   const z=curb(x);
-   const bay=[[x,z],[x+12,curb(x+12)],[x+12,curb(x+12)-10],[x,z-10]];
-   quad(bay,1.7,'#85b3a6',3);
-   beam([x,z-9,1.63],[x+12,curb(x+12)-9,1.63],.065,'#d5d7ca');
-   pole(x+2,z-8,.38,1.62,.08,'#d7dbd1');
-   beam([x+2,z-8,1.12],[x+5,z-8,1.66],.05,'#9aa8a5');
+   const edge=bay===6?exit:side;
+   walk(edge,front+half,edge,rear+half);
+   walk(edge+half,rear,x-4,rear);
   }
  });
+ apronPaint=false;
+ airside=false;
  siteGroup('Apron floodlights and runway edge lights',()=>{
-  const rwCenter=x=>544.3-x*.0062;
-  for(const [x,z] of [[851,288],[994,289],[1071,311],[1224,311],[1287,319],[1554,314]]){
+  for(const [x,z] of apronMasts){
    pole(x,z,.65,5.2);block(x-4,z-1.3,8,2.6,.24,5.05,'#d0d7cf');
-   for(let i=0;i<4;i++)quad([[x-3+i*2,z-.5],[x-1.7+i*2,z-.5],[x-1.7+i*2,z+.5],[x-3+i*2,z+.5]],4.91,'#fff2c3',6);
+   for(let i=0;i<4;i++)block(x-3.6+i*2,z-.8,1.4,1.6,.11,4.94,'#fff6dc');
   }
-  for(let x=39;x<1635;x+=24)for(const s of [-1,1]){
-   const z=rwCenter(x)+s*28.2;pole(x,z,.4,.1,.09,'#bfc5b6',6);
-   quad([[x-.45,z-.45],[x+.45,z-.45],[x+.45,z+.45],[x-.45,z+.45]],.26,x<286?'#e87c66':'#fff2be',6);
-  }
-  // RWY 06 DTHR green threshold bar & RWY 24 threshold/end lights.
-  for(let s=-24;s<=24;s+=6){
-   const z06=rwCenter(286)+s;
-   quad([[285.4,z06-.5],[286.6,z06-.5],[286.6,z06+.5],[285.4,z06+.5]],.15,'#6ef29e',6);
-   const z24=rwCenter(1639)+s;
-   quad([[1638.4,z24-.5],[1639.6,z24-.5],[1639.6,z24+.5],[1638.4,z24+.5]],.15,Math.abs(s)<=18?'#6ef29e':'#f26b63',6);
-  }
-  // PAPI 3-degree 4-box arrays on RWY 06 and RWY 24.
-  for(const [px,reds] of [[445,2],[1475,2]]){
-   const pz=rwCenter(px)-32;
-   for(let i=0;i<4;i++){
-    const z=pz-i*4.2;
-    block(px-1.2,z-1.1,2.4,2.2,.32,.08,'#313a3c');
-    quad([[px-.9,z-.7],[px+.9,z-.7],[px+.9,z+.7],[px-.9,z+.7]],.42,i<reds?'#f05a4f':'#fff6d6',6);
+  for(const {kind,x,z} of fieldLights){
+   if(kind==='mast')continue;
+   if(kind==='papi'){
+    block(x-1.2,z-1.1,2.4,2.2,.32,.08,'#e5e1d6');
+    block(x-1.23,z-.85,.06,1.7,.14,.22,'#453936');
+   }else if(kind==='edge'||kind==='approach'){
+    pole(x,z,.38,.028,.042,'#878b80',8);
+    pole(x,z,.105,kind==='edge'?.09:.184,.07,'#ddab36',8);
+    const h=kind==='edge'?.16:.254;
+    pole(x,z,.23,.018,h,'#544f43',8);
+    pole(x,z,.175,.037,h+.018,'#dce0d5',8);
+   }else{
+    pole(x,z,.24,.012,.074,'#797e7a',10);
+    pole(x,z,.175,.004,.086,'#b7b9af',10);
+    pole(x,z,.10,.003,.09,kind==='taxi'?'#407aad':'#dbe2d9',8);
    }
   }
-  // SSALR (RWY 06) and MALSF (RWY 24) approach light bars.
-  for(let x=60;x<=260;x+=40){
-   const z=rwCenter(x);
-   for(const s of [-4,-2,0,2,4])quad([[x-.5,z+s-.4],[x+.5,z+s-.4],[x+.5,z+s+.4],[x-.5,z+s+.4]],.14,'#fff4cc',6);
-  }
-  for(let x=1665;x<=1785;x+=30){
-   const z=rwCenter(x);
-   pole(x,z,.35,.28,.04,'#8f9a95',6);
-   for(const s of (x===1725?[-10,-6,-2,0,2,6,10]:[-3,0,3]))quad([[x-.6,z+s-.5],[x+.6,z+s-.5],[x+.6,z+s+.5],[x-.6,z+s+.5]],.35,'#fff4cc',6);
-  }
-  for(let x=755;x<1600;x+=27){
-   if([780,1027,1410].some(c=>Math.abs(c-x)<34))continue;
-   for(const s of [-1,1]){
-    const z=395-x*.0058+s*16;
-    pole(x,z,.48,.06,.08,'#76827d',8);
-    pole(x,z,.20,.08,.14,'#c7a746',8);
-    pole(x,z,.19,.065,.22,'#588eaf',8);
-   }
-  }
-  for(const x of [780,1027,1410,1623]){
-   block(x+17,479,7,2,.55,.12,'#dfb53f');
-   for(let j=0;j<4;j++)block(x+18+j*1.2,478.92,.6,.1,.25,.25,'#2b3637');
+  for(const [,x] of runwaySigns){
+   const z=linkHoldZ(x);
+   block(x+17,z-4,7,1,.55,.12,'#343835');
+   for(const dx of [18,22.7])block(x+dx,z-3.7,.3,.4,.12,0,'#767976');
   }
  });
  siteGroup('Landside access roads, parking bays and solar panel frames',()=>{
@@ -258,34 +334,19 @@ function buildAirportDetails(){
    }
   }
  });
- siteGroup('Ground service vehicles and baggage equipment',()=>{
-  for(const [x,z] of [[1301,316],[1321,324],[1454,320],[1536,319],[1009,305],[1237,310]]){
-   // Bright yellow GPUs / air-start carts & yellow-blue apron service trucks per Shangyi photos.
-   block(x,z,4,8,.42,.18,'#e8cb38');block(x+.2,z+5,3.6,2.7,.34,.60,'#3b6d8c');
-   for(const side of [-.5,3.5])for(const dz of [1,6])block(x+side,z+dz,1,1.5,.3,.08,'#253637');
-   for(let j=0;j<3;j++){block(x+6,z+j*4,3,3,.28,.18,'#e5c838');beam([x+7,z+j*4,.4],[x+7,z+j*4+4,.4],.025)}
-  }
- });
  siteGroup('Perimeter fence and coastal maintenance track',()=>{
-  const p=[[0,681],[170,672],[267,648],[730,646],[1100,642],[1672,642]];path(p,4,.06,'#999b8a');
+  // Satellite trace near 06 suggests a rounded service track. Fence height is unknown.
+  const west=[[266,469],[158,469],...curve([158,469],[152,512],[115,516],8),
+   ...curve([-80,519],[-101,520],[-101,541],8),
+   ...curve([-101,591],[-101,610],[-80,610],8),[90,614],[140,638]];
+  const p=[[267,648],[730,646],[1100,642],[1706,634],[1777,614],[1777,464],[1665,441]];path([...west,...p],4,.06,'#999b8a');
   for(let i=1;i<p.length;i++){
-   const a=p[i-1],b=p[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/9);
+   const a=p[i-1],b=p[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4);
    for(let j=0;j<=n;j++){const t=j/n;pole(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.18,.6,.04,'#929f96',4)}
-   for(const h of [.19,.4,.63])beam([...a,h],[...b,h],.012,'#a6b2a5');
+   for(const h of [.13,.26,.39,.52,.63])beam([...a,h],[...b,h],.012,'#a6b2a5');
   }
  });
- siteGroup('ARFF fire station, windsocks and ILS antennas',()=>{
-  // Fire station red garage bays (Airfield building 5 at [1253..1281, 285..287]) + ARFF crash tenders.
-  for(let i=0;i<3;i++){
-   const gx=1256+i*8,gz=287.2-i*.55;
-   face([sitePoint([gx,gz],.15),sitePoint([gx+5.5,gz-.4],.15),sitePoint([gx+5.5,gz-.4],.95),sitePoint([gx,gz],.95)],'#b5443a',3,3);
-  }
-  for(const fx of [1258,1271]){
-   block(fx,293,5.2,9.5,.48,.16,'#d8de3c');
-   block(fx+.4,299.5,4.4,2.8,.36,.64,'#2b3e44');
-   block(fx+1.0,294.2,3.2,4.5,.28,.64,'#c93e34');
-   for(const s of [-.4,4.8])for(const dz of [1.5,7.2])block(fx+s,293+dz,.9,1.6,.32,.08,'#253637');
-  }
+ siteGroup('Windsocks and ILS antennas',()=>{
   // Orange-and-white segmented windsocks near RWY 06 and RWY 24.
   for(const [wx,wz] of [[315,502],[1588,468]]){
    pole(wx,wz,.16,1.35,.06,'#dde2dc',8);
@@ -295,14 +356,15 @@ function buildAirportDetails(){
    }
   }
   // RWY 06 & RWY 24 ILS Localizer antenna arrays + Glide Slope masts.
-  for(const lx of [18,1678]){
+  for(const lx of [-94,1758]){
    const lz=544.3-lx*.0062;
-   for(let s=-16;s<=16;s+=4){
+   path([[lx-5,lz],[lx+5,lz]],38,.035,'#acaa9a');
+   for(let s=-16;s<=16;s+=2){
     pole(lx,lz+s,.18,.65,.06,Math.abs(s)%8===0?'#d1483b':'#ecefe8',6);
    }
    beam([lx,lz-17,.58],[lx,lz+17,.58],.045,'#d1483b');
   }
-  for(const [gx,gz] of [[465,485],[1455,478]]){
+  for(const [gx,gz] of [[471,606],[1460,599]]){
    pole(gx,gz,.25,1.8,.06,'#d1483b',6);
    block(gx-1.8,gz-1.8,3.6,3.6,.45,.06,'#d7dcd6');
   }
@@ -311,3 +373,9 @@ function buildAirportDetails(){
 }
 buildAirportDetails();
 buildEnvironmentDetails();
+
+
+
+
+
+

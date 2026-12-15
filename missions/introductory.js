@@ -18,7 +18,7 @@ window.ATC_MISSION = {
       "kind": "departure",
       "position": [
         1476,
-        310,
+        307.6,
         0
       ],
       "altitude": 0,
@@ -65,7 +65,7 @@ window.ATC_MISSION = {
       "kind": "departure",
       "position": [
         1374,
-        316,
+        315.4,
         0
       ],
       "altitude": 0,

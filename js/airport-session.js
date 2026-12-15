@@ -4,7 +4,7 @@ const bridgeDoors={'B737-800':.350,'A321-200':.345,'MD-82':.365};
 function bridgeStand(f){
  if(!bridgeDoors[f.model])return 0;
  const [x,z]=f.position;
- return [1,2].find(n=>Math.abs(x-(1510-34*(n-1)))<2 && Math.abs(z-(305+2.6*(n-1)))<6)||0;
+ return [1,2].find(n=>Math.abs(x-(1510-34*(n-1)))<2 && Math.abs(z-(307.6))<6)||0;
 }
 function bridgeExtension(f,time){
  if(f.phase==='parked'){
@@ -36,7 +36,7 @@ const enPhaseLabel=f=>{
 const fixes={CUBON:[32.57,-28.69],POSTY:[28.40,-14.92],MELOG:[8.19,-1.71],AMTIK:[8.86,-1.56],INDOK:[6.66,2.78],SPICA:[.03,-10],SKIRT:[-8.33,-3.48],SANDY:[11.61,-8.74],RCBS:[0,0]};
 const runwayBearing=63.36*Math.PI/180, nmPixels=993;
 const rx=x=>544.3-x*.0062, nx=x=>395.3-x*.0058;
-const D=780,C=1027,B=1410,A=1623,threshold=286,threshold24=1639;
+const D=780,C=1027,B=1278,A=1623,threshold=286,threshold24=1639;
 function pushbackFacing(f,rwy){
  const x=f.position[0];
  if(rwy==='24')return x<A?'east':'west';
@@ -110,6 +110,57 @@ function sandyHoldLegs(f,altFt=3000,startAltFt=altFt){
  ]);
 }
 const phaseNames={gate:'停機位準備',cleared:'已獲放行',pushback:'後推中',ready:'請求滑行',taxi:'滑往 D',hold:'D 外等待',backtrack:'06 回滑',turn:'迴轉中',lined:'已對正 06',takeoff:'起飛滑跑',air:'離場爬升',departed:'離場完成',arrival:'CUBON 1C 到場',holding:'等待進場指示',approach:'ILS 06 進場',roll:'落地滑跑',exit:'脫離跑道',vacated:'已脫離跑道',parking:'滑往機位',parked:'已停妥',missed:'重飛爬升'};
+// During towing the nose trails the reference point. Intersect the axle
+// radius with the painted line behind it, first on the straight, then the bend.
+function towHeading(f,p,leg){
+ const [x,z]=f.position,[gx,startZ]=f.origin;
+ const d=landingGearSpecs[f.model].nose.axle[0]/siteScale;
+ const dx=gx-x;
+ if(dx*dx+(startZ-z)**2<=d*d)
+  return Math.atan2(-Math.sqrt(Math.max(0,d*d-dx*dx)),dx);
+ const exitX=gx+Math.sign(leg.to[0]-gx)*standBend.span;
+ let lo=0,hi=p,ax,az;
+ for(let i=0;i<18;i++){
+  const t=(lo+hi)/2,u=1-t;
+  ax=gx+(exitX-gx)*t*t-x;
+  az=u*u*startZ+2*u*t*leg.control[1]+t*t*nx(exitX)-z;
+  if(ax*ax+az*az>d*d)lo=t;else hi=t;
+ }
+ return Math.atan2(az,ax);
+}
+// Aim the nose axle at the forward intersection with the current or next leg.
+// Keep the simulation origin and braking endpoints at the aircraft reference point.
+function groundNoseHeading(f,p,fallback){
+ if(typeof landingGearSpecs==='undefined'||typeof siteScale==='undefined')return fallback;
+ const d=landingGearSpecs[f.model]?.nose.axle[0]/siteScale;
+ if(!d)return fallback;
+ const [x,z]=f.position;
+ let a=f.origin;
+ const route=f.path.slice(),last=route[route.length-1];
+ if(f.phase==="backtrack"&&Math.abs(last.to[0]-x)<d+1)
+  for(const [to,,control] of runwayTurn(f.rwy).legs)route.push({to,control});
+ if(f.phase==="roll")route.push({control:[f.exitX,rx(f.exitX)],to:[f.exitX,rx(f.exitX)-34]});
+ if(f.phase==="turn"&&last.control){
+  const x=last.to[0]+Math.sign(last.to[0]-last.control[0])*d;
+  route.push({to:[x,rx(x)]});
+ }
+ for(let j=0;j<route.length;j++){
+  const {to,control:c}=route[j];
+  // The nose can pass the last waypoint while the fuselage is still turning.
+  const b=f.phase==='taxi'&&!c&&j===f.path.length-1?[to[0],to[1]+d,to[2]]:to;
+  if(Math.hypot(b[0]-x,b[1]-z)<d){a=b;continue}
+  if(!j&&!c)return fallback;
+  let lo=j?0:p,hi=1,dx,dz;
+  for(let i=0;i<17;i++){
+   const t=(lo+hi)*.5,u=1-t;
+   dx=(c?u*u*a[0]+2*t*u*c[0]+t*t*b[0]:u*a[0]+t*b[0])-x;
+   dz=(c?u*u*a[1]+2*t*u*c[1]+t*t*b[1]:u*a[1]+t*b[1])-z;
+   if(dx*dx+dz*dz<d*d)lo=t;else hi=t;
+  }
+  return Math.atan2(dz,dx);
+ }
+ return fallback;
+}
 function phaseLabel(f){
  if(f.phase==='taxi')return '滑往 '+(f.holdName||'D');
  if(f.phase==='hold')return (f.holdName||'D')+' 外等待';
@@ -126,9 +177,9 @@ class AirportSession {
   if(mission){this.loadMission(mission);return;}
   const flight=(id,model,owner,phase,position,airline,route,sched,gear=1)=>({id,model,owner,radio:owner,phase,position,airline,route,sched,actualTime:null,heading:0,pitch:0,bank:0,gear,path:[],busy:0,reported:false,last:'尚無許可',handoff:null,wait:0,idleWait:0,held:false,slowed:false});
   this.planes=[
-   flight('AE102','B737-800','GND','gate',[1476,310,0],'華信航空','往 台北松山 (TSA)',240,1),
+   flight('AE102','B737-800','GND','gate',[1476,307.6,0],'華信航空','往 台北松山 (TSA)',240,1),
    flight('B7205','A321-200','APP','arrival',mapFix([38.0,-33.7],7500/sceneFeet),'立榮航空','自 高雄 (KHH)',420,0),
-   flight('B7306','ATR 72-600','GND','gate',[1374,316,0],'立榮航空','往 台北松山 (TSA)',340,1),
+   flight('B7306','ATR 72-600','GND','gate',[1374,315.4,0],'立榮航空','往 台北松山 (TSA)',340,1),
    flight('AE208','ATR 72-600','APP','arrival',mapFix([42.0,-37.5],8500/sceneFeet),'華信航空','自 台中 (RMQ)',580,0),
    flight('FE308','MD-82','APP','arrival',mapFix([46.0,-41.0],8500/sceneFeet),'遠東航空','自 台北松山 (TSA)',720,0)
   ];
@@ -185,6 +236,7 @@ class AirportSession {
   this.planes=m.flights.map(d=>{
    const arrival=d.kind==='arrival',owner=arrival?'APP':'GND';
    const f={...d,owner,radio:owner,phase:arrival?'arrival':'gate',position:arrival?mapFix(d.position,d.altitude/sceneFeet):[...d.position],actualTime:null,heading:arrival?0:-Math.PI/2,pitch:0,bank:0,gear:arrival?0:1,path:[],busy:0,reported:false,last:arrival?'CUBON 1C 至 SPICA':'尚未申請離場放行',handoff:null,wait:0,idleWait:0,held:false,slowed:false,spawnAt:d.enterAt,firstCallAt:d.callAt};
+   if(!arrival && f.position[0]===1510 && f.position[1]===305)f.position[1]=307.6;
    if(arrival)this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.CUBON,Math.max(6500,d.altitude-1000)/sceneFeet),'arrival'],[mapFix(fixes.SPICA,(d.approachAltitude||4000)/sceneFeet),'arrival']]));
    const zh=d.callZh||d.id+'，'+d.route+'，'+(arrival?'請求進場指示。':'申請 IFR 離場許可。');
    const en=d.callEn||d.id+', '+(arrival?'request approach.':'request IFR clearance.');
@@ -420,36 +472,42 @@ class AirportSession {
   const twyMap={taxiD:D,taxiC:C,taxiB:B,taxiA:A};
   if(id==='push06'||id==='push24'){
    const rwy=id==='push24'?'24':'06',facing=pushbackFacing(f,rwy),gx=f.position[0];
-   const endX=facing==='east'?gx-24:gx+24;
-   return [[[gx,nx(gx)-24,0],6,null,'accelerate',true],[[endX,nx(endX),0],8,[gx,nx(gx),0],'brake',true]];
+   const radius=standBend.depth,speed=2.4,turnZ=nx(gx)-radius;
+   // Finish with the axle at the painted junction and the body aligned on N.
+   const span=standBend.span+landingGearSpecs[f.model].nose.axle[0]/siteScale;
+   const endX=gx+(facing==='east'?-span:span);
+   const straight=Math.max(0,turnZ-f.position[1]);
+   return [[[gx,turnZ,0],straight/speed+1.5,null,'pushStart',true],
+           [[endX,nx(endX),0],(radius+span)/speed+1.5,[gx,nx(gx),0],'pushStop',true]];
   }
   if(id==='lineup')id=f.rwy==='24'?'line24':'line06';
   if(twyMap[id]!==undefined){
    const tx=twyMap[id],sx=f.position[0];
+   const stop=linkHoldZ(tx)-6-landingGearSpecs[f.model].nose.axle[0]/siteScale;
    if(tx===A){
     const legs=[],d0=Math.max(0,1574-sx);
-    if(d0>8)legs.push([[1574,387,0],Math.max(3,Math.round(d0/8.5)),null,'taxiStart']);
-    legs.push([[1623,436,0],8,[1623,387,0],d0<=8?'taxiStart':null],[[1623,442,0],2,null,'brake']);
+    if(d0>8)legs.push([[1574,nx(1574),0],Math.max(3,Math.round(d0/8.5)),null,'taxiStart']);
+    legs.push([[1623,436,0],8,[1623,nx(1623),0],d0<=8?'taxiStart':null],[[1623,stop,0],2,null,'brake']);
     return legs;
    }
    const dir=tx<sx?1:-1,d0=Math.abs(sx-(tx+dir*37));
    const legs=[];
    if(Math.abs(sx-tx)>40)legs.push([[tx+dir*37,nx(tx+dir*37),0],Math.max(4,Math.round(d0/8.5)),null,'taxiStart']);
-   legs.push([[tx,nx(tx)+35,0],6,[tx,nx(tx),0],Math.abs(sx-tx)<=40?'taxiStart':null],[[tx,442,0],4,null,'brake']);
+   legs.push([[tx,nx(tx)+35,0],6,[tx,nx(tx),0],Math.abs(sx-tx)<=40?'taxiStart':null],[[tx,stop,0],4,null,'brake']);
    return legs;
   }
   if(id==='line06'){
    const tx=f.holdX||D;
-   return [[[tx,rx(tx)-34,0],4,null,'accelerate'],[[tx-34,rx(tx-34),0],4,[tx,rx(tx),0]],[[threshold+30,rx(threshold+30),0],Math.max(8,Math.round((tx-threshold)/16))]];
+   return [[[tx,rx(tx)-34,0],4,null,'accelerate'],[[tx-34,rx(tx-34),0],4,[tx,rx(tx),0]],[runwayTurn('06').start,Math.max(8,Math.round((tx-threshold)/16))]];
   }
   if(id==='line24'){
    const tx=f.holdX||A;
-   if(tx===A)return [[[A,rx(A)-30,0],4,null,'accelerate'],[[A-34,rx(A-34),0],4,[A,rx(A),0],'brake']];
-   return [[[tx,rx(tx)-34,0],4,null,'accelerate'],[[tx+34,rx(tx+34),0],4,[tx,rx(tx),0]],[[threshold24-30,rx(threshold24-30),0],Math.max(8,Math.round((threshold24-tx)/16))]];
+   if(tx===A)return [[[A,rx(A)-34,0],4,null,'accelerate'],[[A-34,rx(A-34),0],4,[A,rx(A),0],'brake']];
+   return [[[tx,rx(tx)-34,0],4,null,'accelerate'],[[tx+34,rx(tx+34),0],4,[tx,rx(tx),0]],[runwayTurn('24').start,Math.max(8,Math.round((threshold24-tx)/16))]];
   }
   if(id==='lineupInt'){
    const tx=f.holdX||D,rwy=f.rwy||'06',dir=rwy==='24'?-1:1;
-   return [[[tx,rx(tx)-34,0],4,null,'accelerate'],[[tx+dir*36,rx(tx+dir*36),0],4,[tx,rx(tx),0],'brake']];
+   return [[[tx,rx(tx)-34,0],4,null,'accelerate'],[[tx+dir*34,rx(tx+dir*34),0],4,[tx,rx(tx),0],'brake']];
   }
   if(id==='takeoff'){
    if(isProp(f)){
@@ -475,6 +533,8 @@ class AirportSession {
   if(id==='ils24'){
    const td=isProp(f)?threshold24-100:threshold24-140;
    const indokPx=mapFix(fixes.INDOK,2000/sceneFeet),fap24=mapFix([3.25,1.33],1380/sceneFeet);
+   // Keep the final segment on the simulated runway axis, including its small slope.
+   fap24[1]=rx(fap24[0]);
    const arcCtrl=mapFix([8.8,0.6],2000/sceneFeet);
    const startPos=f.phase==='holding'&&f.path.length?f.path[f.path.length-1].to:f.position;
    const specs=[];
@@ -496,15 +556,15 @@ class AirportSession {
    return [...buildAirLegs(f,f.position,[[sandyPt,'arrival']]),...sandyHoldLegs(f,altFt)];
   }
   if(id.startsWith('stand')){
-   const stand=Math.max(1,Math.min(6,Number(id.slice(5))||3)),x=1340+(6-stand)*34,standZ=318-(6-stand)*2.6,ex=f.exitX||B;
-   if(f.exitName==='A')return [[[1623,436,0],2,null,'taxiStart'],[[1574,387,0],9,[1623,387,0]],[[x+24,nx(x),0],Math.max(4,Math.round(Math.abs(1574-(x+24))/8.5))],[[x,nx(x)-24,0],5,[x,nx(x),0]],[[x,standZ,0],10,null,'brake']];
-   const dir=x>ex?1:-1,dN=Math.abs((x-dir*24)-(ex+dir*35));
+   const stand=Math.max(1,Math.min(6,Number(id.slice(5))||3)),x=1340+(6-stand)*34,standZ=stand<=2?307.6:318-(6-stand)*2.6,ex=f.exitX||B;
+   if(f.exitName==='A')return [[[1623,436,0],2,null,'taxiStart'],[[1574,nx(1574),0],9,[1623,nx(1623),0]],[[x+17,nx(x+17),0],Math.max(4,Math.round(Math.abs(1574-(x+17))/8.5))],[[x,nx(x)-24,0],5,[x,nx(x),0]],[[x,standZ,0],10,null,'brake']];
+   const dir=x>ex?1:-1,dN=Math.abs((x-dir*17)-(ex+dir*37));
    if(Math.abs(x-ex)<12)return [[[ex,nx(ex)+35,0],3,null,'taxiStart'],[[x,nx(x)-24,0],7,[ex,nx(ex),0]],[[x,standZ,0],10,null,'brake']];
    if(Math.abs(x-ex)<60){
     const midX=(ex+x)/2;
     return [[[ex,nx(ex)+35,0],3,null,'taxiStart'],[[midX,nx(midX),0],5,[ex,nx(ex),0]],[[x,nx(x)-24,0],5,[x,nx(x),0]],[[x,standZ,0],10,null,'brake']];
    }
-   return [[[ex,nx(ex)+35,0],3,null,'taxiStart'],[[ex+dir*35,nx(ex+dir*35),0],6,[ex,nx(ex),0]],[[x-dir*24,nx(x-dir*24),0],Math.max(4,Math.round(dN/8.5))],[[x,nx(x)-24,0],5,[x,nx(x),0]],[[x,standZ,0],10,null,'brake']];
+   return [[[ex,nx(ex)+35,0],3,null,'taxiStart'],[[ex+dir*37,nx(ex+dir*37),0],6,[ex,nx(ex),0]],[[x-dir*17,nx(x-dir*17),0],Math.max(4,Math.round(dN/8.5))],[[x,nx(x)-24,0],5,[x,nx(x),0]],[[x,standZ,0],10,null,'brake']];
   }
   return null;
  }
@@ -679,11 +739,10 @@ class AirportSession {
  arrived(f){
   f.idleWait=0;
   switch(f.phase){
-   case 'pushback':f.phase='ready';f.heading=f.pushFacing==='east'?0:Math.PI;this.note('GND',f.id,'後推完成，請求經 N 滑行。','Pushback complete, request taxi via November, '+f.id+'.');break;
+   case 'pushback':f.phase='ready';f.heading=(f.pushFacing==='east'?0:Math.PI)-Math.atan(.0058);this.note('GND',f.id,'後推完成，請求經 N 滑行。','Pushback complete, request taxi via November, '+f.id+'.');break;
    case 'taxi':f.phase='hold';this.note('GND',f.id,'已到 '+(f.holdName||'D')+' 等待位置。','Holding short of runway at '+(twyPhonetic[f.holdName]||f.holdName||'Delta')+', '+f.id+'.');break;
    case 'backtrack':
-    if(f.rwy==='24')this.route(f,'turn',[[[threshold24-5,rx(threshold24)+20,0],3,[threshold24-12,rx(threshold24-30),0]],[[threshold24+7,rx(threshold24)+11,0],2.5,[threshold24+7,rx(threshold24)+20,0]],[[threshold24-4,rx(threshold24),0],2.5,[threshold24+7,rx(threshold24),0]],[[threshold24-17,rx(threshold24),0],3,null,'brake']]);
-    else this.route(f,'turn',[[[threshold+5,rx(threshold)+20,0],3,[threshold+12,rx(threshold+30),0]],[[threshold-7,rx(threshold)+11,0],2.5,[threshold-7,rx(threshold)+20,0]],[[threshold+4,rx(threshold),0],2.5,[threshold-7,rx(threshold),0]],[[threshold+17,rx(threshold),0],3,null,'brake']]);
+    this.route(f,'turn',runwayTurn(f.rwy).legs);
     break;
    case 'turn':
     if(f.takeoffCleared){
@@ -712,7 +771,7 @@ class AirportSession {
     if(f.rwy==='24')this.route(f,'roll',[[[f.exitX+34,rx(f.exitX+34),0],rollDur,null,'rollout']]);
     else this.route(f,'roll',[[[f.exitX-34,rx(f.exitX-34),0],rollDur,null,'rollout']]);}
     break;
-   case 'roll':this.route(f,'exit',[[[f.exitX,rx(f.exitX)-34,0],6,[f.exitX,rx(f.exitX),0]],[[f.exitX,440,0],Math.max(8,Math.round(2*(rx(f.exitX)-34-440)/9)),null,'brake']]);break;
+   case 'roll':this.route(f,'exit',[[[f.exitX,rx(f.exitX)-34,0],6,[f.exitX,rx(f.exitX),0]],[[f.exitX,linkExitZ(f.exitX),0],Math.max(8,Math.round(2*(rx(f.exitX)-34-linkExitZ(f.exitX))/9)),null,'brake']]);break;
    case 'exit':if(this.runway===f.id)this.runway=null;f.land=false;f.phase='vacated';this.note('TWR',f.id,'已由 '+f.exitName+' 脫離跑道。','Runway vacated via '+(twyPhonetic[f.exitName]||f.exitName)+', '+f.id+'.');break;
    case 'parking':
     f.phase='parked';
@@ -800,6 +859,13 @@ class AirportSession {
     leg.elapsed+=step;left-=step;
     const t=leg.elapsed/leg.duration;
     let p=t;
+    if(leg.easing==='pushStart'||leg.easing==='pushStop'){
+     // Three seconds of acceleration or braking, with a steady tow in between.
+     const ramp=Math.min(3,leg.duration)/leg.duration;
+     const u=leg.easing==='pushStart'?t:1-t;
+     const distance=(u<ramp?u*u/(2*ramp):u-ramp/2)/(1-ramp/2);
+     p=leg.easing==='pushStart'?distance:1-distance;
+    }
     if(leg.easing==='takeoff'||leg.easing==='accelerate')p=t*t;
     if(leg.easing==='taxiStart'){
      const u0=Math.min(.25,2.5/Math.max(.5,leg.duration)),v=1/(1-u0/2);
@@ -837,7 +903,8 @@ class AirportSession {
     if(f.maxAltFt&&f.phase==='air'){
      f.position[2]=Math.min(f.position[2],f.maxAltFt/sceneFeet);
     }
-    if(leg.reverse)targetHeading+=Math.PI;
+    if(!leg.reverse&&(['taxi','parking','roll','exit','backtrack'].includes(f.phase)||f.phase==='turn'))targetHeading=groundNoseHeading(f,p,targetHeading);
+    if(leg.reverse)targetHeading=leg.easing==='pushStop'?towHeading(f,p,leg):targetHeading+Math.PI;
     if(['arrival','holding','approach','missed','air','departed'].includes(f.phase)){
      let crab=0,gustBank=0,gustPitch=0;
      if(f.phase==='approach'&&f.position[2]<1800/sceneFeet){

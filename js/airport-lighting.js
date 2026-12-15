@@ -19,6 +19,69 @@ function createAirportRenderer(surface) {
  renderer.setClearColor(0x000000, 0);
 
  const scene = new THREE.Scene();
+ if(surface.id==='lit-scene'){
+  const panel=new THREE.PlaneGeometry(7*siteScale,.55);
+  for(const [letter,x,runway] of runwaySigns)for(const inbound of [true,false]){
+   const canvas=document.createElement('canvas');
+   canvas.width=512;canvas.height=256;
+   const ctx=canvas.getContext('2d');
+   ctx.fillStyle='#ffcf23';ctx.fillRect(0,0,512,256);
+   if(inbound){
+    ctx.fillStyle='#171914';ctx.fillRect(8,8,124,240);
+    ctx.fillStyle='#bd2026';ctx.fillRect(140,0,372,256);
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 158px Arial';
+    ctx.fillStyle='#ffcf23';ctx.fillText(letter,70,136,106);
+    ctx.fillStyle='#fff';ctx.fillText(runway,326,136,344);
+   }else{
+    // Runway boundary pictogram, viewed while vacating.
+    ctx.fillStyle='#161815';
+    for(const u of [142,206])ctx.fillRect(u,20,36,216);
+    for(const u of [270,334])for(let v=20;v<236;v+=60)ctx.fillRect(u,v,36,36);
+   }
+   const map=new THREE.CanvasTexture(canvas);
+   map.encoding=THREE.sRGBEncoding;
+   const face=new THREE.Mesh(panel,new THREE.MeshBasicMaterial({map,toneMapped:false}));
+   face.rotation.y=inbound?Math.PI:0;
+   face.position.set(siteX(x+20.5),.395,siteZ(linkHoldZ(x)-(inbound?4.03:2.97)));
+   scene.add(face);
+  }
+ }
+
+ if(surface.id==='lit-scene')for(const sign of taxiGuidance){
+  const width=sign.cells.length===2?7.5:15;
+  const image=document.createElement('canvas');image.width=width*80;image.height=180;
+  const c=image.getContext('2d');
+  let cursor=0;
+  for(const [kind,text,arrow] of sign.cells){
+   const location=kind==='location',destination=kind==='destination';
+   const w=location?150:destination?460:250;
+   const total=sign.cells.reduce((sum,[k])=>sum+(k==='location'?150:k==='destination'?460:250),0);
+   const left=cursor/total*image.width,cw=w/total*image.width;
+   c.fillStyle=location?'#111714':destination?'#111714':'#ffcf23';c.fillRect(left,0,cw,180);
+   c.strokeStyle=location?'#ffcf23':'#111714';c.lineWidth=6;c.strokeRect(left+4,4,cw-8,172);
+   c.fillStyle=location?'#ffcf23':destination?'#fff':'#111714';
+   c.textAlign='center';c.textBaseline='middle';c.font=destination?'bold 66px Arial':'bold 116px Arial';
+   const aw=arrow?cw*.22:0,tx=arrow==='left'?aw:0;
+   c.fillText(text,left+(cw-aw)/2+tx,98,cw-aw-16);
+   if(arrow){
+    c.save();c.translate(left+(arrow==='left'?aw*.5:cw-aw*.5),90);
+    if(arrow==='ahead')c.rotate(-Math.PI/2);
+    if(arrow==='left')c.rotate(Math.PI);
+    c.lineWidth=9;c.lineCap='square';c.strokeStyle=c.fillStyle;
+    c.beginPath();c.moveTo(-20,0);c.lineTo(20,0);c.moveTo(2,-19);c.lineTo(22,0);c.lineTo(2,19);c.stroke();c.restore();
+   }
+   cursor+=w;
+  }
+  const map=new THREE.CanvasTexture(image);map.encoding=THREE.sRGBEncoding;
+  const board=new THREE.Mesh(new THREE.BoxGeometry(width*siteScale,.53,.11),new THREE.MeshStandardMaterial({color:0x313831,roughness:.9}));
+  board.position.set(siteX(sign.x),.385,siteZ(sign.z));scene.add(board);
+  const front=new THREE.Mesh(new THREE.PlaneGeometry(width*siteScale,.49),new THREE.MeshBasicMaterial({map,toneMapped:false}));
+  front.position.copy(board.position);front.position.z+=.057;scene.add(front);
+  for(const dx of [-.36,.36]){
+   const leg=new THREE.Mesh(new THREE.BoxGeometry(.035,.13,.04),new THREE.MeshStandardMaterial({color:0x858b7e}));
+   leg.position.set(board.position.x+dx,.065,board.position.z);scene.add(leg);
+  }
+ }
  const westApron=surface.id==='lit-scene'&&typeof westApronBuildings==='function'&&westApronBuildings(THREE);
  if(westApron){
   westApron.scale.setScalar(siteScale);
@@ -27,14 +90,10 @@ function createAirportRenderer(surface) {
   scene.add(westApron);
  }
  // The lead-ins run along Z. Only the stop bars are staggered.
- const selector=surface.id==='lit-scene' && document.getElementById('terminal-version');
  const doorCache=new WeakMap(),upAxis=new THREE.Vector3(0,1,0);
  let terminal;
  function showTerminal(){
-  if(!selector || selector.value!=='preview'){
-   if(terminal)terminal.visible=false;
-   return false;
-  }
+  if(surface.id!=="lit-scene")return false;
   if(!terminal){
    try{
     const {metresToMap,facade}=KINMEN_TERMINAL_LAYOUT;
@@ -46,8 +105,7 @@ function createAirportRenderer(surface) {
     terminal=model;
    }catch(error){
     console.error('Terminal preview unavailable',error);
-    selector.value='classic';
-    selector.disabled=true;
+
     return false;
    }
   }
@@ -78,7 +136,8 @@ function createAirportRenderer(surface) {
   const relAz = az - RCBS_RWY_BRG;
   return [cosAlt * Math.cos(relAz), Math.sin(alt), cosAlt * Math.sin(relAz)];
  }
- const initSunDir = computeKinmenSunDir(8.5, 90);
+ const localMinutes=typeof kinmenMinutes==="function"?kinmenMinutes:t=>560+t/60;
+ const initSunDir = computeKinmenSunDir(localMinutes(0,"morning")/60, 90);
  const SUN_DIST = 1200;
 
  const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.15);
@@ -88,7 +147,8 @@ function createAirportRenderer(surface) {
  const shadowSize = Math.min(2048, renderer.capabilities.maxTextureSize || 2048);
  sunLight.shadow.mapSize.width = shadowSize;
  sunLight.shadow.mapSize.height = shadowSize;
- sunLight.shadow.bias = -0.0012;
+ // Leave enough depth tolerance for the PCF taps at low sun angles.
+ sunLight.shadow.bias = -0.00032;
  sunLight.shadow.normalBias = 0.03;
  sunLight.shadow.camera.near = 50;
  sunLight.shadow.camera.far = 3200;
@@ -292,30 +352,60 @@ function createAirportRenderer(surface) {
  farSeaMesh.renderOrder = -1;
  scene.add(farSeaMesh);
 
+ // Suppress relief when a pixel covers most of a noise cell, especially at grazing angles.
+ const groundGLSL=noiseGLSL+`
+ float groundDetail(vec2 p){
+  vec2 pixel=fwidth(p);
+  return 1.-smoothstep(.18,.82,max(pixel.x,pixel.y));
+ }
+ float groundGrain(vec2 p){
+  return (kNoise(p)-.5)*groundDetail(p);
+ }
+ vec3 groundNormal(vec3 n,vec2 p,float strength){
+  float center=kNoise(p);
+  vec2 slope=center-vec2(kNoise(p+vec2(.75,0.)),kNoise(p+vec2(0.,.75)));
+  vec3 bump=vec3(slope.x,0.,slope.y)*strength*groundDetail(p);
+  return normalize(n+(viewMatrix*vec4(bump,0.)).xyz);
+ }
+`;
+ // Shared rubber pattern for asphalt and the painted centreline.
+ const rubberGLSL=`
+ float deposits(vec2 p){
+  float x=p.x,d=p.y-(544.3-.0062*x);
+  float a=smoothstep(322.,488.,x)*(1.-smoothstep(553.,823.,x));
+  float b=smoothstep(1108.,1360.,x)*(1.-smoothstep(1435.,1595.,x));
+  float zone=a+.89*b;
+  float line=kNoise(vec2(x*.012,d*3.8))*.55+kNoise(vec2(x*.052,d*1.75))*.45;
+  float grit=kNoise(vec2(x*.58,d*4.8));
+  float band=abs(d+.34*sin(x*.028));
+  float spread=zone*(1.-smoothstep(3.4,11.2,band))*(.77+.23*smoothstep(.1,1.8,band));
+  float marks=smoothstep(.76,1.03,spread*.79+line*.74+grit*.26);
+  return clamp(.31*spread+.64*marks*smoothstep(.015,.31,spread),0.,.94);
+ }
+`;
  const runwayMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide });
- runwayMat.customProgramCacheKey = () => 'kinmen-runway-v4';
+ runwayMat.customProgramCacheKey = () => 'kinmen-runway-v6';
  runwayMat.onBeforeCompile = shader => {
   shader.vertexShader = 'varying vec3 vRPos;\n' + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvRPos=(modelMatrix*vec4(transformed,1.0)).xyz;\n');
-  shader.fragmentShader = 'varying vec3 vRPos;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = 'varying vec3 vRPos;\n' + groundGLSL + rubberGLSL + '\n' + shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace(
    '#include <map_fragment>',
    `#include <map_fragment>
-   float across=vRPos.z-(11.0-.0062*vRPos.x);
-   float track=abs(across)-.37;
-   float west=(vRPos.x+55.)/19.,east=(vRPos.x-96.)/18.;
-   float tire=exp(-.65*track*track);
-   float touchdown=exp(-west*west)+exp(-east*east);
-   float g=kNoise(vRPos.xz*36.)-.5;
-   float g2=kNoise(vRPos.xz*10.)-.5;
-   diffuseColor.rgb*=1.+g*.10+g2*.06-.28*tire*touchdown+.02*sin(vRPos.z*6.5);
+   // Coordinates follow the painted centreline in the airport reference frame.
+   float u=vRPos.x/.16+836.;
+   float d=vRPos.z/.16+470.5-(544.3-.0062*u);
+   float rubber=deposits(vRPos.xz/.16+vec2(836.,470.5));
+   float age=kNoise(vRPos.xz*.32)*.37+kNoise(vRPos.xz*2.3)*.19;
+   float edge=smoothstep(18.,26.,abs(d));
+   float base=1.28+age+.06*groundGrain(vRPos.xz*24.)-.44*edge;
+   diffuseColor.rgb*=vec3(1.12,1.04,.97)*base*(1.-rubber*.93);
    `
   );
   shader.fragmentShader = shader.fragmentShader.replace(
    '#include <normal_fragment_maps>',
    `#include <normal_fragment_maps>
-   float gC=kNoise(vRPos.xz*32.),gX=kNoise((vRPos.xz+vec2(.025,0.))*32.),gZ=kNoise((vRPos.xz+vec2(0.,.025))*32.);
-   normal=normalize(normal+(viewMatrix*vec4((gC-gX)*.45,0.,(gC-gZ)*.45,0.)).xyz);
+   normal=groundNormal(normal,vRPos.xz*32.,.085);
    `
   );
  };
@@ -326,20 +416,19 @@ function createAirportRenderer(surface) {
  grassMat.onBeforeCompile = shader => {
   shader.vertexShader = 'varying vec3 vGPos;\n' + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGPos=(modelMatrix*vec4(transformed,1.0)).xyz;\n');
-  shader.fragmentShader = 'varying vec3 vGPos;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = 'varying vec3 vGPos;\n' + groundGLSL + shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace(
    '#include <map_fragment>',
    `#include <map_fragment>
-   float gn1=kNoise(vGPos.xz*9.)-.5;
-   float gn2=kNoise(vGPos.xz*34.)-.5;
-   diffuseColor.rgb*=1.+gn1*.07+gn2*.09;
+   float gn1=groundGrain(vGPos.xz*9.);
+   float gn2=groundGrain(vGPos.xz*34.);
+   diffuseColor.rgb*=1.+gn1*.045+gn2*.03;
    `
   );
   shader.fragmentShader = shader.fragmentShader.replace(
    '#include <normal_fragment_maps>',
    `#include <normal_fragment_maps>
-   float bC=kNoise(vGPos.xz*24.),bX=kNoise((vGPos.xz+vec2(.03,0.))*24.),bZ=kNoise((vGPos.xz+vec2(0.,.03))*24.);
-   normal=normalize(normal+(viewMatrix*vec4((bC-bX)*.40,0.,(bC-bZ)*.40,0.)).xyz);
+   normal=groundNormal(normal,vGPos.xz*24.,.065);
    `
   );
  };
@@ -351,7 +440,7 @@ function createAirportRenderer(surface) {
  concreteMat.onBeforeCompile = shader => {
   shader.vertexShader = 'varying vec3 vCPos;\nvarying vec3 vCNrm;\n' + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCPos=(modelMatrix*vec4(transformed,1.0)).xyz;\nvCNrm=normalize(mat3(modelMatrix)*objectNormal);\n');
-  shader.fragmentShader = 'varying vec3 vCPos;\nvarying vec3 vCNrm;\n' + noiseGLSL + shader.fragmentShader;
+  shader.fragmentShader = 'varying vec3 vCPos;\nvarying vec3 vCNrm;\n' + groundGLSL + shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace(
    '#include <map_fragment>',
    `#include <map_fragment>
@@ -359,21 +448,143 @@ function createAirportRenderer(surface) {
    vec2 grid=abs(fract(slab-.5)-.5)/max(fwidth(slab),vec2(.001));
    float joint=1.-min(min(grid.x,grid.y),1.);
    float slabTint=kHash(floor(slab))-.5;
-   float grit=kNoise(vCPos.xz*34.)-.5;
+   float grit=groundGrain(vCPos.xz*34.);
    float isFlat=step(.85,abs(vCNrm.y));
-   diffuseColor.rgb*=1.+slabTint*.03*isFlat+grit*.07-joint*.08*isFlat;
+   diffuseColor.rgb*=1.+slabTint*.03*isFlat+grit*.025-joint*.08*isFlat;
    `
   );
   shader.fragmentShader = shader.fragmentShader.replace(
    '#include <normal_fragment_maps>',
    `#include <normal_fragment_maps>
-   float cC=kNoise(vCPos.xz*28.),cX=kNoise((vCPos.xz+vec2(.03,0.))*28.),cZ=kNoise((vCPos.xz+vec2(0.,.03))*28.);
-   normal=normalize(normal+(viewMatrix*vec4((cC-cX)*.28,0.,(cC-cZ)*.28,0.)).xyz);
+   normal=groundNormal(normal,vCPos.xz*28.,.05);
    `
   );
  };
 
+ // Separate ground and paint shaders keep wear off vehicles and apron graphics.
+ function fieldMaterial(key,fragment,helpers=''){
+  const mat=grassMat.clone();
+  mat.customProgramCacheKey=()=>key;
+  mat.onBeforeCompile=shader=>{
+   grassMat.onBeforeCompile(shader);
+   if(helpers===vergeGLSL)shader.uniforms.vergeMask={value:vergeMask};
+   shader.fragmentShader=shader.fragmentShader.replace(groundGLSL,groundGLSL+helpers+'\n');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n'+fragment);
+  };
+  return mat;
+ }
+ // Blur the union of paved surfaces once, leaving internal joints clean.
+ let vergeMask;
+ function buildVergeMask(groups){
+  const sheet=document.createElement('canvas');
+  sheet.width=4096;sheet.height=1024;
+  const c=sheet.getContext('2d');
+  c.fillStyle=c.strokeStyle='#fff';c.lineWidth=1;
+  for(const group of groups)for(const face of group.mesh||[]){
+   if(face.material!==13)continue;
+   c.beginPath();
+   for(const [x,,z] of face.vertices)c.lineTo(2*(x/siteScale+836),2*(z/siteScale+310.5));
+   c.closePath();c.fill();c.stroke();
+  }
+  const soft=sheet.cloneNode();
+  const ctx=soft.getContext('2d');
+  ctx.filter='blur(3px)';ctx.drawImage(sheet,0,0);
+  const mask=new THREE.CanvasTexture(soft);
+  mask.flipY=false;
+  return mask;
+ }
+ const vergeGLSL=`
+ uniform sampler2D vergeMask;
+ float pavingCoverage(vec2 pos){
+  return texture2D(vergeMask,(pos-vec2(0.,160.))/vec2(2048.,512.)).a;
+ }
+ vec3 vergeTint(vec2 pos){
+  float mixDry=.35*kNoise(pos*.22)+.65*kNoise(pos*1.63);
+  return mix(vec3(.114,.128,.055),vec3(.39,.31,.182),mixDry);
+ }
+ `;
+ const meadow=fieldMaterial('rcbs-meadow-1',`
+  vec2 p=vGPos.xz/.16+vec2(836.,470.5);
+  vec2 q=mat2(.83,.56,-.56,.83)*p;
+  float broad=kNoise(q*.031+2.8*kNoise(p*.019));
+  vec2 tuft=mat2(.57,.82,-.82,.57)*p;
+  float fleck=.5+.46*groundGrain(q*.32)+.32*groundGrain(tuft*vec2(.86,.52))+.22*groundGrain(tuft*vec2(3.1,1.62));
+  float dry=broad*.42+kNoise(p*.103)*.32+fleck*.26;
+  vec3 sod=mix(vec3(.132,.156,.077),vec3(.32,.236,.145),smoothstep(.22,.76,dry));
+  float banks=exp(-pow(abs(p.y-492.)/14.,2.))*exp(-pow(abs(p.x-460.)/150.,2.))
+             +exp(-pow(abs(p.y-594.)/16.,2.))*exp(-pow(abs(p.x-735.)/95.,2.));
+  float west=1.-smoothstep(70.,280.,p.x);
+  float bare=smoothstep(.68,.83,dry+.21*banks+.12*west+.12*(fleck-.5));
+  sod=mix(sod,vec3(.55,.38,.209),bare);
+  float edge=smoothstep(358.,445.,p.y+26.*(broad-.5));
+  sod=mix(vec3(.108,.155,.064),sod,edge);
+  float dune=smoothstep(646.,676.,p.y+(broad-.5)*24.+(fleck-.5)*10.);
+  // Shallow grass-lined drains. Break at each paved crossing.
+  float crossDist=min(min(abs(p.x-780.),abs(p.x-1027.)),min(abs(p.x-1278.),abs(p.x-1623.)));
+  float along=p.y+.0062*p.x;
+  float northDrain=(1.-smoothstep(.2,2.8,abs(along-459.)))*smoothstep(32.,43.,crossDist)*smoothstep(180.,200.,p.x);
+  float southDrain=(1.-smoothstep(.3,3.,abs(along-622.)))*smoothstep(62.,90.,p.x);
+  float moisture=max(northDrain,southDrain)*(1.-smoothstep(1560.,1580.,p.x));
+  sod*=1.-moisture*(.04+.14*fleck);
+  float clumps=groundGrain(tuft*vec2(1.6,.75)+2.*broad);
+  sod*=.80+.40*fleck+.25*clumps;
+  float margin=smoothstep(.015,.44,pavingCoverage(p)+.18*(fleck-.5));
+  sod=mix(sod,vergeTint(p),margin);
+  diffuseColor.rgb=mix(sod,vec3(.745,.625,.40),dune);
+ `,vergeGLSL);
+ const wornPaint=fieldMaterial('rcbs-worn-1',`
+  float pigment=kNoise(vGPos.xz*3.5)*.54+kNoise(vGPos.xz*17.)*.46;
+  diffuseColor.rgb=mix(vec3(.083,.093,.098),diffuseColor.rgb,.28+.59*smoothstep(.22,.69,pigment));
+ `);
+ const stripe=fieldMaterial('rcbs-stripe-1',`
+  vec2 p=vGPos.xz/.16+vec2(836.,470.5);
+  diffuseColor.rgb*=1.-.84*deposits(p)-.11*kNoise(p*2.);
+ `,rubberGLSL);
+ const pavement=fieldMaterial('rcbs-pavement-2',`
+  vec2 p=vGPos.xz/.16+vec2(836.,470.5);
+  // Fade subpixel joints and vary the weathering continuously across slabs.
+  vec2 cell=(p-vec2(1291.,284.))/vec2(12.,9.);
+  vec2 footprint=max(fwidth(cell),vec2(.001));
+  vec2 seam=abs(fract(cell+.5)-.5)/footprint;
+  float detail=1.-smoothstep(.009,.033,max(footprint.x,footprint.y));
+  float joint=detail*(1.-smoothstep(.05,1.05,min(seam.x,seam.y)));
+  float tone=kHash(floor(cell))-.5;
+  vec2 q=mat2(.8,.6,-.6,.8)*p;
+  float repair=smoothstep(.82,.95,kNoise(floor(cell)*.39));
+  float dirt=.15*(kNoise(q*.034)-.5)+.086*(kNoise(q*.115)-.5)+.06*(kNoise(p*.46)-.5);
+  float lane=abs(p.y-(395.3-p.x*.0058));
+  float scuff=exp(-.24*pow(abs(lane-2.2),2.))*smoothstep(742.,795.,p.x)*(1.-smoothstep(1580.,1620.,p.x));
+  float stand=clamp(floor((p.x-1340.)/34.+.5),0.,5.);
+  float dx=abs(p.x-1340.-34.*stand);
+  float dz=p.y-max(307.6,318.-stand*2.6)+2.*(kNoise(p*.15)-.5);
+  float wheel=exp(-.62*pow(abs(dx-2.3),2.))*smoothstep(-3.,3.,dz)*(1.-smoothstep(5.,37.,dz));
+  float stain=exp(-.04*dx*dx-.016*dz*dz);
+  float grain=kNoise(vec2(p.x*3.8,p.y*.18));
+  diffuseColor.rgb*=.973+.045*tone+dirt-.096*joint-.08*repair-.12*scuff-wheel*(.09+.26*grain)-.15*stain;
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.97,.99,1.02),repair);
+  float ragged=.24*groundGrain(q*.66)+.21*groundGrain(q*2.7)+.13*groundGrain(q*5.);
+  float encroach=1.-smoothstep(.50,.81,pavingCoverage(p)+ragged);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vergeTint(p),encroach);
+ `,vergeGLSL);
+ // Opaque, world-anchored wear keeps the paint at the original depth.
+ const apronInk=fieldMaterial('rcbs-apron-ink-1',`
+  vec2 p=vGPos.xz/.16+vec2(836.,470.5);
+  float fade=kNoise(p*.31);
+  float chip=kNoise(p*3.9)*.62+kNoise(p*11.)*.38;
+  float abrasion=smoothstep(.54,.79,.7*chip+.3*fade);
+  vec3 ink=diffuseColor.rgb;
+  bool hatch=ink.r>ink.g*2.;
+  bool numeral=ink.r<.08;
+  float loss=(numeral?.06:(hatch?.22:.16))+.19*fade+.48*abrasion;
+  vec3 substrate=vec3(.313,.323,.272)*(.88+.16*kNoise(p*.12));
+  diffuseColor.rgb=mix(ink,substrate,min(loss,numeral?.34:.91));
+ `);
  const materials = {
+  14: apronInk,
+  12: stripe,
+  13: pavement,
+  10: meadow,
+  11: wornPaint,
   0: grassMat,
   1: concreteMat,
   2: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0.65, side: THREE.DoubleSide }),
@@ -388,12 +599,97 @@ function createAirportRenderer(surface) {
  terrainMat.polygonOffset = true;
  terrainMat.polygonOffsetFactor = 1;
  terrainMat.polygonOffsetUnits = 1;
- const apronLights = [[-45, 5, -24], [0, 5, -24], [55, 5, -24]].map(([x, y, z]) => {
-  const pl = new THREE.PointLight(0xffe6b3, 0, 95, 1.4);
-  pl.position.set(x, y, z);
+ const lamps=surface.id==="lit-scene"?fieldLights:[];
+ // Dim settlement lights sit on existing village frontages, never over water.
+ let villageGlow;
+ function lightVillages(darkness,dpr){
+  if(!lamps.length)return;
+  if(!villageGlow){
+   const town=siteGroups.find(g=>g.name.includes('Minnan villages'));
+   if(!town)return;
+   const points=[];
+   for(const f of town.mesh){
+    if(f.vertices.length!==4)continue;
+    if(f.color==='#d6d3c9'||f.color==='#c2c6c0'){
+     // Stable lit windows on the existing Jincheng and Jinhu facades.
+     const [a,b,top]=f.vertices,dx=b[0]-a[0],dz=b[2]-a[2];
+     const len=Math.hypot(dx,dz);
+     if(!len)continue;
+     const seed=Math.abs(Math.floor(a[0]*31+a[2]*17));
+     if(seed%4===0)continue;
+     for(const t of seed%3?[.45]:[.22,.78]){
+      points.push(a[0]+t*dx+.06*dz/len,a[1]+(.45+.09*(seed%5))*(top[1]-a[1]),a[2]+t*dz-.06*dx/len);
+     }
+     continue;
+    }
+    if(f.color!=='#c3b49e')continue;
+    const [a,b]=f.vertices;
+    if(b[0]<=a[0]||Math.abs(b[2]-a[2])>.01)continue;
+    points.push((a[0]+b[0])/2,a[1]+.79,a[2]-.09);
+   }
+   const geo=new THREE.BufferGeometry();
+   geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+   villageGlow=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffcf92,transparent:true,depthWrite:false,sizeAttenuation:false,toneMapped:false}));
+   scene.add(villageGlow);
+  }
+  villageGlow.visible=darkness>.01;
+  villageGlow.material.opacity=.53*darkness;
+  villageGlow.material.size=1.3;
+ }
+ const apronLights=(lamps.length?apronMasts:[]).map(([x,z])=>{
+  const pl=new THREE.PointLight(0xfff6ec,0,19,1.8);
+  pl.position.set(siteX(x),4.9,siteZ(z));
   scene.add(pl);
   return pl;
  });
+ // Overlapping spill from the terminal facade across the occupied stands.
+ if(lamps.length)for(const x of [1340,1425,1510]){
+  const fill=new THREE.PointLight(0xdceafa,0,17,1.55);
+  fill.position.set(siteX(x),4.8,siteZ(311-(x-1340)*.046));
+  scene.add(fill);apronLights.push(fill);
+ }
+ // One depth-tested draw call for all optical cores and their soft halos.
+ const optics=new THREE.BufferGeometry();
+ optics.setAttribute('position',new THREE.Float32BufferAttribute(lamps.flatMap(l=>[siteX(l.x),l.y,siteZ(l.z)]),3));
+ const flux=new THREE.BufferAttribute(new Float32Array(lamps.length*4),4);
+ optics.setAttribute('flux',flux);
+ const bulbs=new THREE.Points(optics,new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`attribute vec4 flux;varying vec3 radiance;
+   void main(){
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    gl_PointSize=flux.w; radiance=flux.rgb;
+   }`,
+  fragmentShader:`varying vec3 radiance;
+   void main(){
+    vec2 uv=gl_PointCoord-.5;
+    float r=dot(uv,uv);
+    gl_FragColor=vec4(radiance*(1.55*exp(-135.*r)+.21*exp(-19.*r)),1.);
+   }`
+ }));
+ bulbs.frustumCulled=false;bulbs.renderOrder=4;
+ scene.add(bulbs);
+ function updateOptics(time,strength,cam,dpr){
+  bulbs.visible=lamps.length>0&&strength>.005;
+  if(!bulbs.visible)return;
+  const eye=threeCam.matrixWorld.elements;
+  lamps.forEach((l,i)=>{
+   const dx=siteX(l.x)-eye[12],dz=siteZ(l.z)-eye[14];
+   const dist=Math.hypot(dx,dz,eye[13]-l.y);
+   const forward=cam.plan?Math.cos(cam.yaw)>=0:dx>=0;
+   let rgb=forward?l.a:l.b;
+   if(l.kind==='papi'&&forward){
+    const angle=Math.atan2(eye[13]-l.y,Math.hypot(dx,dz))*180/Math.PI;
+    if(angle<[3.5,3.167,2.833,2.5][l.seq])rgb=0xff2920;
+   }
+   const flash=l.kind!=='papi'&&l.seq>=0&&Math.floor(time*12)%6===l.seq;
+   const intensity=strength*(flash?1.7:1)*(l.kind==='taxi'?1.52:1);
+   const size=cam.plan?4.5:Math.min(12,3.3+130/(dist+18));
+   flux.setXYZW(i,(rgb>>16)*intensity/255,((rgb>>8)&255)*intensity/255,(rgb&255)*intensity/255,
+    dpr*size*(l.kind==='mast'?2.4:l.kind==='taxi'?1.25:flash?1.6:1));
+  });
+  flux.needsUpdate=true;
+ }
  const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8bcb9, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide });
  const liveryMats = new Map();
  function getAircraftLiveryMat(texKey) {
@@ -950,6 +1246,36 @@ function createAirportRenderer(surface) {
   return geo;
  }
 
+ // Ground traffic moves by less than a sun-map texel per frame. Keep a
+ // filtered silhouette in aircraft coordinates so its edge travels continuously.
+ const contactMasks=new Map();
+ function groundSilhouette(frame){
+  if(contactMasks.has(frame))return contactMasks.get(frame);
+  const size=512,span=Math.max(frame.length,frame.span)*1.16;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d');
+  ctx.translate(size/2,size/2);ctx.scale(size/span,size/span);
+  // Fill batches with consistent winding to avoid seams between adjacent faces.
+  let count=0;ctx.beginPath();
+  for(const {vertices:v} of frame.cleanMesh){
+   if(v.length<3)continue;
+   const a=v[0];
+   for(let i=1;i<v.length-1;i++){
+    let b=v[i],c=v[i+1];
+    if((b[0]-a[0])*(c[2]-a[2])<(b[2]-a[2])*(c[0]-a[0]))[b,c]=[c,b];
+    ctx.moveTo(a[0],a[2]);ctx.lineTo(b[0],b[2]);ctx.lineTo(c[0],c[2]);ctx.closePath();
+    if(++count%512===0){ctx.fill();ctx.beginPath()}
+   }
+  }
+  ctx.fill();
+  const blur=document.createElement('canvas');blur.width=blur.height=size;
+  const brush=blur.getContext('2d');brush.filter='blur(3px)';brush.drawImage(canvas,0,0);
+  const mat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(blur),color:0x000000,transparent:true,depthWrite:false});
+  const mask=new THREE.Mesh(new THREE.PlaneGeometry(span,span).rotateX(-Math.PI/2),mat);
+  mask.name='Ground aircraft shadow';mask.renderOrder=1;
+  contactMasks.set(frame,mask);scene.add(mask);
+  return mask;
+ }
  const meshCache = new WeakMap();
  function buildB738GlbGroup() {
   if (typeof B738_GLB_B64 === 'undefined') return null;
@@ -1102,7 +1428,9 @@ function createAirportRenderer(surface) {
    const obj = new THREE.Mesh(geo, mat);
    obj.userData.origMat = mat;
    const isFlatGround = polys.every(p => p.vertices.every(v => v[1] < 0.35));
-   obj.castShadow = !isFlatGround && m !== 4 && m !== 5 && m !== 6 && m !== 7;
+   // The meadow mesh includes raised terrain. Its flat apron-side triangles
+   // must not project a second striped surface onto themselves or the pavement.
+   obj.castShadow = !isFlatGround && ![4,5,6,7,10,13].includes(m);
    obj.receiveShadow = m !== 6;
    if(polys[0].finish==='glazing')obj.castShadow=obj.receiveShadow=false;
    group.add(obj);
@@ -1253,6 +1581,7 @@ function createAirportRenderer(surface) {
  let lastDrawTime = null;
 
  return function draw(items, cam, w, h, scale, dpr, time = 0, weather = 'morning', paused = false) {
+  if(lamps.length&&!vergeMask)vergeMask=buildVergeMask(typeof siteGroups==="undefined"?items:siteGroups);
   const realNow = performance.now() * 0.001;
   const dt = paused || lastDrawTime === null ? 0 : Math.max(0, Math.min(0.06, realNow - lastDrawTime));
   lastDrawTime = realNow;
@@ -1267,32 +1596,37 @@ function createAirportRenderer(surface) {
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const camY = cam.y || 0;
+  // Three.js lights in eye space, looking down -Z. Move the perspective
+  // eye off the orbit target and compensate in projection to keep HUD alignment.
+  const k = cam.perspective ? scale / (h * 1.02) : 0;
+  threeCam.isOrthographicCamera = k === 0;
+  const eyeDistance = k > 0 ? 1 / k : 0;
   const viewM = threeCam.matrixWorldInverse;
   viewM.set(
    cy, 0, -sy, -(cam.x * cy - cam.z * sy),
    -sy * sp, cp, -cy * sp, -(-cam.x * sy * sp + camY * cp - cam.z * cy * sp),
-   -sy * cp, -sp, -cy * cp, -(-cam.x * sy * cp - camY * sp - cam.z * cy * cp),
+   sy * cp, sp, cy * cp, -(cam.x * sy * cp + camY * sp + cam.z * cy * cp) - eyeDistance,
    0, 0, 0, 1
   );
   threeCam.matrixWorld.copy(viewM).invert();
 
-  const k = cam.perspective ? scale / (h * 1.02) : 0;
+
   const vx = 2 * scale / w, vy = 2 * scale / h;
   const projM = threeCam.projectionMatrix;
   if (k > 0) {
-   const nearD = Math.max(2.0, Math.min(12.0, 0.05 / k)), farD = camY > 40 ? 22000 : 17000;
+   const nearD = Math.min(12, .05 / k), farD = camY > 40 ? 22000 : 17000;
    const A = (farD + nearD) / (farD - nearD), B = (-2 * nearD * farD) / (farD - nearD);
    projM.set(
     vx, 0, 0, 0,
-    0, vy, -0.04 * k, -0.04,
-    0, 0, A * k, A + B * k,
-    0, 0, k, 1
+    0, vy, 0.04 * k, 0,
+    0, 0, -A * k, B * k,
+    0, 0, -k, 0
    );
   } else {
    projM.set(
     vx, 0, 0, 0,
     0, vy, 0, -0.04,
-    0, 0, 1 / (cam.depthRange || 9500), 0,
+    0, 0, -1 / (cam.depthRange || (cam.plan ? 2400 : 9500)), 0,
     0, 0, 0, 1
    );
   }
@@ -1300,13 +1634,15 @@ function createAirportRenderer(surface) {
 
   // Stabilized directional shadow frustum (quantized reach + texel snapping).
   let reach = 256, sx = 0, sz = 0;
-  if (cam.tracking && cam.viewMode !== 2) {
+  if (cam.tracking && cam.viewMode !== 2 && (Math.abs(cam.x)>160 || Math.abs(cam.z)>100 || camY>40)) {
    const rawReach = Math.max(96, w / scale, h / (scale * Math.sin(Math.max(0.2, cam.pitch))));
    reach = Math.min(512, Math.pow(2, Math.ceil(Math.log2(rawReach))));
    const texel = (2 * reach) / shadowSize;
    sx = Math.round((cam.x - camY * 1.14) / texel) * texel;
    sz = Math.round((cam.z + camY * 0.58) / texel) * texel;
   }
+  // Keep the solar projection fixed while following ground traffic.
+  if(reach===256 && sx===0 && sz===0)reach=176;
   sunLight.target.position.set(sx, 0, sz);
   // sunLight.position is updated below from physical Kinmen solar position.
   sunLight.target.updateMatrixWorld();
@@ -1316,38 +1652,47 @@ function createAirportRenderer(surface) {
   sCam.updateProjectionMatrix();
 
   const wxCfg = {
-   morning: { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], hour: 8.5, day: 90, exp: 0.95 },
-   fog: { fogD: 0.0075, fogC: 0xcbd6da, sunC: 0xe2eaee, sunI: 0.55, hemiI: 0.75, zen: [0.66, 0.72, 0.75], hor: [0.80, 0.84, 0.86], sCol: [0.18, 0.19, 0.18], hour: 7.5, day: 85, exp: 0.92 },
-   crosswind: { fogD: 0.00022, fogC: 0x9fb8c7, sunC: 0xf4f8fc, sunI: 1.05, hemiI: 0.58, zen: [0.14, 0.32, 0.52], hor: [0.58, 0.69, 0.77], sCol: [0.5, 0.48, 0.4], hour: 10.5, day: 300, exp: 0.95 },
-   dusk: { fogD: 0.00032, fogC: 0xd19a78, sunC: 0xffa45b, sunI: 1.05, hemiI: 0.44, zen: [0.16, 0.18, 0.36], hor: [0.85, 0.52, 0.36], sCol: [0.95, 0.48, 0.2], hour: 17.55, day: 265, exp: 0.95 },
-   night: { fogD: 0.0002, fogC: 0x09111a, sunC: 0x6b84a8, sunI: 0.22, hemiI: 0.16, zen: [0.02, 0.04, 0.09], hor: [0.06, 0.10, 0.17], sCol: [0.12, 0.16, 0.24], hour: 21.0, day: 265, exp: 0.80 }
-  }[weather] || { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], hour: 8.5, day: 90, exp: 0.95 };
+   morning: { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], day: 90, exp: 0.95 },
+   fog: { fogD: 0.0075, fogC: 0xcbd6da, sunC: 0xe2eaee, sunI: 0.55, hemiI: 0.75, zen: [0.66, 0.72, 0.75], hor: [0.80, 0.84, 0.86], sCol: [0.18, 0.19, 0.18], day: 90, exp: 0.92 },
+   crosswind: { fogD: 0.00022, fogC: 0x9fb8c7, sunC: 0xf4f8fc, sunI: 1.05, hemiI: 0.58, zen: [0.14, 0.32, 0.52], hor: [0.58, 0.69, 0.77], sCol: [0.5, 0.48, 0.4], day: 90, exp: 0.95 },
+   dusk: { fogD: 0.00032, fogC: 0xd19a78, sunC: 0xffa45b, sunI: 1.05, hemiI: 0.44, zen: [0.16, 0.18, 0.36], hor: [0.85, 0.52, 0.36], sCol: [0.95, 0.48, 0.2], day: 90, exp: 0.95 },
+   night: { fogD: 0.0002, fogC: 0x09111a, sunC: 0x6b84a8, sunI: 0.045, hemiI: 0.014, zen: [0.012, 0.015, 0.029], hor: [0.083, 0.066, 0.061], sCol: [0.12, 0.16, 0.24], day: 90, exp: 0.80 }
+  }[weather] || { fogD: 0.00014, fogC: 0xb8d0de, sunC: 0xfff7ed, sunI: 1.15, hemiI: 0.55, zen: [0.16, 0.38, 0.64], hor: [0.66, 0.78, 0.85], sCol: [0.65, 0.55, 0.38], day: 90, exp: 0.95 };
   renderer.toneMappingExposure = wxCfg.exp;
   scene.fog.color.setHex(wxCfg.fogC);
   scene.fog.density = k > 0 ? wxCfg.fogD : (weather === 'fog' ? 0.0025 : 0);
-  sunLight.color.setHex(wxCfg.sunC);
-  sunLight.intensity = wxCfg.sunI;
-  hemiLight.intensity = wxCfg.hemiI;
-  const apronI = weather === 'night' ? 1.8 : 0;
+  const sunVec=computeKinmenSunDir(localMinutes(time,weather)/60,wxCfg.day);
+  const elevation=sunVec[1];
+  const daylight=weather==="night"?1:THREE.MathUtils.smoothstep(elevation,-.1,.12);
+  const direct=THREE.MathUtils.smoothstep(elevation,0,.28);
+  const moon=THREE.MathUtils.smoothstep(-elevation,0,.15);
+  sunLight.color.setHex(elevation<0?0x6b84a8:wxCfg.sunC);
+  sunLight.intensity=wxCfg.sunI*direct+.018*moon;
+  hemiLight.intensity=.014+(wxCfg.hemiI-.014)*daylight;
+  const darkness=weather==="night"?1:1-daylight;
+  lightVillages(darkness,dpr);
+  updateOptics(time,Math.max(darkness,weather==="fog"?.68:0),cam,dpr);
+  waterMat.roughness=farSeaMat.roughness=.22+.54*darkness;
+  const apronI=2.15*darkness;
   for (const pl of apronLights) pl.intensity = apronI;
   skyMesh.position.set(cam.x, 0, cam.z);
   farSeaMesh.position.set(cam.x, -1.6, cam.z);
   skyMat.uniforms.zenithCol.value.set(...wxCfg.zen);
   skyMat.uniforms.horizonCol.value.set(...wxCfg.hor);
   skyMat.uniforms.sunCol.value.set(...wxCfg.sCol);
-  const sunVec = computeKinmenSunDir(wxCfg.hour + time / 3600, wxCfg.day);
-  let lx = sunVec[0], ly = sunVec[1], lz = sunVec[2];
-  if (weather === 'night' || ly <= 0) {
-   // At night the sun is below the horizon; keep the dim moonlight source above the ground plane.
-   lx = -0.35; ly = 0.80; lz = 0.48;
-  } else if (ly < 0.12) {
-   ly = 0.12;
-  }
+  skyMat.uniforms.sunCol.value.multiplyScalar(direct);
+  skyMat.uniforms.zenithCol.value.multiplyScalar(.12+.88*daylight);
+  skyMat.uniforms.horizonCol.value.multiplyScalar(.16+.84*daylight);
+  scene.fog.color.multiplyScalar(.16+.84*daylight);
+  // Approximate night fill opposite the sun, fading through zero at sunset.
+  const direction=elevation<0?-1:1;
+  const lx=direction*sunVec[0],ly=Math.max(.025,Math.abs(elevation)),lz=direction*sunVec[2];
   const lLen = Math.hypot(lx, ly, lz) || 1;
   sunLight.position.set(sx + (lx / lLen) * SUN_DIST, (ly / lLen) * SUN_DIST, sz + (lz / lLen) * SUN_DIST);
   skyMat.uniforms.sunDir.value.set(sunVec[0], sunVec[1], sunVec[2]).normalize();
 
   const preview=showTerminal();
+  if(terminal?.userData.setNight)terminal.userData.setNight(darkness);
   if(preview){
    for(const [stand,move] of terminal.userData.bridges){
     const item=items.find(o=>o.flight&&bridgeStand(o.flight)===stand&&bridgeExtension(o.flight,time)>0);
@@ -1376,10 +1721,9 @@ function createAirportRenderer(surface) {
     move(bridgeExtension(flight,time),target);
    }
   }
+  for(const mask of contactMasks.values())mask.visible=false;
   const nextGroups = new Set();
   for (const item of items) {
-   if(westApron && ['Airfield building 1','Airfield building 2','West apron legacy doors'].includes(item.name))continue;
-   if(preview && (item.legacyTerminal || item.name==='Kinmen Control Towers' || item.name==='Ground service vehicles and baggage equipment' || item.name==='Baggage train'))continue;
    const aircraftDefinition=flights.find(f=>f.cleanMesh===item.mesh||f.mesh===item.mesh);
    const v2=aircraftDefinition?.model==='ATR 72-600';
    const projectedSize=v2?scale*Math.max(aircraftDefinition.length,aircraftDefinition.span):Infinity;
@@ -1498,7 +1842,20 @@ function createAirportRenderer(surface) {
    }
 
    if(v2)atrV2Motion.set(aircraftDefinition,Object.fromEntries(['currentRpm','rotorAngle','surfState','wheelMotion'].map(key=>[key,grp.userData[key]])));
+   const onGround=!!(item.airframe&&item.groundContact);
+   if(onGround){
+    const mask=groundSilhouette(item.airframe);
+    const offset=(item.airframe.model==='ATR 72-600'?.34:.5)/Math.max(.28,ly);
+    mask.position.set(item.x-lx*offset,tyreContactHeight-.001,item.z-lz*offset);
+    mask.rotation.y=-item.angle;
+    mask.material.opacity=Math.min(.38,sunLight.intensity*.34);
+    mask.visible=true;
+   }
    grp.traverse(child=>{
+    if(item.airframe&&child.isMesh){
+     if(child.userData.airborneCast===undefined)child.userData.airborneCast=child.castShadow;
+     child.castShadow=!onGround&&child.userData.airborneCast;
+    }
     if(child.isMesh&&child.userData.origMat)child.material=cam.clay&&child.userData.origMat!==materials[9]?clayMat:child.userData.origMat;
    });
   }

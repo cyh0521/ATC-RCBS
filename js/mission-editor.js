@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const el=id=>document.getElementById(id),DRAFT='atc-mission-editor-draft-1',PREVIEW='atc-mission-preview-1';
-const stands=Array.from({length:6},(_,i)=>({name:(i+1)+' 號停機位',position:[1340+(5-i)*34,318-(5-i)*2.6,0]}));
+const stands=Array.from({length:6},(_,i)=>({name:(i+1)+' 號停機位',position:[1340+(5-i)*34,i<2?307.6:318-(5-i)*2.6,0]}));
 const fixes={CUBON:[32.57,-28.69],POSTY:[28.40,-14.92],MELOG:[8.19,-1.71],AMTIK:[8.86,-1.56],INDOK:[6.66,2.78],SPICA:[.03,-10],SKIRT:[-8.33,-3.48],SANDY:[11.61,-8.74],RCBS:[0,0]};
 const weatherNames={morning:'晴朗日間',fog:'霧天',crosswind:'側風',dusk:'黃昏',night:'夜間'};
 let mission,selected=0,tab='flights',timer,saveFailed=false;

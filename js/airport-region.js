@@ -38,8 +38,8 @@ function buildKinmenSurroundings(){
   return null;
  }
  function islandElevation(x,y){
-  const clamped=terrainHeight(clamp(x,0,1672),clamp(y,0,685));
-  if(x>=0&&x<=1672&&y>=0&&y<=685)return clamped;
+  const clamped=terrainHeight(clamp(x,-256,1904),clamp(y,0,676));
+  if(x>=-256&&x<=1904&&y>=0&&y<=676)return clamped;
   const [e,n]=toGeo(x,y);
   const m=demMeters(e,n);
   let h;
@@ -58,7 +58,7 @@ function buildKinmenSurroundings(){
    const undulate=2.2+1.8*Math.sin(e*2.3)*Math.cos(n*2.1);
    h=Math.max(.12,taiwu+midRidge+westHills+lieyuHill+undulate);
   }
-  const dx=Math.max(0,-x,x-1672),dy=Math.max(0,-y,y-685);
+  const dx=Math.max(0,-256-x,x-1904),dy=Math.max(0,-y,y-676);
   const fade=clamp(Math.hypot(dx,dy)/240,0,1);
   return clamped*(1-fade)+h*fade;
  }
@@ -75,7 +75,7 @@ function buildKinmenSurroundings(){
   const step=24;
   const onLand=([u,v])=>inPoly(u,v,kinmenCoast)||inPoly(u,v,lieyuCoast);
   for(let y=-4100;y<3700;y+=step)for(let x=-7000;x<7700;x+=step){
-   if(x>=0&&x+step<=1672&&y>=0&&y+step<=685)continue;
+   if(x>=-256&&x+step<=1904&&y>=0&&y+step<=844)continue;
    const corners=[[x,y],[x+step,y],[x+step,y+step],[x,y+step]];
    if(!corners.some(onLand))continue;
    const pts=corners.map(([u,v])=>[u,v,onLand([u,v])?Math.max(-1.30,islandElevation(u,v)):-1.65]);
@@ -128,7 +128,7 @@ function buildKinmenSurroundings(){
   for(let n=0;n<2800;n++){
    const e=-5.6+random()*11.2,nLat=-1.8+random()*5.6;
    const [x,y]=geo([e,nLat]);
-   if((x>0&&x<1672&&y>=0&&y<700)||!inPoly(x,y,kinmenCoast))continue;
+   if((x>-256&&x<1904&&y>=0&&y<700)||!inPoly(x,y,kinmenCoast))continue;
    const h=islandElevation(x,y);
    if(h>16||h<-.8||Math.sin(e*2.1+nLat*2.4)+Math.cos(nLat*2.8-e*1.3)<-.4)continue;
    const r=4.2+random()*4.8;
@@ -184,7 +184,7 @@ function buildKinmenSurroundings(){
     [[-3.6,.3],[-1.6,.5],[.1,.9],[2.0,.7],[3.6,1.5]]
    ];
   for(const geoRoad of osmRoads){
-   const pts=geoRoad.map(geo).filter(([x,y])=>!(x>0&&x<1672&&y>0&&y<685));
+   const pts=geoRoad.map(geo).filter(([x,y])=>!(x>-256&&x<1904&&y>0&&y<676));
    if(pts.length>=2)modelRibbon(pts,9,'#8d9184',(x,z)=>islandElevation(x,z)+.16);
   }
  });

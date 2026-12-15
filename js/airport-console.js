@@ -1,5 +1,5 @@
 const simClock=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');
-const wallClock=t=>{const m=9*60+20+Math.floor(t/60);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+const wallClock=t=>{const m=Math.floor(kinmenMinutes(t,game.weather));return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
 const uiCache=new Map(),radarTagOffset=new Map();
 let soundOn=true,atcLang='zh',audioCtx=null,lastEventCount=0,lastMarqueeIdx=0,lastScoreCount=0,lastAlertMsg='',resultShown=false,previewRoute=null,savedViewBeforeHold=null,wasPausedBeforeTools=false;
 const marqueeQueue={TWR:[],GND:[],APP:[]},marqueePlaying={TWR:false,GND:false,APP:false},marqueeHideTimer={TWR:null,GND:null,APP:null};
@@ -522,7 +522,7 @@ function updateRadarTip(){
  if(changed('actions',[game.selected,game.seat,busy,...actions.map(a=>a[0])].join('|'))){
   previewRoute=null;
   if(actBox)actBox.classList.toggle('cols-4',actions.some(([k])=>k.startsWith('taxi')));
-  if(!busy&&actions.some(([k])=>k.startsWith('taxi'))&&typeof setView==='function'){
+  if(!busy&&actions.some(([k])=>previewLegsFor(f,k)?.length)&&typeof setView==='function'){
    if(savedViewBeforeHold===null&&typeof camera!=='undefined')savedViewBeforeHold=camera.viewMode;
    if(camera.viewMode!==5)setView(5);
   }
@@ -541,6 +541,10 @@ function updateRadarTip(){
    b.onmouseenter=()=>{
     if(busy)return;
     const legs=previewLegsFor(f,key);
+    if(legs){
+     if(savedViewBeforeHold===null)savedViewBeforeHold=camera.viewMode;
+     if(camera.viewMode!==5)setView(5);
+    }
     previewRoute=legs?{i:game.selected,legs,origin:[...f.position]}:null;
     if(game.paused)render();else drawRadar();
    };
@@ -550,12 +554,15 @@ function updateRadarTip(){
    b.onclick=()=>{
     if(busy)return;
     previewRoute=null;
-    if(isHold&&savedViewBeforeHold!==null){
-     const restore=savedViewBeforeHold;savedViewBeforeHold=null;
-     if(typeof setView==='function'&&typeof camera!=='undefined'&&restore!==camera.viewMode)setView(restore);
-    }
+    const routeSelected=!!previewLegsFor(f,key)?.length;
     if(key==='offer')f.autoAssume=true;
-    if(game.issue(key)){if(globalThis.AirportAudio?.playPttTx)globalThis.AirportAudio.playPttTx();else ping(520,.05)}
+    if(game.issue(key)){
+     if(routeSelected&&savedViewBeforeHold!==null){
+      const restore=savedViewBeforeHold;savedViewBeforeHold=null;
+      if(restore!==camera.viewMode)setView(restore);
+     }
+     if(globalThis.AirportAudio?.playPttTx)globalThis.AirportAudio.playPttTx();else ping(520,.05);
+    }
     render();
    };
    get('actions').append(b);
@@ -600,14 +607,14 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem}){
  sPoly([[1290,270],[1547,252],[1555,316],[1596,329],[1633,374],[1636,389],[1253,391],[1253,349],[1290,327]],'#183842','#376b73');
  sPoly([[1324,236],[1524,208],[1534,262],[1323,282]],'#1f4752','#4ea899');
  sPoly([[742,375],[1608,371],[1613,404],[742,405]],'#1b3f49','#3e7880');
- for(const tx of [780,1027,1410,1623]){
+ for(const tx of [780,1027,1278,1623]){
   sPoly([[tx-14,388],[tx+14,388],[tx+14,536],[tx-14,536]],'#1b3f49','#3e7880');
  }
  sPoly([[29,515],[1638,505],[1642,558],[27,574]],'#214b57','#5eead4');
  rCtx.strokeStyle='#8fd4c6';rCtx.setLineDash([6,5]);rCtx.beginPath();
  rCtx.moveTo(...sp([286,rx(286)]));rCtx.lineTo(...sp([1639,rx(1639)]));rCtx.stroke();rCtx.setLineDash([]);
  rCtx.fillStyle='#a7dad4';rCtx.font='bold 10px Consolas,monospace';rCtx.textAlign='center';
- for(const [lbl,lx,lz] of [['06',312,rx(312)+4],['24',1612,rx(1612)+4],['N',1000,368],['D',780,452],['C',1027,452],['B',1410,452],['A',1623,452]]){
+ for(const [lbl,lx,lz] of [['06',312,rx(312)+4],['24',1612,rx(1612)+4],['N',1000,368],['D',780,452],['C',1027,452],['B',1278,452],['A',1623,452]]){
   rCtx.fillText(lbl,...sp([lx,lz]));
  }
  rCtx.textAlign='left';

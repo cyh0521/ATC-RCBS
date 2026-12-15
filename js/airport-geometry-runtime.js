@@ -1797,25 +1797,3 @@ function state(index,t){
  if(index===1){const p=clamp((t-4.8)/5.2,0,1);return {x:-145+217*(1-(1-p)**1.55),y:Math.max(0,1-p*3.7)*6,z:runwayZ(-145+217*(1-(1-p)**1.55)),dir:1,phase:t<4.8?'等待進場':p<.27?'進場':'落地滑跑',visible:t>=4.8}}
  return {x:60-t*5.6,y:0,z:taxiwayZ(60-t*5.6),dir:-1,phase:'平行滑行道滑行',visible:true};
 }
-target=[];
-for(const offset of [0,-1.06,-2.12]){
- box(offset,-.21,.80,.42,.19,offset===0?['#dab059','#aa7f3c','#997238']:['#c5ccc5','#879594','#718584'],.11);
- for(const x of [.12,.65])for(const z of [-.24,.18])box(offset+x,z,.15,.06,.17,['#354043','#293235','#293235'],.01);
- if(offset===0){
-  box(.24,-.17,.34,.34,.27,['#dedac8','#63848a','#5f7a80'],.30);
- }else{
-  box(offset+.05,-.19,.7,.38,.32,['#bdc2b8','#a7b4ab','#96a39c'],.3);
-  box(offset+.80,-.022,.27,.044,.04,['#899895','#899895','#899895'],.16);
- }
-}
-const baggageTrain=target;target=meshes;
-
-function apronTraffic(seconds){
- const a=seconds*.055;
- return [
-
-
-  {name:"Baggage train",mesh:baggageTrain,x:siteX(1420+70*Math.sin(a)),z:siteZ(340-3*Math.cos(a)),angle:Math.atan2(3*Math.sin(a),70*Math.cos(a))}];
-}
-
-
