@@ -292,12 +292,20 @@ function buildAirportDetails(){
    pole(x,z,.65,5.2);block(x-4,z-1.3,8,2.6,.24,5.05,'#d0d7cf');
    for(let i=0;i<4;i++)block(x-3.6+i*2,z-.8,1.4,1.6,.11,4.94,'#fff6dc');
   }
-  for(const {kind,x,z} of fieldLights){
-   if(kind==='mast')continue;
+  for(const {kind,x,z,seq} of fieldLights){
+   if(kind==='obstacle'||kind==='mast'||kind==='flash'&&x>1639)continue;
+   if(kind==='guard'){
+    if(seq===0){
+     block(x+.48,z,.29,.35,.24,.08,'#bd9132');
+     block(x-.6,z+.14,2.45,.54,.32,.24,'#292a27');
+    }
+    block(x-.33,z+.01,.66,.13,.19,.305,'#b47e24');
+    continue;
+   }
    if(kind==='papi'){
     block(x-1.2,z-1.1,2.4,2.2,.32,.08,'#e5e1d6');
     block(x-1.23,z-.85,.06,1.7,.14,.22,'#453936');
-   }else if(kind==='edge'||kind==='approach'){
+   }else if(kind==='edge'||kind==='approach'||kind==='flash'&&x<29){
     pole(x,z,.38,.028,.042,'#878b80',8);
     pole(x,z,.105,kind==='edge'?.09:.184,.07,'#ddab36',8);
     const h=kind==='edge'?.16:.254;

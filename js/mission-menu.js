@@ -12,8 +12,13 @@ window.ATCMenuDialog=Object.freeze({
 
 
 const grid=document.getElementById('mission-grid'),message=document.getElementById('menu-message');
+const detailOverlay=document.getElementById('mission-detail-overlay');
+const detailCover=document.getElementById('detail-cover'),detailTitle=document.getElementById('detail-title');
+const detailDesc=document.getElementById('detail-description'),detailBottom=document.getElementById('detail-bottom');
+const closeDetailBtn=document.getElementById('close-mission-detail');
+const mobileQuery=matchMedia('(max-width:767px),(max-width:1049px) and (max-height:540px)');
 const pageSize=4,minimumSlots=8;
-let page=0,missions=[];
+let page=0,missions=[],detailOpener=null;
 const totalPages=()=>Math.ceil(Math.max(minimumSlots,missions.length)/pageSize);
 const paragraph=text=>(text||'').trim().split(/\r?\n\s*\r?\n/)[0];
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -23,7 +28,43 @@ function takeoffIcon(){
  path.setAttribute('d','M2.5 19h19v2h-19v-2zM22.07 9.64c-.21-.8-1.04-1.28-1.84-1.06l-5.31 1.42L8.02 3.5l-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49 16.57-4.44c.81-.22 1.28-1.04 1.07-1.84z');
  svg.append(path);return svg;
 }
+function createLaunchLink(m){
+ const link=el('a','mission-launch','選擇此任務');
+ link.href='scene.html?mission='+encodeURIComponent(m.id);
+ link.setAttribute('aria-label','選擇任務：'+m.title);
+ link.append(takeoffIcon());
+ link.addEventListener('click',()=>{link.textContent='正在載入場景…';});
+ return link;
+}
+function openDetail(m,number,opener=null){
+ if(!detailOverlay)return;
+ detailOpener=opener;
+ detailCover.className='mission-cover';
+ detailCover.replaceChildren();
+ if(m.image){
+  const img=el('img');img.src=m.image;img.alt=m.title+'遊戲場景截圖';img.decoding='async';
+  img.onerror=()=>{img.hidden=true;detailCover.classList.add('image-unavailable');};
+  detailCover.append(img);
+ }else{detailCover.classList.add('image-unavailable');}
+ const badge=el('span','mission-number',number);badge.setAttribute('aria-label','任務 '+number);
+ detailTitle.replaceChildren(badge,el('span','mission-title-text',m.title));
+ detailDesc.textContent=(m.description||'').trim();
+ detailBottom.replaceChildren(createLaunchLink(m));
+ detailOverlay.hidden=false;
+ closeDetailBtn?.focus({preventScroll:true});
+}
+function closeDetail(){
+ if(!detailOverlay||detailOverlay.hidden)return;
+ detailOverlay.hidden=true;
+ detailOpener?.focus({preventScroll:true});
+ detailOpener=null;
+}
+closeDetailBtn?.addEventListener('click',closeDetail);
+detailOverlay?.addEventListener('click',e=>{if(e.target===detailOverlay)closeDetail();});
+dialog.addEventListener('cancel',e=>{if(detailOverlay&&!detailOverlay.hidden){e.preventDefault();e.stopImmediatePropagation();closeDetail();}},true);
+mobileQuery.addEventListener?.('change',e=>{if(!e.matches)closeDetail();});
 function draw(){
+ closeDetail();
  grid.replaceChildren();
  const selected=missions.slice(page*pageSize,page*pageSize+pageSize);
  for(let i=0;i<pageSize;i++){
@@ -32,6 +73,8 @@ function draw(){
   const cover=el('div','mission-cover');
   if(m){
    if(m.image){const img=el('img');img.src=m.image;img.alt=m.title+'遊戲場景截圖';img.decoding='async';img.onerror=()=>{img.hidden=true;cover.classList.add('image-unavailable');};cover.append(img);}else{cover.classList.add('image-unavailable');}
+   cover.append(el('span','mobile-tap-hint','點選查看說明'));
+   cover.addEventListener('click',()=>{if(mobileQuery.matches)openDetail(m,number,cover);});
   }else{
    const runway=el('div','runway-symbol');runway.setAttribute('aria-hidden','true');cover.append(runway,el('span','future-cover-label','NEXT OPERATION'));
   }
@@ -41,7 +84,7 @@ function draw(){
   title.append(badge,el('span','mission-title-text',m?m.title:'未來任務'));content.append(title);
   content.append(el('p','mission-description',m?paragraph(m.description):'更多場景即將在此展開。'));
   const bottom=el('div','card-bottom');
-  if(m){const link=el('a','mission-launch','選擇此任務');link.href='scene.html?mission='+encodeURIComponent(m.id);link.setAttribute('aria-label','選擇任務：'+m.title);link.append(takeoffIcon());link.addEventListener('click',()=>{link.textContent='正在載入場景…';});bottom.append(link);}
+  if(m){bottom.append(createLaunchLink(m));}
   else{const button=el('button','mission-launch','尚未開放');button.disabled=true;bottom.append(button);}
   content.append(bottom);card.append(content);grid.append(card);
  }

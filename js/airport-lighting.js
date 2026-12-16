@@ -19,6 +19,7 @@ function createAirportRenderer(surface) {
  renderer.setClearColor(0x000000, 0);
 
  const scene = new THREE.Scene();
+ const illuminatedSigns=[];
  if(surface.id==='lit-scene'){
   const panel=new THREE.PlaneGeometry(7*siteScale,.55);
   for(const [letter,x,runway] of runwaySigns)for(const inbound of [true,false]){
@@ -43,7 +44,7 @@ function createAirportRenderer(surface) {
    const face=new THREE.Mesh(panel,new THREE.MeshBasicMaterial({map,toneMapped:false}));
    face.rotation.y=inbound?Math.PI:0;
    face.position.set(siteX(x+20.5),.395,siteZ(linkHoldZ(x)-(inbound?4.03:2.97)));
-   scene.add(face);
+   scene.add(face);illuminatedSigns.push(face.material);
   }
  }
 
@@ -76,10 +77,30 @@ function createAirportRenderer(surface) {
   const board=new THREE.Mesh(new THREE.BoxGeometry(width*siteScale,.53,.11),new THREE.MeshStandardMaterial({color:0x313831,roughness:.9}));
   board.position.set(siteX(sign.x),.385,siteZ(sign.z));scene.add(board);
   const front=new THREE.Mesh(new THREE.PlaneGeometry(width*siteScale,.49),new THREE.MeshBasicMaterial({map,toneMapped:false}));
+  illuminatedSigns.push(front.material);
   front.position.copy(board.position);front.position.z+=.057;scene.add(front);
   for(const dx of [-.36,.36]){
    const leg=new THREE.Mesh(new THREE.BoxGeometry(.035,.13,.04),new THREE.MeshStandardMaterial({color:0x858b7e}));
    leg.position.set(board.position.x+dx,.065,board.position.z);scene.add(leg);
+  }
+ }
+ // Remaining-distance boards use 1000 ft intervals from each physical runway end.
+ if(surface.id==='lit-scene'){
+  const unit=1610/3004;
+  for(const dir of [1,-1])for(let n=1;n<=9;n++){
+   const x=dir>0?1639-n*304.8*unit:29+n*304.8*unit;
+   const z=544.3-x*.0062+dir*35;
+   const cv=document.createElement('canvas');cv.width=cv.height=256;
+   const g=cv.getContext('2d');g.fillStyle='#101311';g.fillRect(0,0,256,256);
+   g.fillStyle='#eeeeda';g.textAlign='center';g.textBaseline='middle';
+   g.font='bold 214px Arial';g.fillText(String(n),128,141);
+   const map=new THREE.CanvasTexture(cv);map.encoding=THREE.sRGBEncoding;
+   const body=new THREE.Mesh(new THREE.BoxGeometry(.10,.65,.65),new THREE.MeshStandardMaterial({color:0x252a25,roughness:1}));
+   body.position.set(siteX(x),.40,siteZ(z));scene.add(body);
+   const face=new THREE.Mesh(new THREE.PlaneGeometry(.61,.61),new THREE.MeshBasicMaterial({map,toneMapped:false}));
+   face.rotation.y=dir>0?-Math.PI/2:Math.PI/2;
+   face.position.set(siteX(x)-dir*.056,.40,siteZ(z));
+   scene.add(face);illuminatedSigns.push(face.material);
   }
  }
  const westApron=surface.id==='lit-scene'&&typeof westApronBuildings==='function'&&westApronBuildings(THREE);
@@ -599,7 +620,12 @@ function createAirportRenderer(surface) {
  terrainMat.polygonOffset = true;
  terrainMat.polygonOffsetFactor = 1;
  terrainMat.polygonOffsetUnits = 1;
- const lamps=surface.id==="lit-scene"?fieldLights:[];
+ const lamps=surface.id==="lit-scene"?fieldLights.slice():[];
+ if(lamps.length){
+  const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
+  for(const [lx,lz,y] of [[1425+x*k,facade+z*k,.055+(h+3.3)*k*siteScale],[841,242,4.05]])
+   lamps.push({kind:'obstacle',x:lx,z:lz,y,a:0xff3024,b:0xff3024,seq:-1});
+ }
  // Dim settlement lights sit on existing village frontages, never over water.
  let villageGlow;
  function lightVillages(darkness,dpr){
@@ -637,7 +663,12 @@ function createAirportRenderer(surface) {
   villageGlow.material.size=1.3;
  }
  const apronLights=(lamps.length?apronMasts:[]).map(([x,z])=>{
-  const pl=new THREE.PointLight(0xfff6ec,0,19,1.8);
+  const pl=new THREE.SpotLight(0xfff6ec,0,24,Math.PI*.18,1,1.8);
+  const target=new THREE.Object3D();
+  // Aim boundary masts into pavement, away from the grass outside each apron.
+  const inward=x===851?28:x===994?-28:x===1071?40:x===1224?-30:x===1287?32:-32;
+  target.position.set(siteX(x+inward),.09,siteZ(z+28));
+  scene.add(target);pl.target=target;
   pl.position.set(siteX(x),4.9,siteZ(z));
   scene.add(pl);
   return pl;
@@ -654,7 +685,7 @@ function createAirportRenderer(surface) {
  const flux=new THREE.BufferAttribute(new Float32Array(lamps.length*4),4);
  optics.setAttribute('flux',flux);
  const bulbs=new THREE.Points(optics,new THREE.ShaderMaterial({
-  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  transparent:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending,
   vertexShader:`attribute vec4 flux;varying vec3 radiance;
    void main(){
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -677,21 +708,22 @@ function createAirportRenderer(surface) {
    const dx=siteX(l.x)-eye[12],dz=siteZ(l.z)-eye[14];
    const dist=Math.hypot(dx,dz,eye[13]-l.y);
    const forward=cam.plan?Math.cos(cam.yaw)>=0:dx>=0;
-   let rgb=forward?l.a:l.b;
+   let rgb=l.kind==='taxi'?0x0436ff:(forward?l.a:l.b);
    if(l.kind==='papi'&&forward){
     const angle=Math.atan2(eye[13]-l.y,Math.hypot(dx,dz))*180/Math.PI;
     if(angle<[3.5,3.167,2.833,2.5][l.seq])rgb=0xff2920;
    }
-   const flash=l.kind!=='papi'&&l.seq>=0&&Math.floor(time*12)%6===l.seq;
-   const intensity=strength*(flash?1.7:1)*(l.kind==='taxi'?1.52:1);
-   const size=cam.plan?4.5:Math.min(12,3.3+130/(dist+18));
+   const flash=l.kind==='flash';
+   const intensity=strength*fieldLightGain(l,time)*(l.kind==='taxi'?.48:1);
+   const size=cam.plan?Math.min(11,5+Math.sqrt(cam.zoom||1)*2):Math.min(12,3.3+130/(dist+18));
    flux.setXYZW(i,(rgb>>16)*intensity/255,((rgb>>8)&255)*intensity/255,(rgb&255)*intensity/255,
-    dpr*size*(l.kind==='mast'?2.4:l.kind==='taxi'?1.25:flash?1.6:1));
+    dpr*size*(l.kind==='mast'?2.4:l.kind==='taxi'?1.7:flash?2.2:l.kind==='guard'?1.65:1));
   });
   flux.needsUpdate=true;
  }
  const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8bcb9, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide });
  const liveryMats = new Map();
+ const b738NightMaterials=[];
  function getAircraftLiveryMat(texKey) {
   if (liveryMats.has(texKey)) return liveryMats.get(texKey);
   const [livery, acType = 'b738',tailSide] = texKey.split('|');
@@ -1167,6 +1199,56 @@ function createAirportRenderer(surface) {
   else if(paint||(livery==='uni'&&acType==='atr')||livery==='mandarin-ci'||(livery==='mandarin'&&acType==='b738'))tex.encoding=THREE.sRGBEncoding;
   tex.anisotropy = 8;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.02, side: THREE.DoubleSide });
+  // Backlight the tail artwork in night scenes. The mask follows the same
+  // paint-canvas transform as the logo and stays dark during daytime.
+  if(tailSide==='right'||tailSide==='left'){
+   const mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+   const m=mask.getContext('2d');m.fillStyle='#000';m.fillRect(0,0,mask.width,mask.height);
+   const v=livery==='fat'?.40:.53,e=edgeAt(v);
+   const cx=(e.le+(e.te-e.le)*(livery==='eva'?.37:.53))*2048,cy=1024-v*512;
+   const h=512*(livery==='eva'?.66:livery==='uni'?.48:livery==='fat'?.15:.36);
+   const w=h*(art.w/art.h)*4*(layout?layout.spanY/layout.spanX:1);
+   m.save();m.translate(cx+(tailSide==='right'?w/2:-w/2),cy-h/2);m.scale((tailSide==='right'?-w:w)/art.w,h/art.h);
+   for(const [x,y,width,height]of art.runs){m.fillStyle='#fff';m.fillRect(x,y,width,height+.2);}
+   m.restore();mat.emissiveMap=new THREE.CanvasTexture(mask);mat.emissive.setHex(0xffe6ad);mat.emissiveIntensity=0;b738NightMaterials.push(mat);
+  }
+  if(acType==='b738'&&(livery==='mandarin'||livery==='mandarin-ci')&&!tailSide){
+   const mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+   const m=mask.getContext('2d');m.fillStyle='#000';m.fillRect(0,0,mask.width,mask.height);
+   const layout=B738_CI_CABIN;m.fillStyle='#fff';
+   for(const port of [true,false])for(const c of layout.windows){
+    const u=.5-(c-layout.nose)/(layout.tail-layout.nose);
+    const x=(port?.5-u:u+.5)*2048,y=(port?0:256)+128*(1-layout.windowCa);
+    m.beginPath();m.roundRect(x-layout.glassWidth/2,y-layout.glassHeight/2,layout.glassWidth,layout.glassHeight,3.3);m.fill();
+   }
+   mat.emissiveMap=new THREE.CanvasTexture(mask);mat.emissive.setHex(0xffdab0);mat.emissiveIntensity=0;b738NightMaterials.push(mat);
+  }
+  if(acType==='md82'&&!tailSide){
+   const mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+   const m=mask.getContext('2d');m.fillStyle='#000';m.fillRect(0,0,mask.width,mask.height);m.fillStyle='#fff';
+   for(const port of [true,false]){
+    const px=u=>(port?.5-u:u+.5)*2048,wy=(port?0:256)+128*(1-.42);
+    const pane=u=>{m.beginPath();m.roundRect(px(u)-5.2,wy-8.4,10.4,16.8,4.4);m.fill();};
+    for(let i=0;i<44;i++){
+     const u=-.220+.560*i/43;
+     if([-.180,.365].some(d=>Math.abs(u-d)<.022)||[-.045,-.010].some(d=>Math.abs(u-d)<.014))continue;
+     pane(u);
+    }
+    pane(-.045);pane(-.010);
+   }
+   mat.emissiveMap=new THREE.CanvasTexture(mask);mat.emissive.setHex(0xffdab0);mat.emissiveIntensity=0;b738NightMaterials.push(mat);
+  }
+  if(acType==='a321'&&tailSide==='cabinV2'){
+   const mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+   const m=mask.getContext('2d');m.fillStyle='#000';m.fillRect(0,0,mask.width,mask.height);
+   m.scale(mask.width/2048,mask.height/1024);
+   for(const port of [true,false]){
+    const px=u=>(port?.5-u:u+.5)*2048;
+    drawA321V2Cabin(m,px,port?0:256,port,false,true);
+   }
+   mat.emissiveMap=new THREE.CanvasTexture(mask);mat.emissive.setHex(0xffdab0);mat.emissiveIntensity=0;
+   b738NightMaterials.push(mat);
+  }
   liveryMats.set(texKey, mat);
   return mat;
  }
@@ -1174,6 +1256,7 @@ function createAirportRenderer(surface) {
  // Viewer material variants share immutable position/normal/UV buffers; colours remain private.
  const whiteEnamel=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65,metalness:.02,side:THREE.DoubleSide});
  const cockpitGlazing=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.09,emissive:0x091420,side:THREE.DoubleSide});
+ const b738Glass=new THREE.MeshPhysicalMaterial({color:0x142028,roughness:.24,metalness:.08,clearcoat:.65,clearcoatRoughness:.16,emissive:0x000000,emissiveIntensity:0,side:THREE.DoubleSide});
  const satinCabins=new WeakMap();
  const viewerGeometryCache=new WeakMap();
  function buildGeometry(polys, smooth, matId = 0) {
@@ -1418,11 +1501,19 @@ function createAirportRenderer(surface) {
     if(!satinCabins.has(mat)){
      const satin=mat.clone();satin.roughness=.87;satin.metalness=0;
      if(texKey==='eva|a321|cabinV2'&&typeof a321V2Paints!=='undefined')a321V2Paints.eva.configureCabin?.(satin);
+     if(satin.emissiveMap)b738NightMaterials.push(satin);
      satinCabins.set(mat,satin);
     }
     mat=satinCabins.get(mat);
    }
+   if(polys.some(p=>['v2Fin','v2Rudder','v2FinRootClosure'].includes(p.airframePart))){
+    const n=geo.attributes.normal,pos=geo.attributes.position;
+    for(let i=0;i<n.count;i++)if(n.getZ(i)*pos.getZ(i)<0)n.setXYZ(i,-n.getX(i),-n.getY(i),-n.getZ(i));
+    n.needsUpdate=true;
+    mat=mat.clone();mat.side=THREE.DoubleSide;mat.shadowSide=THREE.DoubleSide;
+   }
    if(polys[0].finish==='glazing')mat=cockpitGlazing;
+   if(polys[0].finish==='b738Glazing')mat=b738Glass;
    if(polys[0].finish==='enamel')mat=whiteEnamel;
    if(depthBias){mat=mat.clone();mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2;}
    const obj = new THREE.Mesh(geo, mat);
@@ -1432,7 +1523,7 @@ function createAirportRenderer(surface) {
    // must not project a second striped surface onto themselves or the pavement.
    obj.castShadow = !isFlatGround && ![4,5,6,7,10,13].includes(m);
    obj.receiveShadow = m !== 6;
-   if(polys[0].finish==='glazing')obj.castShadow=obj.receiveShadow=false;
+   if(['glazing','b738Glazing'].includes(polys[0].finish))obj.castShadow=obj.receiveShadow=false;
    group.add(obj);
    if(mode==='open')group.userData.openSkin.push(obj);
    if(mode==='closed'){group.userData.closedSkin.push(obj);obj.visible=false;}
@@ -1673,6 +1764,9 @@ function createAirportRenderer(surface) {
   lightVillages(darkness,dpr);
   updateOptics(time,Math.max(darkness,weather==="fog"?.68:0),cam,dpr);
   waterMat.roughness=farSeaMat.roughness=.22+.54*darkness;
+  for(const material of illuminatedSigns)material.color.setScalar(.62+.24*darkness);
+  b738Glass.emissiveIntensity=0;
+  for(const material of b738NightMaterials)material.emissiveIntensity=.65*darkness;
   const apronI=2.15*darkness;
   for (const pl of apronLights) pl.intensity = apronI;
   skyMesh.position.set(cam.x, 0, cam.z);
@@ -1734,6 +1828,29 @@ function createAirportRenderer(surface) {
    const grp = getMeshGroup(v2?definition.cleanMesh:exterior||item.mesh, !v2&&exterior?[]:v2?definition.gears:item.gears, v2?definition.rotors:item.rotors, v2?definition.surfaces:item.surfaces,definition);
    if(v2){for(const obj of grp.userData.openSkin)obj.visible=!exterior;for(const obj of grp.userData.closedSkin)obj.visible=!!exterior;}
    if(v2){const motion=atrV2Motion.get(aircraftDefinition);if(motion)Object.assign(grp.userData,motion);grp.userData.renderLod=!!useLod;}
+   if(['B737-800','A321-200','MD-82'].includes(item.airframe?.model)){
+    const a321=item.airframe.model==='A321-200',md82=item.airframe.model==='MD-82';
+    if(!grp.userData.nightLights){
+     const lamps=[];
+     for(const side of [-1,1]){
+      const light=new THREE.SpotLight(0xfff2df,0,md82?5:3,md82?.25:.75,md82?.98:.88,1.6);
+      // Upper horizontal-stabilizer surface, inside the measured planform.
+      light.position.set(md82?-.838:a321?-2.58:-2.43,md82?.374:a321?.759:.84,side*(md82?2.265:.60));
+      light.castShadow=true;
+      light.shadow.mapSize.set(512,512);
+      light.shadow.camera.near=.025;light.shadow.camera.far=5;
+      light.shadow.bias=-.00008;light.shadow.normalBias=.008;
+      const aim=new THREE.Object3D();aim.position.set(md82?-2.36:a321?-2.49:-2.12,md82?1.04:a321?1.25:1.40,side*.035);
+      grp.add(aim);light.target=aim;grp.add(light);lamps.push(light);
+     }
+     const tail=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),new THREE.MeshBasicMaterial({color:0xfff4df,toneMapped:false}));
+     tail.position.set(md82?-.848:a321?-3.078:-2.74,md82?.370:a321?.73:.57,md82?-2.274:0);grp.add(tail);
+     if(md82){const right=tail.clone();right.material=tail.material.clone();right.position.z=2.274;grp.add(right);grp.userData.md82Right=right;}
+     grp.userData.nightLights={lamps,tail};
+    }
+    for(const light of grp.userData.nightLights.lamps)light.intensity=darkness*(md82?3.8:1.2);
+    grp.userData.nightLights.tail.visible=darkness>.1;
+   }
    nextGroups.add(grp);
    if (grp.parent !== scene) scene.add(grp);
    grp.matrixAutoUpdate = false;
@@ -1749,6 +1866,14 @@ function createAirportRenderer(surface) {
    rotM.set(1, 0, 0, 0, 0, cb, -sb, 0, 0, sb, cb, 0, 0, 0, 0, 1);
    grp.matrix.multiply(rotM);
    grp.matrixWorldNeedsUpdate = true;
+   if(grp.userData.nightLights){
+    for(const tail of [grp.userData.nightLights.tail,grp.userData.md82Right].filter(Boolean)){
+    const localEye=new THREE.Vector3().setFromMatrixPosition(threeCam.matrixWorld).applyMatrix4(grp.matrix.clone().invert()).sub(tail.position);
+    const aftCos=-localEye.x/Math.max(.0001,localEye.length());
+    tail.visible=darkness>.1&&aftCos>Math.cos(70*Math.PI/180);
+    tail.material.color.setRGB(1,.94,.84).multiplyScalar(THREE.MathUtils.smoothstep(aftCos,Math.cos(70*Math.PI/180),.65));
+    }
+   }
 
    if (grp.userData.glbGears) {
     const showGear = (item.gear ?? 1) > 0.25;
@@ -1854,7 +1979,7 @@ function createAirportRenderer(surface) {
    grp.traverse(child=>{
     if(item.airframe&&child.isMesh){
      if(child.userData.airborneCast===undefined)child.userData.airborneCast=child.castShadow;
-     child.castShadow=!onGround&&child.userData.airborneCast;
+     child.castShadow=(!onGround||(['B737-800','A321-200','MD-82'].includes(item.airframe.model)&&darkness>.1))&&child.userData.airborneCast;
     }
     if(child.isMesh&&child.userData.origMat)child.material=cam.clay&&child.userData.origMat!==materials[9]?clayMat:child.userData.origMat;
    });

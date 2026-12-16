@@ -49,6 +49,17 @@
 </nav>
 <noscript>請啟用 JavaScript 以選擇任務。</noscript>
 </main>
+<div id="mission-detail-overlay" class="mission-detail-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="detail-title">
+ <div class="mission-detail-card">
+  <button id="close-mission-detail" class="dialog-close" type="button" aria-label="關閉任務說明">×</button>
+  <div id="detail-cover" class="mission-cover"></div>
+  <div class="mission-detail-body">
+   <h2 id="detail-title" class="mission-title"></h2>
+   <p id="detail-description" class="mission-detail-description"></p>
+  </div>
+  <div id="detail-bottom" class="card-bottom"></div>
+ </div>
+</div>
 </dialog>
 </body></html>
 

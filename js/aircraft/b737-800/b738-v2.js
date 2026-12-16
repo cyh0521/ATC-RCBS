@@ -70,7 +70,7 @@ function b738v2(f){
    return;
   }
   const vertices=[a,b,c].map(([y,z])=>onNose(y,Math.abs(z),Math.sign(z),.008));
-  face(vertices,'#000000',3,6,{smooth:true,airframePart:'cockpit'});
+  face(vertices,'#000000',3,6,{smooth:true,airframePart:'cockpit',finish:'b738Glazing'});
  }
  for(let i=0;i<glassIndices.length;i+=3){
   glaze(glassPoints[glassIndices[i]],glassPoints[glassIndices[i+1]],glassPoints[glassIndices[i+2]],3);

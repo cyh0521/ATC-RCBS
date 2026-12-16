@@ -139,6 +139,11 @@ const standBend={depth:24,span:17};
 // RCBS AD 2.14. Positions within each bar are visual approximations.
 // The two colour fields describe views toward 06 and toward 24 respectively.
 const apronMasts=[[851,288],[994,289],[1071,311],[1224,311],[1287,319],[1554,314]];
+function fieldLightGain(l,time){
+ if(l.kind==='guard')return Math.floor(time*1.5)%2===l.seq?1.85:0;
+ if(l.kind==='flash')return Math.floor(time*16)%8===l.seq?2.5:0;
+ return l.kind==='taxi'?1.52:1;
+}
 function makeFieldLights(){
  const lamps=[],red=0xff3024,white=0xfff8e9,amber=0xffbd32,green=0x32ff91;
  const add=(kind,x,z,y,a,b=a,seq=-1)=>lamps.push({kind,x,z,y,a,b,seq});
@@ -163,15 +168,43 @@ function makeFieldLights(){
   for(let i=1;i<=count;i++){
    const x=(dir===1?286:1639)-dir*i*60*unit;
    const bar=i===5?[-12,-10,-8,-6,-4,-2,0,2,4,6,8,10,12]:[-4,-2,0,2,4];
-   for(const s of bar)add(dir===1&&x>29?'inset':'approach',x,center(x)+s,dir===1&&x>29?.096:.31,
-    dir===1?white:0,dir===-1?white:0,s===0&&i>count-3?count-i:-1);
+   // SSALR outer stations flash alone. MALSF superimposes flashes on steady bars.
+   if(i>7||dir<0&&i>4)add('flash',x,center(x),x>29&&dir>0?.115:.33,dir>0?white:0,dir<0?white:0,count-i);
+   if(i<=7)for(const s of bar)add(dir===1&&x>29?'inset':'approach',x,center(x)+s,dir===1&&x>29?.096:.31,
+    dir===1?white:0,dir===-1?white:0);
   }
  }
+ const north=x=>395.3-x*.0058;
+ for(const x of [780,1027,1278,1623])for(const side of [-1,1]){
+  const stop=linkHoldZ(x),outer=x===1623&&side>0;
+  const start=outer||x===780&&side<0?north(x):x===1623?436:north(x)+35;
+  const end=center(x)-(outer?30:48);
+  const blue=(d,z)=>add('taxi',x+side*d,z,.126,0x346bff);
+  if(start>north(x)){
+   const span=x===1623?49:37;
+   for(const t of [.2,.48,.74]){
+    const u=1-t;
+    blue(13.8+(span-13.8)*u*u,north(x+side*span)*u*u+north(x)*(1-u*u)+13.8*(1-t*t)+(start-north(x))*t*t);
+   }
+  }
+  const steps=Math.ceil((end-start)/23);
+  for(let i=0;i<=steps;i++){
+   const z=start+(end-start)*i/steps;
+   if(Math.abs(stop-z)>5)blue(13.8,z);
+  }
+  if(!outer)for(const t of [.35,.7])blue(13.8+22*t*t,end+19*(2*t-t*t));
+  for(let j=0;j<2;j++)add('guard',x+side*15+(j-.5)*1.25,stop-.15,.42,amber,amber,j);
+ }
  for(let x=755;x<1600;x+=27){
-  if([780,1027,1278].some(c=>Math.abs(c-x)<34))continue;
-  for(const side of [-1,1])add('taxi',x,395.3-x*.0058+side*13.8,.096,0x346bff);
+
+  for(const side of [-1,1]){
+   if(side>0&&[780,1027,1278,1623].some(c=>Math.abs(c-x)<(c===1623?49:37)))continue;
+   add('taxi',x,north(x)+side*13.8,.126,0x346bff);
+  }
  }
  for(const [x,z] of apronMasts)add('mast',x,z,4.99,0xfff9ea);
+ // Obstruction cores are depth-tested with the rest of the field lights.
+
  return lamps;
 }
 const fieldLights=makeFieldLights();

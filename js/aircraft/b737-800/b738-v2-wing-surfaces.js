@@ -6,7 +6,13 @@ function b738V2Profile(profile,q,c,upper=true,axis=2,side=1){
 }
 function b738V2Panel(profile,axis,side,color,tag,cutoff=()=>1,texture=null){
  const ff=B738_V2_WINGS.fractions,point=(r,c,up)=>{const p=b738V2Profile(profile,r.q,c,up,axis,side);return texture?.fit?texture.fit(p,r.q,c,up):p};
- function emit(vertices,col){if(texture?.clip)vertices=texture.clip(vertices);if(vertices.length<3)return;face(vertices,col,3,3,{smooth:true,airframePart:tag,...(texture?{texKey:texture.key,uvs:vertices.map(texture.uv)}:{})})}
+ function emit(vertices,col){if(texture?.clip)vertices=texture.clip(vertices);if(vertices.length<3)return;
+  if(axis===1){
+   const [a,b,c]=vertices,normalZ=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+   const centerZ=vertices.reduce((v,p)=>v+p[2],0)/vertices.length;
+   if(normalZ*centerZ<0)vertices.reverse();
+  }
+  face(vertices,col,3,3,{smooth:true,airframePart:tag,...(texture?{texKey:texture.key,uvs:vertices.map(texture.uv)}:{})})}
  for(let i=1;i<profile.length;i++)for(const upper of [true,false]){
   const A=profile[i-1],B=profile[i],active=cutoff.continuous?((A.q+B.q)/2>=cutoff.start&&(A.q+B.q)/2<=cutoff.end):true,ca=active?clamp(cutoff(cutoff.continuous?A.q:(A.q+B.q)/2),0,1):1,cb=active?clamp(cutoff(cutoff.continuous?B.q:(A.q+B.q)/2),0,1):1;
   for(let j=1;j<ff.length;j++){

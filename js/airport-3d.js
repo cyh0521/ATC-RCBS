@@ -181,8 +181,10 @@ function render(){
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p[0],p[1],rad,0,Math.PI*2);ctx.fill();
   };
   if(!drawLitScene)for(const lamp of fieldLights){
+   const gain=fieldLightGain(lamp,game.time);
+   if(!gain)continue;
    const c=sy>0?lamp.b:lamp.a;
-   if(c)ptHalo(lamp.x,lamp.y,lamp.z,3,[(c>>16),(c>>8)&255,c&255].join(','),.9);
+   if(c)ptHalo(lamp.x,lamp.y,lamp.z,3*Math.sqrt(gain),[(c>>16),(c>>8)&255,c&255].join(','),.9);
   }
   if(Math.sin(game.time*4)>.2){
    if(true){
