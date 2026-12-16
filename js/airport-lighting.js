@@ -5,13 +5,26 @@
 const B738_CI_CABIN={"nose":215,"tail":2018,"doors":[460.5,1756],"exits":[1023.5,1070.5],"windows":[540,564,589,613.5,637.5,661.5,687,714,740.5,767.5,796.5,821,846.5,874.5,900.5,951.5,975.5,999.5,1023.5,1070.5,1099,1127.5,1152.5,1178.5,1204.5,1228.5,1253.5,1278.5,1304.5,1330,1356,1382,1408,1436.5,1462,1486.5,1510.5,1534.5,1559.5,1584,1608.5,1632.5,1657],"inferred":[1330,1356,1382,1408],"glassWidth":10.5,"glassHeight":23,"windowCa":0.24};
 function createAirportRenderer(surface) {
  if (typeof THREE === 'undefined') return null;
+ const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+ function makeCanvasTex(cv, maxW = 1024) {
+  let target = cv;
+  if (isMobile && cv.width > maxW) {
+   const sc = maxW / cv.width;
+   target = document.createElement('canvas');
+   target.width = Math.max(1, Math.round(cv.width * sc));
+   target.height = Math.max(1, Math.round(cv.height * sc));
+   target.getContext('2d').drawImage(cv, 0, 0, target.width, target.height);
+   cv.width = 0; cv.height = 0;
+  }
+  return new THREE.CanvasTexture(target);
+ }
  let renderer;
  try {
-  renderer = new THREE.WebGLRenderer({ canvas: surface, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas: surface, antialias: !isMobile, alpha: true, powerPreference: 'high-performance' });
  } catch (e) {
   return null;
  }
- renderer.shadowMap.enabled = true;
+ renderer.shadowMap.enabled = !isMobile;
  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
  renderer.outputEncoding = THREE.sRGBEncoding;
  renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -164,8 +177,8 @@ function createAirportRenderer(surface) {
  const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.15);
  sunLight.position.set(initSunDir[0] * SUN_DIST, initSunDir[1] * SUN_DIST, initSunDir[2] * SUN_DIST);
 
- sunLight.castShadow = true;
- const shadowSize = Math.min(2048, renderer.capabilities.maxTextureSize || 2048);
+ sunLight.castShadow = !isMobile;
+ const shadowSize = isMobile ? 1024 : Math.min(2048, renderer.capabilities.maxTextureSize || 2048);
  sunLight.shadow.mapSize.width = shadowSize;
  sunLight.shadow.mapSize.height = shadowSize;
  // Leave enough depth tolerance for the PCF taps at low sun angles.
@@ -498,18 +511,20 @@ function createAirportRenderer(surface) {
  let vergeMask;
  function buildVergeMask(groups){
   const sheet=document.createElement('canvas');
-  sheet.width=4096;sheet.height=1024;
+  const mScale=isMobile?1:2;
+  sheet.width=2048*mScale;sheet.height=512*mScale;
   const c=sheet.getContext('2d');
   c.fillStyle=c.strokeStyle='#fff';c.lineWidth=1;
   for(const group of groups)for(const face of group.mesh||[]){
    if(face.material!==13)continue;
    c.beginPath();
-   for(const [x,,z] of face.vertices)c.lineTo(2*(x/siteScale+836),2*(z/siteScale+310.5));
+   for(const [x,,z] of face.vertices)c.lineTo(mScale*(x/siteScale+836),mScale*(z/siteScale+310.5));
    c.closePath();c.fill();c.stroke();
   }
   const soft=sheet.cloneNode();
   const ctx=soft.getContext('2d');
-  ctx.filter='blur(3px)';ctx.drawImage(sheet,0,0);
+  ctx.filter='blur('+(isMobile?2:3)+'px)';ctx.drawImage(sheet,0,0);
+  sheet.width=0;sheet.height=0;
   const mask=new THREE.CanvasTexture(soft);
   mask.flipY=false;
   return mask;
@@ -791,7 +806,7 @@ function createAirportRenderer(surface) {
     g.strokeStyle='#aeb5b4';g.lineWidth=1.2*sx;for(const [t,w,top,bottom]of [[.159,102,.432,.199],[.743,62,.445,.197],[.216,38,.404,.267]]){g.beginPath();g.roundRect(X(T(t))-w*sx/2,Y(top),w*sx,Y(bottom)-Y(top),9*sx);g.stroke();}
     g.restore();
    }
-   const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
+   const tex=makeCanvasTex(cv,1024);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=isMobile?1:8;
    const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.65,metalness:.02,side:THREE.DoubleSide});liveryMats.set(texKey,mat);return mat;
   }
   if(livery==='uni'&&acType==='atr'&&tailSide?.startsWith('engine-')){
@@ -800,7 +815,7 @@ function createAirportRenderer(surface) {
    g.font='italic 900 140px Arial';g.fillText('ATR',cx,465,440);
    g.font='900 165px Arial';g.fillText('600',cx,620,390);
    g.font='bold 55px Arial';g.fillText('72',cx+225,470);
-   const tex=new THREE.CanvasTexture(cv);if(THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;else tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
+   const tex=makeCanvasTex(cv,1024);if(THREE.SRGBColorSpace)tex.colorSpace=THREE.SRGBColorSpace;else tex.encoding=THREE.sRGBEncoding;tex.anisotropy=isMobile?1:8;
    const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.65,metalness:.02,side:THREE.DoubleSide});liveryMats.set(texKey,mat);return mat;
   }
   // Top half (y: 0..512): Fuselage Port (0..256) & Starboard (256..512).
@@ -1194,15 +1209,16 @@ function createAirportRenderer(surface) {
   g.restore();
   }
   g.restore();
-  const tex = new THREE.CanvasTexture(cv);
+  const baseW = cv.width, baseH = cv.height;
+  const tex = makeCanvasTex(cv, 1024);
   if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
   else if(paint||(livery==='uni'&&acType==='atr')||livery==='mandarin-ci'||(livery==='mandarin'&&acType==='b738'))tex.encoding=THREE.sRGBEncoding;
-  tex.anisotropy = 8;
+  tex.anisotropy = isMobile ? 1 : 8;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.02, side: THREE.DoubleSide });
   // Backlight the tail artwork in night scenes. The mask follows the same
   // paint-canvas transform as the logo and stays dark during daytime.
   if(tailSide==='right'||tailSide==='left'){
-   const mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+   const mask=document.createElement('canvas');mask.width=baseW;mask.height=baseH;
    const m=mask.getContext('2d');m.fillStyle='#000';m.fillRect(0,0,mask.width,mask.height);
    const v=livery==='fat'?.40:.53,e=edgeAt(v);
    const cx=(e.le+(e.te-e.le)*(livery==='eva'?.37:.53))*2048,cy=1024-v*512;
@@ -1210,10 +1226,10 @@ function createAirportRenderer(surface) {
    const w=h*(art.w/art.h)*4*(layout?layout.spanY/layout.spanX:1);
    m.save();m.translate(cx+(tailSide==='right'?w/2:-w/2),cy-h/2);m.scale((tailSide==='right'?-w:w)/art.w,h/art.h);
    for(const [x,y,width,height]of art.runs){m.fillStyle='#fff';m.fillRect(x,y,width,height+.2);}
-   m.restore();mat.emissiveMap=new THREE.CanvasTexture(mask);mat.emissive.setHex(0xffe6ad);mat.emissiveIntensity=0;b738NightMaterials.push(mat);
+   m.restore();mat.emissiveMap=makeCanvasTex(mask,1024);mat.emissive.setHex(0xffe6ad);mat.emissiveIntensity=0;b738NightMaterials.push(mat);
   }
   if(acType==='b738'&&(livery==='mandarin'||livery==='mandarin-ci')&&!tailSide){
-   const mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+   const mask=document.createElement('canvas');mask.width=baseW;mask.height=baseH;
    const m=mask.getContext('2d');m.fillStyle='#000';m.fillRect(0,0,mask.width,mask.height);
    const layout=B738_CI_CABIN;m.fillStyle='#fff';
    for(const port of [true,false])for(const c of layout.windows){
@@ -1221,10 +1237,10 @@ function createAirportRenderer(surface) {
     const x=(port?.5-u:u+.5)*2048,y=(port?0:256)+128*(1-layout.windowCa);
     m.beginPath();m.roundRect(x-layout.glassWidth/2,y-layout.glassHeight/2,layout.glassWidth,layout.glassHeight,3.3);m.fill();
    }
-   mat.emissiveMap=new THREE.CanvasTexture(mask);mat.emissive.setHex(0xffdab0);mat.emissiveIntensity=0;b738NightMaterials.push(mat);
+   mat.emissiveMap=makeCanvasTex(mask,1024);mat.emissive.setHex(0xffdab0);mat.emissiveIntensity=0;b738NightMaterials.push(mat);
   }
   if(acType==='md82'&&!tailSide){
-   const mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+   const mask=document.createElement('canvas');mask.width=baseW;mask.height=baseH;
    const m=mask.getContext('2d');m.fillStyle='#000';m.fillRect(0,0,mask.width,mask.height);m.fillStyle='#fff';
    for(const port of [true,false]){
     const px=u=>(port?.5-u:u+.5)*2048,wy=(port?0:256)+128*(1-.42);
@@ -1236,17 +1252,17 @@ function createAirportRenderer(surface) {
     }
     pane(-.045);pane(-.010);
    }
-   mat.emissiveMap=new THREE.CanvasTexture(mask);mat.emissive.setHex(0xffdab0);mat.emissiveIntensity=0;b738NightMaterials.push(mat);
+   mat.emissiveMap=makeCanvasTex(mask,1024);mat.emissive.setHex(0xffdab0);mat.emissiveIntensity=0;b738NightMaterials.push(mat);
   }
   if(acType==='a321'&&tailSide==='cabinV2'){
-   const mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+   const mask=document.createElement('canvas');mask.width=baseW;mask.height=baseH;
    const m=mask.getContext('2d');m.fillStyle='#000';m.fillRect(0,0,mask.width,mask.height);
    m.scale(mask.width/2048,mask.height/1024);
    for(const port of [true,false]){
     const px=u=>(port?.5-u:u+.5)*2048;
     drawA321V2Cabin(m,px,port?0:256,port,false,true);
    }
-   mat.emissiveMap=new THREE.CanvasTexture(mask);mat.emissive.setHex(0xffdab0);mat.emissiveIntensity=0;
+   mat.emissiveMap=makeCanvasTex(mask,1024);mat.emissive.setHex(0xffdab0);mat.emissiveIntensity=0;
    b738NightMaterials.push(mat);
   }
   liveryMats.set(texKey, mat);
@@ -1676,9 +1692,10 @@ function createAirportRenderer(surface) {
   const realNow = performance.now() * 0.001;
   const dt = paused || lastDrawTime === null ? 0 : Math.max(0, Math.min(0.06, realNow - lastDrawTime));
   lastDrawTime = realNow;
-  if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+  const useDpr = isMobile ? Math.min(dpr, 1.25) : dpr;
+  if (renderer.getPixelRatio() !== useDpr) renderer.setPixelRatio(useDpr);
   const cw = Math.round(w), ch = Math.round(h);
-  if (surface.width !== Math.round(cw * dpr) || surface.height !== Math.round(ch * dpr)) {
+  if (surface.width !== Math.round(cw * useDpr) || surface.height !== Math.round(ch * useDpr)) {
    renderer.setSize(cw, ch, false);
   }
   uniforms.time.value = time;

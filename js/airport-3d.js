@@ -54,7 +54,8 @@ function setView(mode){
 }
 function render(){
  if(typeof GameGeometryInitialized!=='undefined'&&!GameGeometryInitialized)return;
- const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);
+ const isMobileDevice=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,isMobileDevice?1.25:2);
  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);if(!drawLitScene){ctx.fillStyle='#aec7bd';ctx.fillRect(0,0,w,h)}
  updateConsole();
