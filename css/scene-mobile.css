@@ -1,0 +1,132 @@
+:root {--selected-bg: #f2c75c; --selected-border: #ffe398; --selected-text: #111}
+.clock-wind, .strip-rosters {display: contents}
+.mobile-controls, .pause-icon {display: none}
+
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 600px),
+       (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+ .hud-layer {
+  --hud-top: max(6px, env(safe-area-inset-top));
+  --hud-left: max(6px, env(safe-area-inset-left));
+  --hud-right: max(6px, env(safe-area-inset-right));
+  --hud-bottom: max(6px, env(safe-area-inset-bottom));
+  --side-width: clamp(210px, 32vw, 278px);
+  --comms-width: clamp(232px, 35vw, 300px);
+  inset: var(--hud-top) var(--hud-right) var(--hud-bottom) var(--hud-left);
+  overflow: visible;
+ }
+ .hud-top {display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: stretch; flex: 1; min-height: 0}
+ .hud-left, .hud-right {grid-area: 1 / 1}
+ .hud-left {
+  position: relative;
+  flex: 0 1 auto;
+  gap: 8px;
+  width: 100%;
+  min-height: 0;
+ }
+ .hud-right {order: 0; justify-self: end; align-self: start; width: calc(100% - var(--side-width) - 8px); align-items: flex-end; z-index: 40}
+ .hud-layer .topbar {width: fit-content; max-width: 100%; justify-content: flex-end; padding: 4px 6px; gap: 3px}
+ .topbar .clock-wind {display: flex; align-items: center; gap: 10px; height: 26px}
+ .topbar #clock, .topbar .wind {line-height: 1}
+ .hud-right .atis-bar {width: min(280px, 100%)}
+ .topbar .sep, .topbar .bar-lbl, .topbar .wind svg {display: none}
+ .topbar .tools {gap: 3px}
+ .topbar .tools button, .topbar .tools select {padding-inline: 6px}
+ .topbar button, .topbar select {height: 26px; min-height: 26px}
+ .topbar .icon-btn {min-width: 26px}
+ .topbar #views, .topbar #rate, .topbar #atis-btn {display: none}
+ .score-pill, .score-toast, .stat-box:has(#res-score) {display: none}
+ .topbar .status.rwy-open {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  box-shadow: none;
+ }
+ .mobile-controls {display: flex; align-items: center; gap: 3px}
+ .mobile-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 5px;
+  border-radius: 5px;
+ }
+ .mobile-controls svg {width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7}
+ .mobile-camera {position: relative; border: 1px solid #466961; border-radius: 5px; background: #14282e; color: #dbf2ec}
+ .topbar button:active:not(:disabled),
+ .topbar button:focus-visible,
+ .mobile-controls button[aria-expanded="true"],
+ #mobile-rate.active,
+ .mobile-camera:active,
+ .mobile-camera:focus-within,
+ #pause.paused,
+ body:has(#tools-modal.show) .topbar #tools-btn {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+ }
+ .mobile-camera select {position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer}
+ #pause {width: 26px; padding: 0}
+ #pause-label, .pause-play, #pause.paused .pause-bars {display: none}
+ .pause-icon {display: block; width: 16px; height: 16px; fill: currentColor}
+ #pause.paused .pause-play {display: block}
+ .radar-panel {
+  position: absolute;
+  top: 76px;
+  right: 0;
+  z-index: 35;
+  display: none;
+  width: min(100%, 298px);
+  background: #122a32;
+ }
+ .radar-panel.mobile-open {display: flex}
+ .radar-panel.mobile-open #radar-view {display: block; border-radius: inherit}
+ .radar-panel .radar-head {display: none}
+ .radar-tip {left: auto; right: 6px}
+ #radar-view {height: clamp(136px, 52dvh, 262px)}
+ .strip-dock {display: flex; flex-direction: column; width: var(--side-width); max-height: 100%; min-height: 0}
+ .strip-rosters {display: grid; gap: 6px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; touch-action: pan-y}
+ .strip {height: auto; min-height: 31px; grid-template-columns: minmax(0, 1.12fr) max-content minmax(0, 1fr)}
+ .efsts-cell {padding: 2px 4px 3px}
+ .strip-id, .strip-city, .efsts-fix-main, .strip-phase {font-size: 10px}
+ .strip-model, .strip-route, .efsts-fix-time, .strip-seat {font-size: 9px}
+ .efsts-stat-top {flex-direction: column; align-items: flex-start}
+ .strip-phase {white-space: normal; overflow-wrap: anywhere}
+ .efsts-id-row, .strip-route {flex-wrap: wrap; gap: 2px 4px}
+ .strip-route {overflow: visible}
+ .dock-col {width: var(--comms-width); gap: 3px; padding-bottom: 25.5px}
+ .ch-row, .mq-track, .ch {height: 19px}
+ .mq-text {font-size: 11px}
+
+ .strip-dock .action-list:not(:empty):not(.outside-roster) {
+  position: absolute;
+  left: calc(100% + 12px);
+  z-index: 36;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(280px, calc(100vw - var(--side-width) - var(--hud-left) - var(--hud-right) - 12px));
+  margin: 0;
+  gap: 5px;
+  transition: none;
+ }
+ .strip-dock .action-list.outside-roster {display: none}
+ .strip-dock .action-list::before,
+ .strip-dock .action-list::after {display: block}
+ .strip-dock .action-list button {
+  height: var(--strip-action-height, 31px);
+  padding: 0 12px;
+  font-size: 11px;
+ }
+ .strip-dock .action-list button.act-hold {padding: 0 14px; font-size: 17px}
+ #briefing-modal {padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left)); overflow-y: auto; align-items: safe center}
+}
+
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+ .hud-layer {--side-width: clamp(150px, 49vw, 232px)}
+ .hud-top {grid-template-rows: auto minmax(0, 1fr); row-gap: 6px}
+ .hud-right {width: 100%}
+ .hud-left {grid-area: 2 / 1}
+ .dock-col {width: 100%}
+ .radar-panel {top: 8px}
+ #radar-view {height: clamp(162px, 42dvh, 332px)}
+}

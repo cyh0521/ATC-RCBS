@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模型檢視室</title><link rel="stylesheet" href="hangar.css"></head>
+<body><header class="viewer-header"><div class="viewer-brand"><img class="brand-mark" src="../assets/ui/atr-chibi-cute-k.png" alt="" width="110" height="76"><div><div class="airport-ident"><span class="ident-light" aria-hidden="true"></span>RCBS ／ KINMEN AIRPORT</div><h1 class="viewer-title">模型檢視室<span>MODEL VIEWER</span></h1></div></div><nav class="modes"><a href="index.html">航機</a><a aria-current="page" href="terminal.html">場景</a><a href="crew.html">地勤</a></nav><a class="back-link" href="../index.html">← 返回首頁</a></header>
+<main><section class="stage"><canvas id="building" aria-label="金門航空站機坪側模型"></canvas><div id="error" hidden>請開啟 WebGL 與硬體加速後重新載入。</div></section>
+<aside><section class="control-group"><h2>金門航空站</h2><p>RCBS　／　航廈外觀研究</p>
+<div id="angles" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
+<div class="row"><button id="minus">−</button><button id="home">全景</button><button id="plus">＋</button></div>
+<p>拖曳旋轉 · 滾輪縮放 · 右鍵拖曳平移</p></section>
+<section class="control-group"><h2>機坪配置</h2><p>1、2 號　收折式空橋<br>3–6 號　玻璃登機廊道</p><p>依實拍照片估算建築比例，機位與標線為示意。</p></section></aside></main>
+<script src="../vendor/three.min.js"></script><script src="exterior.js?v=roof-sign2"></script><script src="terminal.js?v=apron9"></script></body></html>

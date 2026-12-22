@@ -1,0 +1,41 @@
+/* Opening-screen palette, scoped to the loading and briefing UI. */
+#briefing-modal{background:transparent;backdrop-filter:blur(5px);padding:24px}
+#briefing-modal .modal-card{position:relative;width:min(940px,100%);max-height:none;overflow:visible;padding:30px 36px;gap:20px;background:#15333e;border:1px solid #3d5c65;border-top:4px solid #e9c775;border-radius:12px;box-shadow:none;color:#edf4f1}
+#briefing-modal .modal-head{border-bottom:1px solid #3d5c65;padding-bottom:18px;gap:16px}
+#briefing-modal .modal-head h2{color:#edf4f1;font-size:26px;line-height:1.4}
+#briefing-modal .modal-badge{color:#e9c775;background:#25434d;border:1px solid #64766c;font-size:10px;letter-spacing:1px;white-space:nowrap}
+#briefing-modal .stat-box{background:#1c3e49;border:1px solid #3d5c65;padding:12px 16px;border-radius:5px;gap:5px}
+#briefing-modal .stat-box span{color:#bbcfce;font-size:11px}
+#briefing-modal .stat-box strong{color:#edf4f1;font-size:15px}
+#briefing-modal .mission-intro{background:transparent;border:0;border-radius:0;padding:0}
+#briefing-modal .mission-intro p{color:#bbcfce;font-size:14px;line-height:1.9}
+#briefing-modal .brief-notes{gap:30px;margin-top:20px;padding-top:20px;border-top:1px solid #3d5c65}
+#briefing-modal .brief-notes h3{font-size:13px;color:#e9c775;letter-spacing:2px;margin-bottom:10px}
+#briefing-modal .brief-notes h3:before{content:'◆';font-size:8px;margin-right:8px;vertical-align:middle}
+#briefing-modal .brief-notes p{font-size:13px;line-height:1.85}
+#briefing-modal .modal-actions{justify-content:space-between;align-items:center;border-top:1px solid #3d5c65;padding-top:20px;margin:0;gap:16px}
+.brief-kicker{font:600 10px Consolas,monospace;letter-spacing:3px;color:#c1d2ce;margin:0 0 8px}
+.brief-back{color:#bbcfce;text-decoration:none;font-size:12px;padding:10px 0}.brief-back:hover{color:#e9c775}
+#briefing-modal .btn-primary{min-width:180px;padding:13px 24px;background:#e9c775;color:#122f39;border:1px solid #e9c775;box-shadow:none;border-radius:5px;font-size:15px;letter-spacing:2px}
+#briefing-modal .btn-primary:hover{background:#f3d995}
+#briefing-modal :focus-visible{outline:3px solid #f3d995;outline-offset:4px}
+@media(max-height:780px) and (min-width:701px){#briefing-modal .modal-card{padding:20px 28px;gap:14px}#briefing-modal .modal-head{padding-bottom:12px}#briefing-modal .brief-notes{margin-top:14px;padding-top:14px}#briefing-modal .modal-actions{padding-top:14px}#briefing-modal .mission-intro p{font-size:13px;line-height:1.7}}
+@media(max-width:700px){#briefing-modal{padding:14px;overflow-y:auto;align-items:safe center}#briefing-modal .modal-card{padding:20px;gap:14px}#briefing-modal .modal-head{align-items:flex-start}#briefing-modal .modal-head h2{font-size:21px}#briefing-modal .modal-badge{display:none}#briefing-modal .mission-intro p{font-size:12px;line-height:1.7}#briefing-modal .brief-notes{gap:16px;margin-top:14px;padding-top:14px}#briefing-modal .brief-notes p{font-size:12px}#briefing-modal .modal-actions{padding-top:14px}#briefing-modal .btn-primary{min-width:140px}#briefing-modal .stat-box strong{font-size:12px}}
+
+/* A real in-game capture anchors the loading screen to the playable world. */
+#loading-screen{isolation:isolate;align-items:flex-start;padding:clamp(28px,7vw,120px);gap:18px;background:#183e49 url('../assets/ui/loading-runway-aircraft.jpg') center/cover no-repeat;color:#edf4f1}
+#loading-screen:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(8,29,38,.94),rgba(8,29,38,.72) 38%,rgba(8,29,38,.12) 85%)}
+#loading-screen .ld-ring{border-color:#64766c;border-top-color:#e9c775;width:38px;height:38px}
+#loading-screen .ld-kicker{font:600 11px/1.5 system-ui;letter-spacing:3px;color:#c1d2ce}
+#loading-screen .ld-title{font:900 clamp(32px,4.6vw,72px)/1.03 Arial,sans-serif;letter-spacing:-1px;color:#edf4f1;max-width:650px;margin:0}
+#loading-screen .ld-title span{display:block;color:#e9c775;margin-bottom:6px}
+#loading-screen .ld-caption{font:700 15px/1.8 system-ui;color:#d1dfdb;margin:2px 0 16px;letter-spacing:2px}
+#loading-screen .ld-sub{color:#bbcfce;font-size:12px;line-height:1.7;max-width:100%;overflow-wrap:anywhere}
+#loading-screen .ld-bar{width:min(420px,100%);height:5px;background:#294953;border:0;border-radius:3px}
+#loading-screen .ld-fill{background:#e9c775}
+#briefing-modal .brief-back:hover{color:#e9c775}
+#briefing-modal .btn-primary:active{background:#d6b35f}
+@media(max-width:700px){#loading-screen{background-position:60% center}#loading-screen .ld-caption{font-size:13px;letter-spacing:1px}}
+@media(prefers-reduced-motion:reduce){#loading-screen,#loading-screen .ld-fill{transition:none}#loading-screen .ld-ring{animation:none}}
+
+

@@ -1,0 +1,4 @@
+/* Add a catalog entry and missions/<id>.js to publish another scene on static hosting. */
+window.ATC_MISSION_CATALOG = [
+ {id:'introductory',image:'assets/missions/introductory.jpg'}
+];

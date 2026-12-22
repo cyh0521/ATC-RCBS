@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GO! KINMEN TOWER</title>
+<link rel="stylesheet" href="css/mission-menu.css"><link rel="stylesheet" href="css/start-screen.css">
+<script defer src="js/fleet-variants.js?v=atr-v2-1"></script><script defer src="js/fleet-paints.js?v=custom-2"></script><script defer src="js/mission-format.js?v=custom-2"></script>
+<script defer src="js/mission-catalog.js"></script>
+<script defer src="js/quality.js?v=compact1"></script><script defer src="js/mission-menu.js?v=quality1"></script><script defer src="js/start-screen.js"></script>
+</head>
+<body class="mission-menu">
+<a href="viewer/index.html" style="position:fixed;right:102px;top:16px;z-index:20;color:white">模型檢視室</a><a href="mission-editor.html" style="position:fixed;right:16px;top:16px;z-index:20;color:white">任務編輯</a><main class="start-screen" aria-labelledby="game-title">
+ <div class="scene-shade" aria-hidden="true"></div>
+ <header class="airport-ident"><span class="ident-light"></span> RCBS <span>／</span> KINMEN AIRPORT</header>
+ <section class="start-content">
+  <p class="start-eyebrow">YOUR SHIFT STARTS HERE</p>
+  <h1 id="game-title"><span class="go-word">GO!</span><span>KINMEN</span><span>TOWER<span class="title-dot">.</span></span></h1>
+  <p class="start-caption">金門空域的安全，由你來守護！</p>
+  <nav class="start-actions" aria-label="遊戲主選單">
+   <button id="choose-mission" class="start-primary"><span><small>START YOUR SHIFT</small>選擇任務</span><span aria-hidden="true">↗</span></button>
+   <button id="show-tutorial" class="start-secondary"><span><small>HOW TO PLAY</small>遊戲教學</span><span aria-hidden="true">＋</span></button>
+  </nav>
+ </section>
+ <footer class="start-footer"><span>AIR TRAFFIC CONTROL SIMULATOR</span></footer>
+</main>
+<dialog id="tutorial-dialog" class="tutorial-dialog" aria-labelledby="tutorial-title">
+ <button class="dialog-close" id="close-tutorial" aria-label="關閉遊戲教學">×</button>
+ <p class="start-eyebrow">BEFORE YOUR FIRST SHIFT</p><h2 id="tutorial-title">遊戲教學</h2>
+ <ol class="tutorial-steps">
+  <li><h3>先讀任務簡報</h3><p>進入任務後，先確認任務目標、天氣、風向風速與使用跑道。</p></li>
+  <li><h3>選取航機，掌握動態</h3><p>點選雷達上的航機，查看航班狀態與管制席位；需要時可暫停模擬，整理目前的交通狀況。</p></li>
+  <li><h3>確認狀況，再下指令</h3><p>依航機狀態選擇可用指令。核發起飛或落地許可前，先確認跑道占用與航班間隔。</p></li>
+  <li><h3>留意通話與席位交接</h3><p>追蹤機組回覆與航班進度，完成地面、塔臺與近場席位之間的交接。</p></li>
+ </ol>
+ <button id="tutorial-missions" class="tutorial-start">了解，選擇任務 ↗</button>
+</dialog>
+<dialog id="mission-dialog" class="mission-dialog" aria-labelledby="mission-menu-title">
+<main class="menu-shell"><button id="close-missions" class="dialog-close" aria-label="返回啟始頁">×</button>
+<header class="menu-header">
+ <div class="brand-mark" aria-hidden="true"><img src="assets/ui/atr-chibi-cute-k.png" alt="" width="200" height="140"></div>
+ <div class="menu-heading"><h1 id="mission-menu-title" tabindex="-1" autofocus>選擇任務<span>MISSION SELECT</span></h1></div>
+ <select id="scene-mode" aria-label="場景畫質" style="margin-left:auto;background:#132d38;color:#e2f4ee;border:1px solid #638881;border-radius:6px;padding:7px;max-width:36%"><option value="scene.html">經典場景</option><option value="scene-v2.html">擬真 · 極致</option></select>
+</header>
+<p id="menu-message" class="menu-message" role="status" aria-live="polite">讀取任務資料…</p>
+<section class="mission-grid" id="mission-grid" aria-label="遊戲任務"></section>
+<nav class="menu-pagination" id="menu-pagination" aria-label="任務分頁" hidden>
+ <button id="page-prev" class="page-arrow" aria-label="上一頁">←</button>
+ <div class="route-pagination"><div id="page-buttons" class="page-buttons"></div></div>
+ <button id="page-next" class="page-arrow" aria-label="下一頁">→</button>
+</nav>
+<noscript>請啟用 JavaScript 以選擇任務。</noscript>
+</main>
+<div id="mission-detail-overlay" class="mission-detail-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="detail-title">
+ <div class="mission-detail-card">
+  <button id="close-mission-detail" class="dialog-close" type="button" aria-label="關閉任務說明">×</button>
+  <div id="detail-cover" class="mission-cover"></div>
+  <div class="mission-detail-body">
+   <h2 id="detail-title" class="mission-title"></h2>
+   <p id="detail-description" class="mission-detail-description"></p>
+  </div>
+  <div id="detail-bottom" class="card-bottom"></div>
+ </div>
+</div>
+</dialog>
+</body></html>
+
+
+

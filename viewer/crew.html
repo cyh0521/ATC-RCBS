@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模型檢視室</title><link rel="stylesheet" href="hangar.css?v=crew-buttons"></head>
+<body><header class="viewer-header"><div class="viewer-brand"><img class="brand-mark" src="../assets/ui/atr-chibi-cute-k.png" alt="" width="110" height="76"><div><div class="airport-ident"><span class="ident-light" aria-hidden="true"></span>RCBS ／ KINMEN AIRPORT</div><h1 class="viewer-title">模型檢視室<span>MODEL VIEWER</span></h1></div></div><nav class="modes"><a href="index.html">航機</a><a href="terminal.html">場景</a><a aria-current="page" href="crew.html">地勤</a></nav><a class="back-link" href="../index.html">← 返回首頁</a></header>
+<main>
+<section class="stage"><canvas id="building" aria-label="地勤 3D 模型"></canvas><div id="error" hidden>請開啟 WebGL 與硬體加速後重新載入。</div></section>
+<aside><section class="control-group">
+<h2>地勤模型</h2>
+<label>元件<select id="crew-model">
+<option value="tug">牽引車與駕駛員</option>
+<option value="guide">機坪引導員</option>
+</select></label>
+<div class="crew-options" role="group" aria-label="動作" id="crew-action"></div>
+<div class="row"><button id="crew-play" type="button">暫停</button><button id="crew-reset" type="button">重設視角</button></div>
+<p>拖曳旋轉 · 滾輪縮放</p>
+</section></aside>
+</main>
+<script src="../vendor/three.min.js"></script>
+<script src="../js/tug-model.js?v=rig1"></script>
+<script src="../js/marshaller-model.js?v=rig1"></script>
+<script src="../js/pushback.js?v=crew-view1"></script>
+<script src="../js/marshaller.js?v=crew-view1"></script>
+<script src="crew.js?v=model-select"></script>
+</body></html>

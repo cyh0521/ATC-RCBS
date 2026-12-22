@@ -1,0 +1,19 @@
+#quality-dialog{color:#e5f4f2;background:#0f2228;border:1px solid #476669;border-radius:16px;padding:0;width:min(530px,94vw);max-height:92dvh;box-shadow:0 20px 80px #020d13aa}
+#quality-dialog::backdrop{background:#051216bf;backdrop-filter:blur(4px)}
+#quality-form{display:flex;flex-direction:column;max-height:90dvh;font:14px/1.5 "Microsoft JhengHei",system-ui,sans-serif}
+#quality-form header,#quality-form footer,#quality-form label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#quality-form header,#quality-form footer{padding:14px 20px;background:#142d33}
+#quality-form header small{color:#86cfb6;letter-spacing:2px;font:11px monospace}
+#quality-form h2{font-size:21px;margin:1px 0}
+#quality-cancel{font-size:22px;line-height:1;padding:6px 10px}
+#quality-form .quality-body{overflow:auto;padding:12px 20px;overscroll-behavior:contain}
+#quality-form label{padding:6px 0}
+#quality-fields label{border-top:1px solid #284147}
+#quality-form select{width:49%;font-size:13px;color:#e6f6f0;background:#1b363e;min-height:33px}
+#quality-form .quality-preset{font-weight:700;color:#99e4c6}
+#quality-form p{color:#a9c4c7;font-size:12px;margin:5px 0 12px}
+#quality-form button:focus-visible,#quality-form select:focus-visible{outline:2px solid #87efc6}
+#quality-form footer button{min-height:36px}
+#quality-form .btn-primary{background:#92e1be;color:#082725;font-weight:700}
+#quality-open{color:#a5f2ce}
+@media(max-height:500px){#quality-form header,#quality-form footer{padding:6px 14px}#quality-form header small{display:none}}
