@@ -467,7 +467,7 @@ class AirportSession {
      out.push(['missed','重飛']);
     }break;
    case 'air':if(s==='APP'){
-    out.push(['release','CUBON 1A 離場']);
+    out.push(['release','離場指示']);
     if(f.maxAltFt===3000)out.push(['climb6000','升至 6000 呎']);
     else out.push(['climb3000','限高 3000 呎']);
    }break;

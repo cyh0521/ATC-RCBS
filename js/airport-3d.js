@@ -438,7 +438,7 @@ function render(){
   if(subjectAirborne&&h0.i!==game.selected)continue;
   if(subjectGround&&f.position[2]*sceneFeet>=50)continue;
   const sel=h0.i===game.selected;
-  const isDep=f.id==='AE102'||f.id==='B7306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(f.phase);
+  const isDep=isDepFlight(f);
   const urgent=typeof isUrgent==='function'&&isUrgent(f);
   const talking=f.busy>game.time;
   const altFt=Math.round(f.position[2]*sceneFeet/100)*100;
@@ -452,22 +452,22 @@ function render(){
   const subW=subText?ctx.measureText(subText).width+8:0;
   const badgeW=(urgent||talking)?24:10;
   const bw=12+idW+subW+badgeW,bh=21;
-  const bx=portraitSceneLayout.matches?8:clamp(lx-bw/2,6,w-bw-6);
-  let by=portraitSceneLayout.matches?8:ly-bh;
+  const bx=clamp(lx-bw/2+(portraitSceneLayout.matches?26:0),6,w-bw-6);
+  let by=ly-bh;
   if(by<6){
    const below=h0.y+Math.max(24,Math.min(48,scale*1.7));
    by=below+bh<=h-6?below:6;
   }
   const anchorY=by+bh<h0.y?by+bh:by;
-  ctx.strokeStyle=sel?'#ffd891':urgent?'#f0b965':'rgba(129,201,180,0.45)';
+  ctx.strokeStyle=isDep?'#4af1c6':'#ffb52e';
   ctx.lineWidth=1;
-  if(!portraitSceneLayout.matches){
+  {
    ctx.beginPath();ctx.moveTo(h0.x,h0.y+(by+bh<h0.y?-10:10));ctx.lineTo(bx+bw/2,anchorY);ctx.stroke();
   }
   ctx.fillStyle=sel?'rgba(24,48,50,0.92)':'rgba(13,26,30,0.84)';
   ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.fill();
-  ctx.fillStyle=isDep?'#38bdf8':'#f59e0b';
-  ctx.fillRect(bx,by,6,bh);
+  ctx.fillStyle=isDep?'#4af1c6':'#ffb52e';
+  ctx.fillRect(bx,by,3,bh);
   ctx.fillStyle=sel?'#ffd891':'#eef7f4';
   ctx.font='bold 11px Consolas,monospace';ctx.textAlign='left';
   ctx.fillText(f.id,bx+12,by+14);

@@ -4,40 +4,73 @@ const uiCache=new Map(),radarTagOffset=new Map();
 let soundOn=true,atcLang='zh',audioCtx=null,lastEventCount=0,lastMarqueeIdx=0,lastScoreCount=0,lastAlertMsg='',resultShown=false,previewRoute=null,savedViewBeforeHold=null,wasPausedBeforeTools=false;
 const marqueeQueue={TWR:[],GND:[],APP:[]},marqueePlaying={TWR:false,GND:false,APP:false},marqueeHideTimer={TWR:null,GND:null,APP:null};
 let atisBarTimer=null,pendingPortraitTaxi=null,portraitActionsFlight=null;
-const persistentMessages={ATIS:'',TWR:'',GND:'',APP:''};
+const persistentMessages={TWR:'',GND:'',APP:''};
 const portraitSceneLayout=matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)');
+function scrollPortraitMessage(el,text){
+ const width=el.parentElement.clientWidth;
+ const signature=text+'|'+width;
+ if(el.dataset.portraitMarquee===signature&&el.textContent===text)return;
+ el.getAnimations().forEach(animation=>animation.cancel());
+ el.textContent=text;
+ el.dataset.portraitMarquee=signature;
+ const distance=Math.max(0,el.scrollWidth-width);
+ const duration=Math.max(6000,distance*35+1600),pause=800/duration;
+ if(distance>0)el.animate([
+  {transform:'translateX(0)',offset:0},
+  {transform:'translateX(0)',offset:pause},
+  {transform:'translateX(-'+distance+'px)',offset:1-pause},
+  {transform:'translateX(-'+distance+'px)',offset:1}
+ ],{duration,iterations:Infinity,easing:'linear'});
+}
 function restorePortraitMessages(){
  for(const ch of ['TWR','GND','APP']){const label=get('ch-msg-'+ch)?.closest('.ch-row')?.querySelector('.ch');const title=portraitSceneLayout.matches?({TWR:'塔臺',GND:'地面',APP:'近場'}[ch]):ch;if(label&&label.textContent!==title)label.textContent=title;}
- if(!portraitSceneLayout.matches)return;
- for(const ch of ['ATIS','TWR','GND','APP']){
-  const el=get(ch==='ATIS'?'atis-bar-msg':'ch-msg-'+ch);
+ if(!portraitSceneLayout.matches){
+  document.querySelectorAll('[data-portrait-marquee]').forEach(el=>{
+   el.getAnimations().forEach(animation=>animation.cancel());
+   delete el.dataset.portraitMarquee;
+  });
+  return;
+ }
+ for(const ch of Object.keys(persistentMessages)){
+  const el=get('ch-msg-'+ch);
   if(!el)continue;
   const text=persistentMessages[ch]||'—';
-  if(el.textContent!==text){el.textContent=text;el.parentElement.scrollTop=0;}
-  el.closest(ch==='ATIS'?'.atis-bar':'.ch-row')?.classList.add(ch==='ATIS'?'show':'active');
+  scrollPortraitMessage(el,text);
+  el.closest('.ch-row')?.classList.add('active');
  }
 }
 
 function showAtisBar(text,durSec){
  const bar=get('atis-bar'),el=get('atis-bar-msg');
  if(!bar||!el||!text)return;
- persistentMessages.ATIS=text;
  clearTimeout(atisBarTimer);atisBarTimer=null;
  bar.classList.add('show');
  el.textContent=text;
  el.getAnimations?.().forEach(a=>a.cancel());
+ if(portraitSceneLayout.matches){
+  atisBarTimer=setTimeout(()=>{
+   bar.classList.remove('show');
+   el.textContent='';
+   atisBarTimer=null;
+  },10000);
+  return;
+ }
  const trackW=el.parentElement?.clientWidth||320,textW=el.scrollWidth;
  const endX=Math.min(0,trackW-textW);
  const targetMs=durSec?(durSec*1000)/Math.max(1,game.rate):Math.max(2200,(trackW-endX)*12);
  const dur=Math.min(6000,Math.max(1800,targetMs));
  const finish=()=>{
-  atisBarTimer=setTimeout(()=>{if(!portraitSceneLayout.matches){bar.classList.remove('show');el.textContent='';}atisBarTimer=null;},5000);
+  atisBarTimer=setTimeout(()=>{bar.classList.remove('show');el.textContent='';atisBarTimer=null;},5000);
  };
  const anim=el.animate?.([{transform:`translateX(${trackW}px)`},{transform:`translateX(${endX}px)`}],{duration:dur,easing:'linear',fill:'forwards'});
  if(anim)anim.onfinish=finish;
  else finish();
 }
 function playNextMarquee(ch){
+ if(portraitSceneLayout.matches){
+  marqueeQueue[ch].length=0;marqueePlaying[ch]=false;
+  restorePortraitMessages();return;
+ }
  if(marqueePlaying[ch]||!marqueeQueue[ch].length)return;
  const el=get('ch-msg-'+ch);
  if(!el){marqueeQueue[ch].length=0;return}
@@ -179,7 +212,11 @@ function nextInstruction(f){
 }
 function restartSession(){
  portraitActionsFlight=null;
- for(const ch of Object.keys(persistentMessages))persistentMessages[ch]='';
+ for(const ch of Object.keys(persistentMessages)){
+  persistentMessages[ch]='';
+  const el=get('ch-msg-'+ch);
+  if(el)delete el.dataset.portraitMarquee;
+ }
  globalThis.AirportAudio?.reset();
  game=new AirportSession();
  game.setLang(atcLang);
@@ -233,6 +270,57 @@ function positionStripActions(){
  actions.style.top=(top-dock.top)+'px';
  actions.style.setProperty('--action-anchor-offset',anchorOffset+'px');
 }
+function setupPortraitRail(toolbar){
+ const controls=get('mobile-controls'),camera=controls.querySelector('.mobile-camera');
+ const radars=[...controls.querySelectorAll('[data-radar]')],settings=get('tools-btn');
+ const rail=document.createElement('div'),open=document.createElement('button');
+ rail.id='portrait-rail';
+ open.type='button';
+ open.className='icon-btn rail-open';
+ open.innerHTML='<svg class="portrait-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></svg>';
+ const items=document.createElement('div');
+ items.id='portrait-rail-items';
+ open.setAttribute('aria-controls',items.id);
+ open.setAttribute('aria-label','鏡頭、雷達與設定');
+ rail.append(open,items);
+ let timer;
+ function setExpanded(expanded){
+  clearTimeout(timer);
+  open.setAttribute('aria-expanded',String(expanded));
+  items.inert=!expanded;
+  rail.classList.toggle('expanded',expanded);
+  if(expanded)restart();
+ }
+ function restart(){
+  clearTimeout(timer);
+  if(items.inert)return;
+  timer=setTimeout(()=>{
+   if(items.querySelector(':focus-visible'))open.focus({preventScroll:true});
+   setExpanded(false);
+  },5000);
+ }
+ open.onclick=()=>setExpanded(items.inert);
+ for(const event of ['click','change','focusin','focusout','pointerdown']){
+  items.addEventListener(event,restart);
+ }
+ function layout(){
+  clearTimeout(timer);
+  if(portraitSceneLayout.matches){
+   controls.append(rail);
+   items.append(camera,...radars,settings);
+   setExpanded(false);
+  }else if(rail.isConnected){
+   controls.prepend(camera);
+   controls.append(...radars);
+   toolbar.querySelector('.tools').append(settings);
+   rail.remove();
+   clearTimeout(timer);
+  }
+ }
+ portraitSceneLayout.addEventListener('change',layout);
+ layout();
+}
+
 function initConsole(){
  const toolbar=document.querySelector('.topbar');
  const symbols={
@@ -246,11 +334,8 @@ function initConsole(){
   toolbar.querySelector(selector).insertAdjacentHTML('afterbegin',`<svg class="portrait-only portrait-symbol" aria-hidden="true" viewBox="0 0 24 24">${paths}</svg>`);
  }
 
+ setupPortraitRail(toolbar);
  const badge=document.createElement('div');badge.id='portrait-camera-label';badge.className='portrait-only';document.querySelector('.hud-layer').append(badge);
- for(const id of ['roster-dep','roster-arr']){
-  const list=get(id);
-  for(const dir of [-1,1]){const b=document.createElement('button');b.className='portrait-only roster-scroll';b.textContent=dir<0?'◀':'▶';b.setAttribute('aria-label',(id==='roster-dep'?'離場':'進場')+(dir<0?'向前':'向後')+'瀏覽');b.onclick=()=>list.scrollBy({left:dir*160,behavior:'smooth'});if(dir<0)list.before(b);else list.after(b);}
- }
 
  const detail=document.createElement('div');detail.id='portrait-selected';detail.className='portrait-only';get('strip-dock').insertBefore(detail,get('actions'));
  portraitSceneLayout.addEventListener('change',()=>{restorePortraitMessages();render();});
@@ -322,7 +407,10 @@ function initConsole(){
   get('lang-zh')?.setAttribute('aria-pressed',atcLang==='zh');
   get('lang-en')?.setAttribute('aria-pressed',atcLang==='en');
   game.setLang(atcLang);
-  if(get('atis-bar')?.classList.contains('show')&&game.lastAtisText)showAtisBar(game.lastAtisText,Math.max(3,game.lastAtisText.length*.09));
+  if(get('atis-bar')?.classList.contains('show')&&game.lastAtisText){
+   if(portraitSceneLayout.matches)get('atis-bar-msg').textContent=game.lastAtisText;
+   else showAtisBar(game.lastAtisText,Math.max(3,game.lastAtisText.length*.09));
+  }
   if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('lang');else ping(680,.05,.025);
  };
  get('lang-zh')?.addEventListener('click',()=>setAtcLang('zh'));
@@ -335,11 +423,30 @@ function initConsole(){
  const rExpand=get('radar-expand'),rMode=get('radar-mode'),rTitle=get('radar-title'),rFold=get('radar-fold');
  const rModal=get('radar-modal'),rClose=get('radar-close'),rBig=get('radar-big-view'),rBigInfo=get('radar-big-info'),rBigMode=get('big-radar-mode'),rBigTitle=get('radar-modal-title'),rLeg=get('radar-route-legend');
  const routeIds=['rt-arr06','rt-arr24','rt-dep06','rt-dep24','rt-ga06','rt-ga24'];
+ const radarFooter=document.createElement('div');radarFooter.className='mobile-radar-footer';
+ const layers=document.createElement('div');layers.className='mobile-radar-layers';
+ for(const [id,text] of [['big-show-routes','航線'],['big-show-fixes','航點'],['big-show-planes','航班']]){
+  const label=document.createElement('label'),input=document.createElement('input');
+  input.type='checkbox';input.checked=get(id).checked;input.dataset.source=id;
+  input.onchange=()=>{get(id).checked=input.checked;get(id).dispatchEvent(new Event('change'));};
+  label.append(input,text);layers.append(label);
+ }
+ radarFooter.append(layers);
+ const mobileLegend=rLeg.cloneNode(true);mobileLegend.removeAttribute('id');
+ mobileLegend.querySelectorAll('input').forEach(input=>{
+  const source=get(input.id);input.dataset.source=input.id;input.removeAttribute('id');
+  input.onchange=()=>{source.checked=input.checked;source.dispatchEvent(new Event('change'));};
+ });
+ radarFooter.append(mobileLegend);
+ const description=document.createElement('div');description.className='mobile-radar-description';
+ description.textContent='N ↑　KINMEN TMA · SMAC (ft) · 10 NM';
+ radarFooter.append(description);get('radar-panel').append(radarFooter);
  const syncSwitch=(el,mode)=>{
   el?.querySelectorAll('button[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
  };
  const syncSmallModeUi=()=>{
   const smr=radarMode==='smr';
+  get('radar-panel').classList.toggle('tma',!smr);
   syncSwitch(rMode,radarMode);
   if(rTitle)rTitle.textContent=smr?'地面雷達 · RCBS SMR':'終端雷達 · KINMEN TMA';
  };
@@ -444,8 +551,8 @@ function updateRadarTip(){
    (p.phase==='air'&&p.owner==='APP')||(p.phase==='vacated'&&p.owner==='GND'));
  }
  function stripSchedule(p,isDep){
-  if(isDep)return p.actualTime!==null?'起飛時間：'+simClock(p.actualTime):'預計起飛：'+simClock(p.sched);
-  return p.actualTime!==null?'抵達時間：'+simClock(p.actualTime):'預計抵達：'+simClock(p.sched);
+  if(isDep)return p.actualTime!=null?'起飛時間：'+simClock(p.actualTime):'預計起飛：'+simClock(p.sched??0);
+  return p.actualTime!=null?'抵達時間：'+simClock(p.actualTime):'預計抵達：'+simClock(p.sched??0);
  }
  const iataToIcao={TSA:'RCSS',KHH:'RCKH',RMQ:'RCMQ',CYI:'RCKU',TNN:'RCNN',TPE:'RCTP',KNH:'RCBS',MZG:'RCQC',HUN:'RCYU',TTT:'RCFN'};
  function stripRouteParts(p,isDep){
@@ -707,7 +814,7 @@ function updateRadarTip(){
   }
   if(portraitSceneLayout.matches&&actions.length){
    const cancel=document.createElement('button');
-   cancel.className='act-cancel';cancel.textContent='取消';cancel.dataset.label='取消';
+   cancel.className='act-cancel';cancel.textContent='返回';cancel.dataset.label='返回';
    cancel.onclick=()=>{
     portraitActionsFlight=null;pendingPortraitTaxi=null;previewRoute=null;
     for(const button of actBox.querySelectorAll('.taxi-confirm')){
@@ -724,15 +831,20 @@ function updateRadarTip(){
  const selected=get('portrait-selected'),selectedStrip=get('strip-'+game.selected);
  if(selected&&f){
   const dep=isDepFlight(f),route=stripRouteParts(f,dep),phase=f.held?'原地等待':phaseLabel(f);
-  const summary=`${f.airline||''}，${f.model.replace('ATR 72-600','ATR72')}，${phase}。`;
-  const signature=[f.id,dep,summary].join('|');
+  const summary=[f.airline,f.model].filter(Boolean).join(' · ');
+  const flightTime=(dep?'起飛 ':'抵達 ')+simClock(f.actualTime!=null?f.actualTime:(f.sched??0));
+  const signature=[f.id,dep,phase,route.city,route.code,summary,flightTime].join('|');
   if(selected.dataset.signature!==signature){
    selected.dataset.signature=signature;
    selected.replaceChildren();
    const heading=document.createElement('div');heading.className='portrait-flight-heading';
    const call=document.createElement('strong');call.textContent=f.id;
-   const tag=document.createElement('span');tag.textContent=dep?'離場':'進場';const airport=document.createElement('span');airport.className='portrait-airport';airport.textContent=route.dir+' '+route.city+' '+route.code;heading.append(call,tag,airport);
-   const line=document.createElement('div');line.className='portrait-flight-summary';line.textContent=summary;line.title=summary;selected.append(heading,line);
+   const tag=document.createElement('span');tag.textContent=phase;tag.title=phase;const airport=document.createElement('span');airport.className='portrait-airport';airport.textContent=(dep?'往 ':'自 ')+route.city+' '+route.code;
+   const time=document.createElement('time');time.className='portrait-flight-time';time.textContent=flightTime;time.title=stripSchedule(f,dep);
+   heading.append(call,tag,airport);
+   const line=document.createElement('div');line.className='portrait-flight-summary';
+   const info=document.createElement('span');info.textContent=summary;info.title=summary;
+   line.append(info,time);selected.append(heading,line);
   }
  }
  const badge=get('portrait-camera-label');
@@ -774,6 +886,25 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
   rCtx.beginPath();pts.forEach((p,i)=>i?rCtx.lineTo(...sp(p)):rCtx.moveTo(...sp(p)));rCtx.closePath();
   if(fill){rCtx.fillStyle=fill;rCtx.fill()}if(stroke){rCtx.strokeStyle=stroke;rCtx.stroke()}
  };
+ const sLine=(points,color,width=1,dash=[])=>{
+  rCtx.save();rCtx.strokeStyle=color;rCtx.lineWidth=width;rCtx.setLineDash(dash);
+  rCtx.beginPath();points.forEach((point,i)=>i?rCtx.lineTo(...sp(point)):rCtx.moveTo(...sp(point)));
+  rCtx.stroke();rCtx.restore();
+ };
+ const sLabel=(text,point,color='#b7d6dc',background='#102a33',fontSize=10)=>{
+  rCtx.save();rCtx.font='bold '+fontSize+'px Consolas,monospace';rCtx.textAlign='center';
+  const width=rCtx.measureText(text).width+10;
+  const [sx,sy]=sp(point),x=Math.max(width/2+3,Math.min(w-width/2-3,sx)),y=Math.max(12,Math.min(h-12,sy));
+  rCtx.fillStyle=background;rCtx.fillRect(x-width/2,y-9,width,16);
+  rCtx.fillStyle=color;rCtx.fillText(text,x,y+3);rCtx.restore();
+ };
+ rCtx.save();rCtx.strokeStyle='#1b3540';rCtx.lineWidth=.5;
+ for(let x=24;x<w;x+=32){rCtx.beginPath();rCtx.moveTo(x,0);rCtx.lineTo(x,h);rCtx.stroke();}
+ for(let y=24;y<h;y+=32){rCtx.beginPath();rCtx.moveTo(0,y);rCtx.lineTo(w,y);rCtx.stroke();}
+ rCtx.restore();
+ const shore=[];
+ for(let x=0;x<=1680;x+=40)shore.push([x,coastLine(x)]);
+ sPoly([[0,170],[1680,170],...shore.slice().reverse()],'#162f35',null);
  // Coastline south of airfield (Teal Glass).
  rCtx.strokeStyle='#2c5d66';rCtx.lineWidth=1;rCtx.beginPath();
  for(let x=0;x<=1672;x+=40){const [sx,sy]=sp([x,coastLine(x)]);x?rCtx.lineTo(sx,sy):rCtx.moveTo(sx,sy)}
@@ -782,20 +913,50 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
  sPoly([[856,279],[991,276],[998,389],[851,391]],'#183842','#376b73');
  sPoly([[1075,327],[1105,280],[1195,279],[1224,329],[1224,389],[1075,389]],'#183842','#376b73');
  sPoly([[1290,270],[1547,252],[1555,316],[1596,329],[1633,374],[1636,389],[1253,391],[1253,349],[1290,327]],'#183842','#376b73');
- sPoly([[1324,236],[1524,208],[1534,262],[1323,282]],'#1f4752','#4ea899');
+ sPoly([[1324,236],[1524,208],[1534,262],[1323,282]],'#285363','#709da8');
  sPoly([[742,375],[1608,371],[1613,404],[742,405]],'#1b3f49','#3e7880');
  for(const tx of [780,1027,1278,1623]){
   sPoly([[tx-14,388],[tx+14,388],[tx+14,536],[tx-14,536]],'#1b3f49','#3e7880');
  }
- sPoly([[29,515],[1638,505],[1642,558],[27,574]],'#214b57','#5eead4');
+ const runwayStart=29,runwayEnd=1640;
+ const runwaySlope=(rx(runwayEnd)-rx(runwayStart))/(runwayEnd-runwayStart);
+ const normalLength=Math.hypot(runwaySlope,1);
+ const runwayEdge=(x,side)=>[x-side*27*runwaySlope/normalLength,rx(x)+side*27/normalLength];
+ sPoly([runwayEdge(runwayStart,-1),runwayEdge(runwayEnd,-1),runwayEdge(runwayEnd,1),runwayEdge(runwayStart,1)],'#263f49','#adc6ca');
  rCtx.strokeStyle='#8fd4c6';rCtx.setLineDash([6,5]);rCtx.beginPath();
  rCtx.moveTo(...sp([286,rx(286)]));rCtx.lineTo(...sp([1639,rx(1639)]));rCtx.stroke();rCtx.setLineDash([]);
  rCtx.fillStyle='#a7dad4';rCtx.font='bold 10px Consolas,monospace';rCtx.textAlign='center';
- for(const [lbl,lx,lz] of [['06',312,rx(312)+4],['24',1612,rx(1612)+4],['N',1000,368],['D',780,452],['C',1027,452],['B',1278,452],['A',1623,452]]){
-  if(compact&&/^\d/.test(lbl))continue;
-  rCtx.fillText(lbl,...sp([lx,lz]));
- }
  rCtx.textAlign='left';
+ sLine([[742,390],[1608,387]],'#bda775',1.1);
+ for(const tx of [780,1027,1278,1623]){
+  sLine([[tx,389],[tx,rx(tx)-32]],'#bda775',1);
+  for(const dz of [-3,3])sLine([[tx-13,rx(tx)-38+dz],[tx+13,rx(tx)-38+dz]],'#e7bb65',1.2);
+ }
+ for(const tx of [286,1590]){
+  for(const offset of [-17,-9,9,17]){
+   sLine([[tx-8,rx(tx)+offset],[tx+8,rx(tx)+offset]],'#d1e1df',Math.max(1,sk*3));
+  }
+  sLine([[tx,rx(tx)-23],[tx,rx(tx)+23]],'#d1e1df',1);
+ }
+ for(let stand=1;stand<=6;stand++){
+  const x=1340+(6-stand)*34,z=stand<=2?307.6:318-(6-stand)*2.6;
+  sLine([[x+17,389],[x,365],[x,z]],'#698b8f',.9);
+  sLine([[x-7,z],[x+7,z]],'#a8bdb5',1);
+  rCtx.save();rCtx.fillStyle='#d1e4e7';rCtx.font='9px Consolas,monospace';rCtx.textAlign='center';rCtx.textBaseline='middle';
+  rCtx.fillText(String(stand),...sp([x,259-(x-1324)*.117]));rCtx.restore();
+ }
+ sLabel('06',[170,rx(170)+65],'#f4f6e7','#314750',12);
+ sLabel('24',[1545,rx(1545)+65],'#f4f6e7','#314750',12);
+ rCtx.save();
+ const compassX=w-25,compassY=26,dx=portrait?12:0,dy=portrait?0:-12;
+ rCtx.strokeStyle='#8ebbc2';rCtx.fillStyle='#b6d7dc';rCtx.lineWidth=1.2;
+ rCtx.beginPath();rCtx.moveTo(compassX-dx/2,compassY-dy/2);rCtx.lineTo(compassX+dx/2,compassY+dy/2);rCtx.stroke();
+ rCtx.beginPath();
+ if(portrait){rCtx.moveTo(compassX+8,compassY);rCtx.lineTo(compassX+2,compassY-3);rCtx.lineTo(compassX+2,compassY+3);}
+ else{rCtx.moveTo(compassX,compassY-8);rCtx.lineTo(compassX-3,compassY-2);rCtx.lineTo(compassX+3,compassY-2);}
+ rCtx.closePath();rCtx.fill();
+ rCtx.font='bold 10px Consolas,monospace';rCtx.textAlign='center';rCtx.fillText('N',compassX,compassY+18);
+ rCtx.restore();
  if(previewRoute?.legs?.length){
   rCtx.save();rCtx.strokeStyle='#5eead4';rCtx.lineWidth=2;rCtx.setLineDash([5,4]);rCtx.lineDashOffset=-game.time*18;
   rCtx.beginPath();rCtx.moveTo(...sp([previewRoute.origin[0],previewRoute.origin[1]]));
@@ -812,6 +973,7 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
   rCtx.strokeStyle='#5eead4';rCtx.lineWidth=1.5;rCtx.beginPath();rCtx.arc(ex,ey,6,0,2*Math.PI);rCtx.stroke();
   rCtx.restore();
  }
+ for(const [label,x,z] of [['N',1000,365],['D',780,453],['C',1027,453],['B',1278,453],['A',1623,453]])sLabel(label,[x,z],'#f4ce77');
  hitsOut.length=0;
  if(showPlanes){
   const smrPlanes=[];
@@ -828,6 +990,9 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
   });
   for(const {p,i,x,y,vx,vy} of smrPlanes){
    const col=i===game.selected?'#ffd166':'#5eead4';
+   if(i===game.selected){
+    rCtx.save();rCtx.strokeStyle='#ffd166';rCtx.lineWidth=1;rCtx.beginPath();rCtx.arc(x,y,7,0,2*Math.PI);rCtx.stroke();rCtx.restore();
+   }
    rCtx.strokeStyle=col;rCtx.lineWidth=1.6;
    rCtx.beginPath();rCtx.moveTo(x,y);rCtx.lineTo(x+vx*13,y+vy*13);rCtx.stroke();
    rCtx.fillStyle=col;rCtx.beginPath();rCtx.arc(x,y,3.5,0,2*Math.PI);rCtx.fill();rCtx.lineWidth=1;
@@ -836,6 +1001,8 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
   for(const {p,i,x,y,vx,vy} of smrPlanes){
    const col=i===game.selected?'#ffe69c':'#e6fbf6';
    const [bx,by]=placeRadarTag(rCtx,x,y,w,h,vx,vy,p.id,smrPlanes,smrPlaced,tagMem);
+   rCtx.font='bold 11px Consolas,monospace';rCtx.fillStyle='#10252eea';
+   rCtx.fillRect(bx-3,by-11,rCtx.measureText(p.id).width+6,15);
    rCtx.fillStyle=col;rCtx.font='bold 11px Consolas,monospace';rCtx.fillText(p.id,bx,by);
   }
  }
@@ -875,11 +1042,13 @@ function drawSmallRadar(){
  const rCtx=rc.getContext('2d');
  rCtx.setTransform(dpr,0,0,dpr,0,0);
  rCtx.clearRect(0,0,w,h);
- const compact=(mobileSceneLayout.matches||portraitSceneLayout.matches)&&!!get('mobile-controls');
+ const mobileRadar=(mobileSceneLayout.matches||portraitSceneLayout.matches)&&!!get('mobile-controls');
  if(radarMode==='smr'){
-  drawSmrScope(rCtx,w,h,{showPlanes:true,hitsOut:radarHits,tagMem:radarTagOffset,compact,portrait:portraitSceneLayout.matches});
+  drawSmrScope(rCtx,w,h,{showPlanes:true,hitsOut:radarHits,tagMem:radarTagOffset,compact:mobileRadar,portrait:portraitSceneLayout.matches});
  }else{
-  drawTmaScope(rCtx,w,h,{showRoutes:false,showFixes:false,showPlanes:true,hitsOut:radarHits,tagMem:radarTagOffset,compact});
+  const routes={arr06:get('rt-arr06').checked,arr24:get('rt-arr24').checked,dep06:get('rt-dep06').checked,dep24:get('rt-dep24').checked,ga06:get('rt-ga06').checked,ga24:get('rt-ga24').checked};
+  get('radar-panel').querySelectorAll('input[data-source]').forEach(input=>{input.checked=get(input.dataset.source).checked;});
+  drawTmaScope(rCtx,w,h,{showRoutes:mobileRadar&&get('big-show-routes').checked?routes:false,showFixes:mobileRadar&&get('big-show-fixes').checked,showPlanes:!mobileRadar||get('big-show-planes').checked,hitsOut:radarHits,tagMem:radarTagOffset,compact:false,showDescription:!mobileRadar,fullWindow:mobileRadar});
  }
  updateRadarTip();
 }
@@ -914,10 +1083,12 @@ function drawBigRadar(){
  }
 }
 let radarTerrainLayer;
-function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,compact=false}){
- const k=compact?Math.min((w-18)/48,(h-24)/43):Math.min((w-28)/44,(h-38)/40);
+function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,compact=false,showDescription=true,fullWindow=false}){
+ const k=fullWindow?Math.min((w-40)/48,(h-40)/40):compact?Math.min((w-18)/48,(h-24)/43):Math.min((w-28)/44,(h-38)/40);
  const centerNorth=compact?-16.5:-11.5;
- const px=([e,n])=>[w/2+(e-11.5)*k,h/2-(n-centerNorth)*k];
+ const originX=fullWindow?w-45-fixes.CUBON[0]*k:w/2-11.5*k;
+ const originY=fullWindow?h-40+fixes.CUBON[1]*k:h/2+centerNorth*k;
+ const px=([e,n])=>[originX+e*k,originY-n*k];
  const [ox,oy]=px([0,0]);
  function poly(points,fill,stroke,ctx=rCtx){
   ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...px(p)):ctx.moveTo(...px(p)));ctx.closePath();
@@ -930,13 +1101,10 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,c
  rCtx.strokeStyle='#254f59';
  for(let r=10;r<=40;r+=10){
   rCtx.beginPath();rCtx.arc(ox,oy,k*r,0,2*Math.PI);rCtx.stroke();
-  if(!compact){
-   rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';rCtx.fillText(r+'NM',ox+k*r*.71+3,oy-k*r*.71);
-  }
  }
  // Mainland China (Xiamen, Dadeng, Xiaodeng, Weitou, Wuyu) real OSM vectors when available.
  if(typeof KINMEN_OSM!=='undefined'&&KINMEN_OSM.radarMainland?.length){
-  if(compact){
+  if(compact||fullWindow){
    radarTerrainLayer??=document.createElement('canvas');
    const {a:dpr}=rCtx.getTransform();
    radarTerrainLayer.width=Math.round(w*dpr);
@@ -984,7 +1152,7 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,c
   ];
  for(const coast of radarCoasts)poly(coast,'#1d444d','#4ea899');
  rCtx.strokeStyle='#2c5d66';rCtx.beginPath();rCtx.arc(...px([0,1.0]),k*4.2,0,2*Math.PI);rCtx.stroke();
- if(!compact){
+ if(!compact&&!fullWindow){
   rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
   rCtx.fillText('2000',ox-12,oy-k*2.4);rCtx.fillText('1500',ox-k*6.5,oy+k*4.5);
  }
@@ -1030,15 +1198,18 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,c
  if(showFixes){
   // North-side terrain obstacles (per 120-ILS RWY06 / 180-SMAC).
   rCtx.font='9px Consolas,monospace';
-  for(const [oe,on,elev] of [[1.3,1.2,"445'"],[1.9,1.8,"551'"],[2.3,2.3,"932'"]]){
-   const [x,y]=px([oe,on]);rCtx.strokeStyle='#68b0a8';
-   rCtx.beginPath();rCtx.moveTo(x-3,y+2);rCtx.lineTo(x,y-3);rCtx.lineTo(x+3,y+2);rCtx.stroke();
-   rCtx.fillStyle='#8fd4c6';rCtx.fillText(elev,x+4,y+2);
+  if(!fullWindow){
+   for(const [oe,on,elev] of [[1.3,1.2,"445'"],[1.9,1.8,"551'"],[2.3,2.3,"932'"]]){
+    const [x,y]=px([oe,on]);rCtx.strokeStyle='#68b0a8';
+    rCtx.beginPath();rCtx.moveTo(x-3,y+2);rCtx.lineTo(x,y-3);rCtx.lineTo(x+3,y+2);rCtx.stroke();
+    rCtx.fillStyle='#8fd4c6';rCtx.fillText(elev,x+4,y+2);
+   }
   }
   rCtx.font='10px Consolas,monospace';rCtx.textAlign='left';
   for(const [name,p] of Object.entries({...fixes,FAP_06:[-3.49,-1.75],FAP_24:[3.25,1.33],BS001:[16.72,-7.77],BS002:[-4.64,-8.09],INDIA:[27.12,-19.66]})){
    const [x,y]=px(p);rCtx.strokeStyle='#68b0a8';rCtx.beginPath();rCtx.moveTo(x,y-4);rCtx.lineTo(x-4,y+3);rCtx.lineTo(x+4,y+3);rCtx.closePath();rCtx.stroke();
    rCtx.fillStyle='#a7dad4';
+   if(fullWindow&&name==='RCBS')continue;
    if(name==='AMTIK')rCtx.fillText(name,x+6,y-2);
    else if(name==='MELOG')rCtx.fillText(name,x-36,y+11);
    else rCtx.fillText(name,x+6,y+10);
@@ -1089,6 +1260,19 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,c
   }
  }
  if(!compact){
+  rCtx.save();rCtx.font='10px Consolas,monospace';rCtx.textAlign='left';
+  rCtx.lineWidth=3;rCtx.strokeStyle='#122a32';rCtx.fillStyle='#8bbfc2';
+  for(let radius=10;radius<=40;radius+=10){
+   const candidates=fullWindow
+    ?[-Math.PI/4,Math.PI/4,Math.PI/2,0,-Math.PI/2,Math.PI,3*Math.PI/4].map(angle=>[ox+Math.cos(angle)*k*radius+3,oy+Math.sin(angle)*k*radius])
+    :[[ox+k*radius*.71+3,oy-k*radius*.71]];
+   const point=candidates.find(([x,y])=>x>=5&&x+32<=w-5&&y>=12&&y<=h-8);
+   if(!point)continue;
+   rCtx.strokeText(radius+'NM',...point);rCtx.fillText(radius+'NM',...point);
+  }
+  rCtx.restore();
+ }
+ if(!compact&&showDescription){
   rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
   rCtx.fillText('N ↑　KINMEN TMA · SMAC (ft) · 10 NM',10,h-10);
  }
