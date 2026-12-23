@@ -96,29 +96,50 @@ globalThis.RCBSVegetation=(()=>{
      };
      return mat;
    }
-   const twigs=batch('Leaf sprays',new THREE.PlaneGeometry(1,1),
-     sway(new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.46,side:THREE.DoubleSide}),.036),crowns.length*3,false);
-   // A soft contact mask under the crowns stays visible in overcast light.
-   const sheet=document.createElement('canvas');
-   sheet.width=2048;sheet.height=768;
-   const c=sheet.getContext('2d');
-   const stamp=c.createRadialGradient(0,0,0,0,0,1);
-   stamp.addColorStop(0,'rgba(0,0,0,.53)');stamp.addColorStop(1,'rgba(0,0,0,0)');
-   c.fillStyle=stamp;
-   crowns.forEach(({x,z,y,rx,rz,ry,color:hex},i)=>{
+   // Keep the small shared leaf atlas for crowns, but allocate fringe instances on demand.
+   const crownSeed=seed;
+   function populateCrowns(twigs){
+    crowns.forEach(({x,z,y,rx,rz,ry,color:hex},i)=>{
      const w=rx*siteScale,d=rz*siteScale,angle=random()*6.28;
      color.set(hex).convertSRGBToLinear().multiplyScalar(.82+random()*.46);
-     place(cores,i,siteX(x),y,siteZ(z),w,ry*(.87+.29*random()),d,angle,color);
+     const crownHeight=ry*(.87+.29*random());
+     if(!twigs)place(cores,i,siteX(x),y,siteZ(z),w,crownHeight,d,angle,color);
      color.multiplyScalar(2.05);
      for(let j=0;j<3;j++){
-       const u=angle+j*2.094;
-       place(twigs,j*crowns.length+i,siteX(x)+.41*w*Math.sin(u),y+.16*ry,siteZ(z)+.41*d*Math.cos(u),
-         w*2.47,ry*(2.05+random()*.58),d,u,color);
+       const u=angle+j*2.094,leafHeight=ry*(2.05+random()*.58);
+       if(twigs)place(twigs,j*crowns.length+i,siteX(x)+.41*w*Math.sin(u),y+.16*ry,siteZ(z)+.41*d*Math.cos(u),
+         w*2.47,leafHeight,d,u,color);
      }
-     c.save();c.translate(x+256,z);c.scale(rx*1.65,rz*1.65);c.fillRect(-1,-1,2,2);c.restore();
-   });
-   const contact=new THREE.CanvasTexture(sheet);
+    });
+   }
+   populateCrowns(null);
+   function contactImage(width){
+     const sheet=document.createElement('canvas');
+     sheet.width=width;sheet.height=width*768/2048;
+     const c=sheet.getContext('2d');
+     c.scale(width/2048,width/2048);
+     const stamp=c.createRadialGradient(0,0,0,0,0,1);
+     stamp.addColorStop(0,'rgba(0,0,0,.53)');stamp.addColorStop(1,'rgba(0,0,0,0)');
+     c.fillStyle=stamp;
+     for(const {x,z,rx,rz} of crowns){
+       c.save();c.translate(x+256,z);c.scale(rx*1.65,rz*1.65);c.fillRect(-1,-1,2,2);c.restore();
+     }
+     return sheet;
+   }
+   const contact=new THREE.CanvasTexture(contactImage(RCBSQuality.compact?512:2048));
    contact.flipY=false;
+   function buildFoliage(){
+     const twigs=batch('Leaf sprays',new THREE.PlaneGeometry(1,1),
+       sway(new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.46,side:THREE.DoubleSide}),.036),crowns.length*3,false);
+     const previousSeed=seed;
+     seed=crownSeed;
+     populateCrowns(twigs);
+     seed=previousSeed;
+     const result=patches(twigs,64,5);
+     twigs.geometry.dispose();
+     return result;
+   }
+   function buildGrass(grassCapacity){
    // Rasterize the actual airfield polygons with a shoulder allowance.
    const mask=document.createElement('canvas');
    mask.width=2048;mask.height=768;
@@ -134,6 +155,7 @@ globalThis.RCBSVegetation=(()=>{
      }
    }
    const blocked=ctx.getImageData(0,0,2048,768).data;
+   mask.width=mask.height=0;
    const blades=[],tones=[];
    for(let i=0;i<9;i++){
      const a=2.4*i,x=.63*Math.cos(a),z=.63*Math.sin(a),h=.48+.52*random();
@@ -146,11 +168,11 @@ globalThis.RCBSVegetation=(()=>{
    tuft.setAttribute('uv',new THREE.Float32BufferAttribute(Array.from({length:9},()=>[0,0,1,0,.5,1]).flat(),2));
    tuft.computeVertexNormals();
    const straw=new THREE.Color(.42,.32,.135);
-   const grass=batch('Infield tussocks',tuft,sway(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),.32),85000,false);
+   const grass=batch('Infield tussocks',tuft,sway(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),.32),grassCapacity,false);
    let n=0;
-   for(let i=0;i<26000&&n<85000;i++){
+   for(let i=0;i<26000&&n<grassCapacity;i++){
      const cx=30+random()*1600,cz=339+random()*296;
-     for(let j=0;j<6&&n<85000;j++){
+     for(let j=0;j<6&&n<grassCapacity;j++){
        const x=cx+random()*4,z=cz+random()*3;
        if(blocked[4*(Math.floor(z)*2048+Math.floor(x))+3]||Math.abs(z-544.3+.0062*x)<36||
           (z>566&&(x<150||x>1510))||(x<740&&z<443)||(z>575&&x>1320&&x<1490))continue;
@@ -161,6 +183,10 @@ globalThis.RCBSVegetation=(()=>{
    }
    grass.count=n;
    grass.material.emissive.setRGB(.033,.037,.011);
+   const patchesBuilt=patches(grass,16,.15);
+   grass.geometry.dispose();
+   return patchesBuilt;
+   }
    // r128 does not compute aggregate instance bounds. Group nearby instances
    // so each camera and shadow pass can reject whole patches before drawing.
    function patches(source,size,padding){
@@ -239,8 +265,53 @@ globalThis.RCBSVegetation=(()=>{
      plane.boundingSphere=mesh.geometry.boundingSphere;
      mesh.userData.card=plane;
    }
-   const foliage=patches(twigs,64,5);
-   const turf=patches(grass,16,.15);
+   let foliage=null;
+   function releasePatches(meshes){
+     const material=meshes?.[0]?.material;
+     for(const mesh of meshes||[]){
+       scene.remove(mesh);
+       mesh.dispose?.();
+       mesh.geometry.dispose();
+     }
+     material?.dispose();
+   }
+   function updateFoliage(q){
+     if(q.leaves>0&&!foliage)foliage=buildFoliage();
+     if(!q.leaves&&foliage){releasePatches(foliage);foliage=null;}
+     const width=RCBSQuality.compact?512:2048;
+     if(contact.image.width!==width){
+       const previous=contact.image;
+       contact.dispose();
+       contact.image=contactImage(width);
+       contact.needsUpdate=true;
+       previous.width=previous.height=0;
+     }
+   }
+   let turf=null, turfCapacity=0;
+   function updateGrass(q){
+     const capacity=q.grass>0?(RCBSQuality.compact?8500:85000):0;
+     if(capacity!==turfCapacity){
+       // Release the old allocation before building its replacement.
+       const material=turf?.[0]?.material;
+       for(const mesh of turf||[]){
+         scene.remove(mesh);
+         mesh.dispose?.();
+         mesh.geometry.dispose();
+       }
+       material?.dispose();
+       turf=null;
+       turfCapacity=0;
+       if(capacity){
+         turf=buildGrass(capacity);
+         turfCapacity=capacity;
+       }
+     }
+     const fraction=Math.min(1,q.grass/(RCBSQuality.compact?10:100));
+     for(const mesh of turf||[]){
+       mesh.count=Math.round(mesh.instanceMatrix.count*fraction);
+       mesh.visible=mesh.count>0;
+     }
+   }
    return {wind,contact,quality(q,camera,scale,height){
      eye.setFromMatrixPosition(camera.matrixWorld);
      for(const mesh of stands){
@@ -258,16 +329,14 @@ globalThis.RCBSVegetation=(()=>{
        }
      }
      // Layer-major leaf order keeps coverage uniform across every stand.
-     for(const mesh of foliage){
+     updateFoliage(q);
+     for(const mesh of foliage||[]){
        const pixels=density(mesh,camera,scale,height);
        const layers=pixels<5?1:pixels<9?2:3;
        mesh.count=Math.round(mesh.instanceMatrix.count*Math.min(q.leaves,layers)/3);
        mesh.visible=mesh.count>0;
      }
-     for(const mesh of turf){
-       mesh.count=Math.round(mesh.instanceMatrix.count*q.grass/100);
-       mesh.visible=mesh.count>0;
-     }
+     updateGrass(q);
    }};
  }
  return {install,crown};

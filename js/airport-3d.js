@@ -560,6 +560,8 @@ function ensureAirframe(flight){
  if(!flight.mesh)flight.mesh=aircraft(flight);
 }
 function warmAirframes(queue){
+ // Phone browsers retain less memory per tab. Build future aircraft when they spawn.
+ if(/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent))return;
  if(!queue.length)return;
  const prepare=()=>{
   ensureAirframe(queue.shift());

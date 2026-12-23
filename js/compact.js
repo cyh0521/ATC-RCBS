@@ -30,9 +30,11 @@ globalThis.RCBSCompact=(()=>{
  // Project fixed building footprints onto the airfield once, then soften their edges.
  function bake(T,terminal,sites){
   const sheet=document.createElement('canvas');
-  sheet.width=2048;
-  sheet.height=768;
+  sheet.width=512;
+  sheet.height=192;
   const c=sheet.getContext('2d');
+  // Keep world-to-UV coverage while reducing compact-only texture storage.
+  c.scale(.25,.25);
   c.translate(1024,470.5);
   c.scale(1/siteScale,1/siteScale);
   function point(v,first){
@@ -68,8 +70,9 @@ globalThis.RCBSCompact=(()=>{
   });
   const soft=sheet.cloneNode();
   const ctx=soft.getContext('2d');
-  ctx.filter='blur(2px)';
+  ctx.filter='blur(.5px)';
   ctx.drawImage(sheet,0,0);
+  sheet.width=sheet.height=0;
   const texture=new T.CanvasTexture(soft);
   texture.flipY=false;
   return texture;
