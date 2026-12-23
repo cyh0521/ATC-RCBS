@@ -2,8 +2,10 @@
 (async()=>{
  const diagnostics=globalThis.ATCDiagnostics;
  try{
+  await globalThis.RCBSOrientation?.waitForLandscape();
   const sources=JSON.parse(document.getElementById('scene-scripts').textContent);
   for(const src of sources){
+   await globalThis.RCBSOrientation?.waitForLandscape();
    if(src.startsWith('js/airport-3d.js')&&diagnostics?.stop('modules')){
     diagnostics.stopped('modules');return;
    }

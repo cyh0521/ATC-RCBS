@@ -19,9 +19,9 @@ function bridgeExtension(f,time){
 // RCBS introductory scenario. Kinematics and handoff windows are gameplay values.
 // Coordinates on the ground are in airfield-plan pixels. Radar fixes are NM east/north of RCBS.
 const seats = {
- GND:{label:'金門地面',enLabel:'Kinmen Ground',freq:'126.2'},
- TWR:{label:'塔臺',enLabel:'Kinmen Tower',freq:'118.0'},
- APP:{label:'高雄近場',enLabel:'Kaohsiung Approach',freq:'124.6'}
+ GND:{label:'金門地面',shortLabel:'地面',enLabel:'Kinmen Ground',freq:'126.2'},
+ TWR:{label:'塔臺',shortLabel:'塔臺',enLabel:'Kinmen Tower',freq:'118.0'},
+ APP:{label:'高雄近場',shortLabel:'近場',enLabel:'Kaohsiung Approach',freq:'124.6'}
 };
 const twyPhonetic={A:'Alpha',B:'Bravo',C:'Charlie',D:'Delta',N:'November'};
 const natoAlpha=n=>['Alpha','Bravo','Charlie','Delta','Echo','Foxtrot','Golf','Hotel','India','Juliett','Kilo','Lima','Mike','November','Oscar','Papa','Quebec','Romeo','Sierra','Tango','Uniform','Victor','Whiskey','X-ray','Yankee','Zulu'][n%26];
@@ -412,10 +412,10 @@ class AirportSession {
   if(h)return [];
   if(s!==f.owner)return [];
   const out=[],to=this.targetSeat(f);
-  if(to)out.push(['offer','移交'+seats[to].label]);
+  if(to)out.push(['offer','移交'+seats[to].shortLabel]);
   switch(f.phase){
    case 'gate':out.push(['clearance','離場許可']);break;
-   case 'cleared':out.push(['push06','RWY 06 · 後推朝'+(pushbackFacing(f,'06')==='east'?'東':'西')],['push24','RWY 24 · 後推朝'+(pushbackFacing(f,'24')==='east'?'東':'西')]);break;
+   case 'cleared':out.push(['push06','06 後推向'+(pushbackFacing(f,'06')==='east'?'東':'西')],['push24','24 後推向'+(pushbackFacing(f,'24')==='east'?'東':'西')]);break;
    case 'ready':{
     const holds=[['A',A],['B',B],['C',C],['D',D]].filter(([,tx])=>f.pushFacing==='east'?tx>f.position[0]+15:tx<f.position[0]-15);
     for(const [name] of holds)out.push(['taxi'+name,name]);
@@ -426,7 +426,7 @@ class AirportSession {
     const rwy=f.rwy||'06';
     out.push(['lineup',rwy+' 跑道頭等待']);
     if(isProp(f)&&((rwy==='06'&&(f.holdName==='D'||f.holdName==='C'))||(rwy==='24'&&(f.holdName==='C'||f.holdName==='B')))){
-     out.push(['lineupInt',f.holdName+' 交叉口進跑道']);
+     out.push(['lineupInt','由 '+f.holdName+' 進跑道']);
     }
    }break;
    case 'backtrack':case 'turn':if(s==='TWR'&&!f.takeoffCleared)out.push(['takeoff','許可起飛'],['waitTakeoff','等待起飛']);break;
@@ -437,42 +437,42 @@ class AirportSession {
     }else if(f._holdMenu==='SANDY'){
      out.push(['holdSandy3000','3000 呎'],['holdSandy4000','4000 呎'],['holdSandy5000','5000 呎'],['holdMenuBack','返回']);
     }else{
-     out.push(['ils','ILS 06 進場'],['ils24','ILS 24 進場']);
-     if(this.canVisualApproach())out.push(['vis06','目視 06 進場'],['vis24','目視 24 進場']);
-     out.push(['menuSpica','SPICA 盤旋等待'],['menuSandy','SANDY 盤旋等待']);
+     out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
+     if(this.canVisualApproach())out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
+     out.push(['menuSpica','SPICA 盤旋'],['menuSandy','SANDY 盤旋']);
     }
     break;
    case 'holding':{
     const fix=f.holdFix||'SPICA',cur=f.holdAltFt||(fix==='SANDY'?3000:4000);
     const alts=fix==='SANDY'?[3000,4000,5000]:[4000,5000,6000];
-    out.push(['ils','ILS 06 進場'],['ils24','ILS 24 進場']);
-    if(this.canVisualApproach())out.push(['vis06','目視 06 進場'],['vis24','目視 24 進場']);
+    out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
+    if(this.canVisualApproach())out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
     for(const a of alts){
-     if(a!==cur)out.push(['alt'+fix+a,(a<cur?'下降至 ':'爬升至 ')+a+' 呎']);
+     if(a!==cur)out.push(['alt'+fix+a,(a<cur?'降至 ':'升至 ')+a+' 呎']);
     }
     break;
    }
    case 'approach':
-    if(s==='APP'&&!f.slowed)out.push(['slow','減速拉開間隔']);
+    if(s==='APP'&&!f.slowed)out.push(['slow','減速']);
     if(s==='TWR'){
      if(!f.land){
       if(isProp(f)){
-       if(f.rwy==='24')out.push(['landB','許可落地，由 B 脫離'],['landC','許可落地，由 C 脫離']);
-       else out.push(['landC','許可落地，由 C 脫離'],['land','許可落地，由 B 脫離']);
+       if(f.rwy==='24')out.push(['landB','落地／B 脫離'],['landC','落地／C 脫離']);
+       else out.push(['landC','落地／C 脫離'],['land','落地／B 脫離']);
       }else{
-       if(f.rwy==='24')out.push(['landC','許可落地，由 C 脫離'],['landD','許可落地，由 D 脫離']);
-       else out.push(['land','許可落地，由 B 脫離'],['landA','許可落地，由 A 脫離']);
+       if(f.rwy==='24')out.push(['landC','落地／C 脫離'],['landD','落地／D 脫離']);
+       else out.push(['land','落地／B 脫離'],['landA','落地／A 脫離']);
       }
      }
-     out.push(['missed','指示重飛']);
+     out.push(['missed','重飛']);
     }break;
    case 'air':if(s==='APP'){
-    out.push(['release','接續 CUBON 1A 離場']);
-    if(f.maxAltFt===3000)out.push(['climb6000','許可爬升 6000 呎']);
-    else out.push(['climb3000','限制高度 3000 呎']);
+    out.push(['release','CUBON 1A 離場']);
+    if(f.maxAltFt===3000)out.push(['climb6000','升至 6000 呎']);
+    else out.push(['climb3000','限高 3000 呎']);
    }break;
    case 'vacated':if(s==='GND'){
-    for(let n=1;n<=6;n++)out.push(['stand'+n,'經 N 至 '+n+' 號機位']);
+    for(let n=1;n<=6;n++)out.push(['stand'+n,'N→'+n+' 號機位']);
    }break;
   }
   return out;

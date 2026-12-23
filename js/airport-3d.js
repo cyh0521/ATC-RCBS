@@ -6,7 +6,10 @@ const litCanvas = get('lit-scene');
 let airportRenderer;
 let drawLitScene,initializing=true,preparingScene=false,preparedItems=null,firstFrameSubmitted=false;
 const startupDiagnostics=globalThis.ATCDiagnostics;
-const startupPause=()=>new Promise(resolve=>setTimeout(resolve,16));
+const startupPause=async()=>{
+ await new Promise(resolve=>setTimeout(resolve,16));
+ await globalThis.RCBSOrientation?.waitForLandscape();
+};
 let contextLost=false, renderRetryTimer=0, renderRetryCount=0;
 const renderStatus=document.createElement('div');
 renderStatus.setAttribute('role','status');
@@ -67,20 +70,30 @@ const camera = {...planView,manualOrbit:false,clay:location.hash==='#clay'};
 let game=new AirportSession(),previous=null,hits=[],scale=1,camAnim=null;
 function worldPoint(p){return [siteX(p[0]),p[2]+tyreContactHeight,siteZ(p[1])]}
 function planeInScene(f){return Math.hypot(f.position[0]-836,f.position[1]-471)<=75000}
-function viewPose(mode,w,h){
+function viewPose(mode,w,h,followZoom){
  if(mode===3)return {...runway06View};
  if(mode===4)return {...runway24View};
  if(mode===5)return {...planView};
  const subject=game.planes[game.selected];
  if(!planeInScene(subject))return viewPose(5,w,h);
  const [px,py,pz]=worldPoint(subject.position);
- const shiftPx=w>768?Math.min(w*.085,130):0,baseScale=Math.min(w/285,h/137);
+ let shiftPx=w>768?Math.min(w*.085,130):0;
+ const baseScale=Math.min(w/285,h/137);
+ const mobileFollow=mode===1&&mobileSceneLayout.matches;
+ if(mobileFollow){
+  const origin=canvas.getBoundingClientRect().left;
+  const strip=get('strip-dock').getBoundingClientRect();
+  const hud=document.querySelector('.hud-layer').getBoundingClientRect();
+  const left=clamp(strip.right-origin,0,w),right=clamp(hud.right-origin,left,w);
+  shiftPx=(left+right-w)/2;
+ }
  if(mode===1){
   const towerEye=previewTowerEye();
   const dx=px-towerEye.x,dz=pz-towerEye.z;
   const yaw=camera.manualOrbit?camera.yaw:(Math.hypot(dx,dz)>.5?Math.atan2(dx,dz):camera.yaw);
-  const zoom=camera.manualOrbit?camera.zoom:14,offset=shiftPx/Math.max(1,baseScale*zoom);
-  return {viewMode:1,tracking:true,x:px-Math.cos(yaw)*offset,y:py,z:pz+Math.sin(yaw)*offset,yaw,pitch:.22,zoom:14,plan:false,perspective:true};
+  const zoom=mobileFollow?(followZoom??22):(camera.manualOrbit?camera.zoom:14);
+  const offset=shiftPx/Math.max(1,baseScale*zoom);
+  return {viewMode:1,tracking:true,x:px-Math.cos(yaw)*offset,y:py,z:pz+Math.sin(yaw)*offset,yaw,pitch:.22,zoom:mobileFollow?zoom:14,plan:false,perspective:true};
  }
  const towerEye=previewTowerEye();
  const vx=towerEye.x-px,vz=towerEye.z-pz,vy=towerEye.y-py,horiz=Math.max(1,Math.hypot(vx,vz));
@@ -106,7 +119,7 @@ function setView(mode){
  render();
 }
 function render(){
- if(initializing||startupDiagnostics?.disabled('draw'))return;
+ if(initializing||globalThis.RCBSOrientation?.blocked||startupDiagnostics?.disabled('draw'))return;
  const ua=navigator.userAgent||'';
  const isPhone=/iPhone|iPod/i.test(ua)||(/Android/i.test(ua)&&/Mobile/i.test(ua));
  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,isPhone?1.35:2);
@@ -137,7 +150,7 @@ function render(){
   }
  }else if(camera.viewMode===1||camera.viewMode===2){
   if(inScene){
-   const pose=viewPose(camera.viewMode,w,h);
+   const pose=viewPose(camera.viewMode,w,h,camera.zoom);
    camera.x=pose.x;camera.y=pose.y;camera.z=pose.z;camera.plan=false;camera.perspective=true;
    if(camera.viewMode===2||!camera.manualOrbit){camera.yaw=pose.yaw;camera.pitch=pose.pitch}
    if(camera.viewMode===2)camera.zoom=pose.zoom;
@@ -556,6 +569,7 @@ for(let m=1;m<=5;m++)get('view-'+m).onclick=()=>setView(m);
 const mobileViewSelect=get('mobile-view');
 if(mobileViewSelect)mobileViewSelect.onchange=()=>setView(Number(mobileViewSelect.value));
 window.addEventListener('keydown',e=>{
+ if(globalThis.RCBSOrientation?.blocked)return;
  if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;
  if((e.key==='p'||e.key==='P')&&!game.done){game.paused=!game.paused;previous=null;render();return;}
  const m=Number(e.key);if(m>=1&&m<=5)setView(m);
@@ -563,6 +577,7 @@ window.addEventListener('keydown',e=>{
 const radarCanvas=get('radar-view');
 if(radarCanvas)radarCanvas.onpointerup=e=>{const r=radarCanvas.getBoundingClientRect(),hit=radarHits.find(p=>Math.hypot(p.x-(e.clientX-r.left),p.y-(e.clientY-r.top))<22);if(hit)select(hit.i)};
 window.addEventListener('resize',()=>{drawRadar();render()});
+window.addEventListener('rcbsorientationchange',()=>{previous=null;cameraDirty=true;render()});
 let cameraDirty=false;
 function ensureAirframe(flight){
  if(startupDiagnostics?.disabled('aircraft'))return;
@@ -586,6 +601,7 @@ function warmAirframes(queue){
 }
 let sceneReady=false;
 async function startAirportScene(){
+ await globalThis.RCBSOrientation?.waitForLandscape();
  const loadingStatus=get('ld-status');
  if(loadingStatus)loadingStatus.textContent='建立機體模型…';
  startupDiagnostics?.record('console');
@@ -612,12 +628,12 @@ async function startAirportScene(){
  startupDiagnostics?.record('scene-items');
  preparingScene=true;
  render();
- preparingScene=false;
  startupDiagnostics?.record('scene-items','end');
  await airportRenderer.prepare?.(preparedItems||[]);
- preparedItems=null;
  await startupPause();
  if(startupDiagnostics?.stop('meshes')){startupDiagnostics.stopped('meshes');return;}
+ preparingScene=false;
+ preparedItems=null;
 document.addEventListener('visibilitychange',()=>{previous=null});
 const ldScreen=get('loading-screen'),ldFill=get('ld-fill'),ldStatus=get('ld-status');
 if(ldFill)ldFill.style.width='65%';
@@ -644,6 +660,7 @@ let interval=1000/30;
 let nextFrame=0;
 function bootFrame(now){
  requestAnimationFrame(bootFrame);
+ if(globalThis.RCBSOrientation?.blocked){previous=null;return;}
  if(!sceneReady){
   const satOk=!drawLitScene||!drawLitScene.isReady||drawLitScene.isReady();
   if(firstFrameSubmitted&&satOk)finishLoading();

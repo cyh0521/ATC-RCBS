@@ -1,9 +1,12 @@
 :root {--selected-bg: #f2c75c; --selected-border: #ffe398; --selected-text: #111}
 .clock-wind, .strip-rosters {display: contents}
 .mobile-controls, .pause-icon {display: none}
+/* Commands stay above the other HUD panels while modal dialogs retain priority. */
+.action-list {z-index: 100; background: #10242b; border-radius: 4px; scrollbar-width: thin; overscroll-behavior-y: contain}
+.action-list::before {top: calc(var(--action-anchor-offset, 0px) + 6px)}
+.action-list::after {top: calc(var(--action-anchor-offset, 0px) + 14px)}
 
-@media (orientation: landscape) and (pointer: coarse) and (max-height: 600px),
-       (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) {
  .hud-layer {
   --hud-top: max(6px, env(safe-area-inset-top));
   --hud-left: max(6px, env(safe-area-inset-left));
@@ -24,15 +27,28 @@
   min-height: 0;
  }
  .hud-right {order: 0; justify-self: end; align-self: start; width: calc(100% - var(--side-width) - 8px); align-items: flex-end; z-index: 40}
- .hud-layer .topbar {width: fit-content; max-width: 100%; justify-content: flex-end; padding: 4px 6px; gap: 3px}
- .topbar .clock-wind {display: flex; align-items: center; gap: 10px; height: 26px}
+ .hud-layer .topbar {width: fit-content; max-width: 100%; justify-content: flex-end; padding: 2px 6px; gap: 3px}
+ .topbar .clock-wind {display: flex; align-items: center; gap: 10px; height: 22px}
  .topbar #clock, .topbar .wind {line-height: 1}
- .hud-right .atis-bar {width: min(280px, 100%)}
+ .hud-right .atis-bar {
+  width: min(280px, 100%);
+  gap: 5px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+ }
+ .hud-right .atis-bar .mq-track {
+  background: rgba(12,24,28,.84);
+  border: 1px solid rgba(129,201,180,.24);
+  padding: 0 9px;
+ }
  .topbar .sep, .topbar .bar-lbl, .topbar .wind svg {display: none}
  .topbar .tools {gap: 3px}
  .topbar .tools button, .topbar .tools select {padding-inline: 6px}
- .topbar button, .topbar select {height: 26px; min-height: 26px}
- .topbar .icon-btn {min-width: 26px}
+ .topbar button, .topbar select {height: 22px; min-height: 22px}
+ .topbar .icon-btn {width: 24px; min-width: 24px; height: 22px; min-height: 22px}
  .topbar #views, .topbar #rate, .topbar #atis-btn {display: none}
  .score-pill, .score-toast, .stat-box:has(#res-score) {display: none}
  .topbar .status.rwy-open {
@@ -51,7 +67,10 @@
   border-radius: 5px;
  }
  .mobile-controls svg {width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7}
- .mobile-camera {position: relative; border: 1px solid #466961; border-radius: 5px; background: #14282e; color: #dbf2ec}
+ .mobile-camera {position: relative; border-radius: 3px; color: #dbf2ec}
+ .topbar button, .topbar .mobile-camera {border: 0; background: transparent; box-shadow: none}
+ .topbar .status {width: 22px; height: 22px; border: 0; box-shadow: none}
+ .topbar .status:not(.rwy-open):not(.rwy-app):not(.rwy-busy) {background: transparent}
  .topbar button:active:not(:disabled),
  .topbar button:focus-visible,
  .mobile-controls button[aria-expanded="true"],
@@ -65,7 +84,7 @@
   color: var(--selected-text);
  }
  .mobile-camera select {position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer}
- #pause {width: 26px; padding: 0}
+ #pause {width: 24px; padding: 0}
  #pause-label, .pause-play, #pause.paused .pause-bars {display: none}
  .pause-icon {display: block; width: 16px; height: 16px; fill: currentColor}
  #pause.paused .pause-play {display: block}
@@ -91,8 +110,11 @@
  .strip-model, .strip-route, .efsts-fix-time, .strip-seat {font-size: 9px}
  .efsts-stat-top {flex-direction: column; align-items: flex-start}
  .strip-phase {white-space: normal; overflow-wrap: anywhere}
- .efsts-id-row, .strip-route {flex-wrap: wrap; gap: 2px 4px}
- .strip-route {overflow: visible}
+ .efsts-id-row {flex-wrap: wrap; gap: 2px 4px}
+ .strip-route {flex-wrap: nowrap; gap: 2px; overflow: hidden}
+ .strip-dir, .strip-icao {flex: none}
+ .strip-city {min-width: 0; overflow: hidden; text-overflow: ellipsis}
+ .strip-icao {font-size: 7px; line-height: 1.1; letter-spacing: 0; padding: 1px 2px}
  .dock-col {width: var(--comms-width); gap: 3px; padding-bottom: 25.5px}
  .ch-row, .mq-track, .ch {height: 19px}
  .mq-text {font-size: 11px}
@@ -100,7 +122,7 @@
  .strip-dock .action-list:not(:empty):not(.outside-roster) {
   position: absolute;
   left: calc(100% + 12px);
-  z-index: 36;
+  z-index: 100;
   display: flex;
   flex-direction: column;
   width: max-content;
@@ -113,6 +135,7 @@
  .strip-dock .action-list::before,
  .strip-dock .action-list::after {display: block}
  .strip-dock .action-list button {
+  flex-shrink: 0;
   height: var(--strip-action-height, 31px);
   padding: 0 12px;
   font-size: 11px;
@@ -121,12 +144,28 @@
  #briefing-modal {padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left)); overflow-y: auto; align-items: safe center}
 }
 
-@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
- .hud-layer {--side-width: clamp(150px, 49vw, 232px)}
- .hud-top {grid-template-rows: auto minmax(0, 1fr); row-gap: 6px}
- .hud-right {width: 100%}
- .hud-left {grid-area: 2 / 1}
- .dock-col {width: 100%}
- .radar-panel {top: 8px}
- #radar-view {height: clamp(162px, 42dvh, 332px)}
+/* The notice remains available before any renderer or model is initialized. */
+.landscape-notice {
+ position: fixed;
+ inset: 0;
+ width: 100vw;
+ height: 100dvh;
+ max-width: none;
+ max-height: none;
+ margin: 0;
+ padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+ border: 0;
+ border-radius: 0;
+ background: #10242b;
+ color: #edf4f1;
+ font: 14px/1.6 system-ui, "Microsoft JhengHei", sans-serif;
+ text-align: center;
+ z-index: 30000;
 }
+.landscape-notice[open] {display: grid; place-content: center; justify-items: center; gap: 18px}
+.landscape-notice::backdrop {background: #10242b}
+.landscape-notice h2 {font-size: 23px; margin: 0}
+.landscape-notice p {margin: 0; max-width: 28em; line-height: 1.7}
+.landscape-notice small {max-width: 28em; color: #bbcfce; line-height: 1.7}
+.landscape-notice a {color: #e9c775; padding: 8px}
+.landscape-notice button {min-height: 44px; padding: 8px 16px}

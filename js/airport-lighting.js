@@ -2449,6 +2449,7 @@ function createAirportRenderer(surface) {
  };
  if(updateCoast)draw.isReady = () => typeof KINMEN_SAT === 'undefined' || uniforms.hasSat.value !== 0;
  draw.prepare=async items=>{
+  await globalThis.RCBSOrientation?.waitForLandscape();
   diagnostics?.record('mesh-preparation');
   showTerminal();
   if(quality?.compact&&terminal&&!compactAssets){
@@ -2457,6 +2458,7 @@ function createAirportRenderer(surface) {
    diagnostics?.record('compact-assets','end');
   }
   for(const item of items){
+   await globalThis.RCBSOrientation?.waitForLandscape();
    const definition=item.airframe||flights.find(f=>f.cleanMesh===item.mesh||f.mesh===item.mesh);
    const splitSkin=definition?.model==='ATR 72-600'&&definition.stowedExterior;
    const exterior=(item.gear??1)<=.001&&definition?.stowedExterior;

@@ -185,18 +185,36 @@ function restartSession(){
 function isDepFlight(p){
  return p.id==='AE102'||p.id==='B7306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(p.phase);
 }
-const mobileSceneLayout=matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 600px), (orientation: portrait) and (pointer: coarse) and (max-width: 600px)');
+const mobileSceneLayout=matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 600px)');
 function positionStripActions(){
  const actions=get('actions'),strip=get('strip-'+game.selected);
  if(!actions||!strip||strip.style.display==='none')return;
  const rosters=mobileSceneLayout.matches?get('strip-rosters'):null;
- const top=strip.offsetTop-(rosters?.scrollTop||0);
- if(rosters){
-  const height=strip.offsetHeight;
-  actions.style.setProperty('--strip-action-height',height+'px');
-  actions.classList.toggle('outside-roster',top>=rosters.clientHeight||top+height<=0);
+ const rowTop=strip.offsetTop-(rosters?.scrollTop||0);
+ const height=strip.offsetHeight;
+ const outside=!!rosters&&(rowTop>=rosters.clientHeight||rowTop+height<=0);
+ actions.classList.toggle('outside-roster',outside);
+ if(rosters)actions.style.setProperty('--strip-action-height',height+'px');
+ if(outside)return;
+ const dock=actions.parentElement.getBoundingClientRect();
+ const hud=document.querySelector('.hud-layer').getBoundingClientRect();
+ const available=Math.max(1,hud.bottom-hud.top);
+ // Measure the buttons, excluding the floating connector and current scroll position.
+ let contentTop=Infinity,contentBottom=-Infinity;
+ for(const button of actions.children){
+  const rect=button.getBoundingClientRect();
+  contentTop=Math.min(contentTop,rect.top);
+  contentBottom=Math.max(contentBottom,rect.bottom);
  }
- actions.style.top=Math.max(0,top)+'px';
+ const contentHeight=Math.max(0,contentBottom-contentTop);
+ const visibleHeight=Math.min(contentHeight,available);
+ const anchorTop=dock.top+rowTop;
+ const top=Math.max(hud.top,Math.min(anchorTop,hud.bottom-visibleHeight));
+ const anchorOffset=Math.max(0,Math.min(anchorTop-top,visibleHeight-28));
+ actions.style.maxHeight=available+'px';
+ actions.style.overflowY=contentHeight>available?'auto':'visible';
+ actions.style.top=(top-dock.top)+'px';
+ actions.style.setProperty('--action-anchor-offset',anchorOffset+'px');
 }
 function initConsole(){
  if(game.mission){
@@ -256,7 +274,7 @@ function initConsole(){
  });
  get('tools-close')?.addEventListener('click',closeTools);
  toolsModal?.addEventListener('click',e=>{if(e.target===toolsModal)closeTools();});
- window.addEventListener('keydown',e=>{if(e.key==='Escape'){closeTools();get('radar-modal')?.classList.remove('show');}});
+ window.addEventListener('keydown',e=>{if(globalThis.RCBSOrientation?.blocked)return;if(e.key==='Escape'){closeTools();get('radar-modal')?.classList.remove('show');}});
  if(get('sound'))get('sound').onclick=()=>{soundOn=!soundOn;globalThis.AirportAudio?.setEnabled(soundOn);get('sound').setAttribute('aria-pressed',soundOn);get('sound').textContent=soundOn?'音效開':'靜音';if(soundOn){if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('ui');else ping(660,.06)}};
  if(get('music-btn'))get('music-btn').onclick=()=>{const next=!(globalThis.AirportAudio?.isMusicEnabled?.()??true);globalThis.AirportAudio?.setMusicEnabled?.(next);get('music-btn').setAttribute('aria-pressed',next);get('music-btn').textContent=next?'配樂開':'配樂關';if(next)globalThis.AirportAudio?.playUiClick?.('ui')};
  const setAtcLang=lang=>{
@@ -578,7 +596,6 @@ function updateRadarTip(){
  const actions=game.actions(f);
  const busy=game.isChannelBusy(game.seat,f);
  const actBox=get('actions');
- positionStripActions();
  if(changed('actions',[game.selected,game.seat,busy,...actions.map(a=>a[0])].join('|'))){
   previewRoute=null;
   if(actBox)actBox.classList.toggle('cols-4',actions.some(([k])=>k.startsWith('taxi')));
@@ -629,6 +646,7 @@ function updateRadarTip(){
    get('actions').append(b);
   }
  }
+ positionStripActions();
  if(game.events.length>lastEventCount){
   const newest=game.events[game.events.length-1];
   if(newest&&newest.who!==game.seat&&newest.channel!=='協調'){
