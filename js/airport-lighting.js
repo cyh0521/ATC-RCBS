@@ -258,31 +258,66 @@ function createAirportRenderer(surface) {
   hasNear: { value: 0 },
   time: { value: 0 }
  };
- {
-  const loadSat = (src, targetKey, flagKey, fallbackSrc) => {
-   const img = new Image();
-   img.onload = () => {
-    const tex = new THREE.Texture(img);
-    tex.encoding = THREE.sRGBEncoding;
-    tex.flipY = false;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
-    tex.needsUpdate = true;
-    uniforms[targetKey].value = tex;
-    uniforms[flagKey].value = 1;
-   };
-   img.onerror = () => {
-    if (fallbackSrc) { loadSat(fallbackSrc, targetKey, flagKey, null); }
-    else { uniforms[flagKey].value = -1; }
-   };
-   img.src = src;
-  };
-  loadSat('assets/region-sat-outer.jpg?v=hd3', 'satOuter', 'hasOuter', null);
-  loadSat('assets/kinmen-sat-hd.jpg?v=hd1', 'satMap', 'hasSat', typeof KINMEN_SAT !== 'undefined' ? KINMEN_SAT : null);
-  loadSat('assets/kinmen-sat-near.jpg?v=hd1', 'satNear', 'hasNear', null);
+ // Decode one satellite image at a time. Compact files prevent full-size decode peaks.
+ const satelliteLayers=[
+  ['region-sat-outer','satOuter','hasOuter',null],
+  ['kinmen-sat-hd','satMap','hasSat',typeof KINMEN_SAT!=='undefined'?KINMEN_SAT:null],
+  ['kinmen-sat-near','satNear','hasNear',null]
+ ];
+ let satelliteMode=null,satelliteGeneration=0,pendingSatellite=null;
+ function updateSatelliteQuality(){
+  const mode=(quality?quality.compact:isPhone)?'compact':'full';
+  if(mode===satelliteMode)return;
+  satelliteMode=mode;
+  const generation=++satelliteGeneration;
+  if(pendingSatellite){
+   pendingSatellite.onload=pendingSatellite.onerror=null;
+   pendingSatellite.src='';pendingSatellite=null;
+  }
+  function loadLayer(index){
+   if(generation!==satelliteGeneration||index>=satelliteLayers.length)return;
+   const [name,targetKey,flagKey,fallback]=satelliteLayers[index];
+   function load(src,fallbackSrc){
+    const img=new Image();
+    pendingSatellite=img;
+    img.onload=()=>{
+     if(generation!==satelliteGeneration)return;
+     pendingSatellite=null;
+     const tex=new THREE.Texture(img);
+     tex.encoding=THREE.sRGBEncoding;
+     tex.flipY=false;
+     tex.generateMipmaps=true;
+     tex.minFilter=THREE.LinearMipmapLinearFilter;
+     tex.magFilter=THREE.LinearFilter;
+     tex.anisotropy=Math.min(mode==='compact'?2:16,renderer.capabilities.getMaxAnisotropy());
+     tex.needsUpdate=true;
+     const previous=uniforms[targetKey].value;
+     uniforms[targetKey].value=tex;
+     uniforms[flagKey].value=1;
+     if(typeof cameraDirty!=='undefined')cameraDirty=true;
+     if(previous!==satTex){
+      previous.dispose();
+      if(previous.image instanceof HTMLImageElement)previous.image.src='';
+     }
+     loadLayer(index+1);
+    };
+    img.onerror=()=>{
+     if(generation!==satelliteGeneration)return;
+     pendingSatellite=null;
+     if(fallbackSrc)load(fallbackSrc,null);
+     else{
+      if(uniforms[targetKey].value===satTex)uniforms[flagKey].value=-1;
+      console.warn('Satellite image unavailable',name,mode);
+      loadLayer(index+1);
+     }
+    };
+    img.src=src;
+   }
+   load('assets/'+name+(mode==='compact'?'-compact':'')+'.jpg?v=sat-memory1',fallback);
+  }
+  loadLayer(0);
  }
+ updateSatelliteQuality();
 
  const noiseGLSL = `
   float kHash(vec2 p){return fract(sin(dot(mod(p,256.),vec2(127.1,311.7)))*43758.5453);}
@@ -1968,6 +2003,7 @@ function createAirportRenderer(surface) {
   const dt = paused || lastDrawTime === null ? 0 : Math.max(0, Math.min(0.06, realNow - lastDrawTime));
   lastDrawTime = realNow;
   const q=quality?.current;
+  updateSatelliteQuality();
   if(q){
    const size=Math.min(q.shadow,maxShadow);
    const enabled=size>0;

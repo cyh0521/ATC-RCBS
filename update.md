@@ -881,3 +881,12 @@
 - 透視及降雨測試確認實際建立 1536×896 反射目標與 1280×720 後製目標。已目視檢查俯視植被／機坪／跑道和降雨透視畫面，未見黑畫面或場景缺失。
 - 滑鼠點選飛機、滾輪縮放、左鍵旋轉、右鍵平移、P 暫停／繼續與數字視角鍵通過。瀏覽器 Runtime／console error 記錄為零，WebGL context 未失效。
 - 測試使用本機靜態伺服器及無頭 Chrome，診斷攔截只存在測試伺服器回應，未寫入遊戲腳本。結果不代表 iPhone SE2 實機穩定性或長時間效能驗收。
+## iPhone SE2 載入再排查：衛星影像解碼尖峰
+
+- 查明三張衛星圖在輕量與 Mobile 仍使用原始影像，尺寸為 4096×2368、4096×2048、4096×4096，原始 RGBA 約 133 MiB，尚未計入 GPU 貼圖及 mipmap。此為明確資源負擔，尚無 SE2 崩潰紀錄可證實唯一原因。
+- 新增 assets/region-sat-outer-compact.jpg（1024×592）、kinmen-sat-hd-compact.jpg（1024×512）、kinmen-sat-near-compact.jpg（1024×1024），RGBA 合計約 8.3 MiB。輕量與 Mobile 使用小圖，高畫質與 Ultra 按需載入原圖；經典場景手機亦使用小圖。
+- 衛星圖改為逐張載入。畫質切換取消舊的未完成請求，忽略過期回呼，替換貼圖時釋放舊 GPU 資源及影像來源。低畫質各向異性上限 2，高畫質維持 16。兩個入口更新 airport-lighting 快取版本為 satellite-memory1。
+- 隔離測試通過小圖初始路徑、逐張載入、恢復原圖、替換釋放與快速切換取消。桌機 Chrome 實際請求檢查確認輕量未請求三張原圖，切到 Ultra 後原圖載入，畫質往返及鍵鼠回歸通過，無 Runtime／console error 或 WebGL 失效。
+- 本次核對 GitHub Pages 的 scene-v2.html 仍引用 airport-lighting.js?v=draw27，尚未包含本機 satellite-memory1 修正。需將三張新增圖片與修改後的 JS、入口一併部署，才能在手機測試修正版。
+- 桌機瀏覽器模擬不能代替 iPhone SE2 的 WebKit、記憶體限制與實機崩潰驗證。
+- 補充驗證：Chrome iPhone UA／觸控模擬完成四次任務進入（輕量、Mobile、輕量、Mobile），均只請求小型衛星圖，無 Runtime error 或 WebGL context lost。此結果不等同 SE2 實機穩定性保證。
