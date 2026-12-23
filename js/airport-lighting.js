@@ -5,6 +5,7 @@
 const B738_CI_CABIN={"nose":215,"tail":2018,"doors":[460.5,1756],"exits":[1023.5,1070.5],"windows":[540,564,589,613.5,637.5,661.5,687,714,740.5,767.5,796.5,821,846.5,874.5,900.5,951.5,975.5,999.5,1023.5,1070.5,1099,1127.5,1152.5,1178.5,1204.5,1228.5,1253.5,1278.5,1304.5,1330,1356,1382,1408,1436.5,1462,1486.5,1510.5,1534.5,1559.5,1584,1608.5,1632.5,1657],"inferred":[1330,1356,1382,1408],"glassWidth":10.5,"glassHeight":23,"windowCa":0.24};
 function createAirportRenderer(surface) {
  if (typeof THREE === 'undefined') return null;
+ const diagnostics=surface.id==='lit-scene'?globalThis.ATCDiagnostics:null;
  const ua = navigator.userAgent || '';
  const isIPad = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
  const isPhone = /iPhone|iPod/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua));
@@ -25,8 +26,11 @@ function createAirportRenderer(surface) {
  }
  let renderer;
  try {
+  diagnostics?.record('webgl-create');
   renderer = new THREE.WebGLRenderer({ canvas: surface, antialias: !isPhone, alpha: true, powerPreference: 'high-performance' });
+  diagnostics?.record('webgl-create','end');
  } catch (e) {
+  diagnostics?.record('webgl-create','error',e.message);
   return null;
  }
  renderer.shadowMap.enabled = !isPhone;
@@ -140,10 +144,12 @@ function createAirportRenderer(surface) {
  const doorCache=new WeakMap(),upAxis=new THREE.Vector3(0,1,0);
  let terminal, reflectApron, compactAssets;
  function showTerminal(){
+  if(diagnostics?.disabled('terminal'))return false;
   if(surface.id!=="lit-scene")return false;
   if(!terminal){
    try{
     const {metresToMap,facade}=KINMEN_TERMINAL_LAYOUT;
+    diagnostics?.record('terminal');
     const model=kinmenExterior(THREE,{gameMode:true});
     model.scale.setScalar(siteScale*metresToMap);
     model.position.set(siteX(1425),.055,siteZ(facade));
@@ -151,6 +157,7 @@ function createAirportRenderer(surface) {
     scene.add(model);
     terminal=model;
     reflectApron=globalThis.RCBSTerminal?.install(model,skyMat,noiseGLSL);
+    diagnostics?.record('terminal','end');
    }catch(error){
     console.error('Terminal preview unavailable',error);
 
@@ -266,6 +273,7 @@ function createAirportRenderer(surface) {
  ];
  let satelliteMode=null,satelliteGeneration=0,pendingSatellite=null;
  function updateSatelliteQuality(){
+  if(diagnostics?.disabled('satellite')){uniforms.hasSat.value=-1;return;}
   const mode=(quality?quality.compact:isPhone)?'compact':'full';
   if(mode===satelliteMode)return;
   satelliteMode=mode;
@@ -283,6 +291,7 @@ function createAirportRenderer(surface) {
     img.onload=()=>{
      if(generation!==satelliteGeneration)return;
      pendingSatellite=null;
+     diagnostics?.record('satellite:'+name,'decoded',img.naturalWidth+'x'+img.naturalHeight);
      const tex=new THREE.Texture(img);
      tex.encoding=THREE.sRGBEncoding;
      tex.flipY=false;
@@ -311,6 +320,7 @@ function createAirportRenderer(surface) {
       loadLayer(index+1);
      }
     };
+    diagnostics?.record('satellite:'+name,'request',mode);
     img.src=src;
    }
    load('assets/'+name+(mode==='compact'?'-compact':'')+'.jpg?v=sat-memory1',fallback);
@@ -752,14 +762,16 @@ function createAirportRenderer(surface) {
   9: new THREE.MeshStandardMaterial({ vertexColors:true, roughness:1, metalness:0, side:THREE.DoubleSide }),
   8: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
  };
+ diagnostics?.record('vegetation-install');
  const updateUltra = ultra?.install(skyMat, materials, scene, sunLight, hemiLight, surface.id);
+ diagnostics?.record('vegetation-install','end');
  const updateCoast = surface.id==='lit-scene' ? globalThis.RCBSCoast?.install({
    skyMat,terrainMat,waterMat,farSeaMat,materials,scene,uniforms,noiseGLSL,calmSea
  }) : undefined;
  terrainMat.polygonOffset = true;
  terrainMat.polygonOffsetFactor = 2;
  terrainMat.polygonOffsetUnits = 2;
- const aircraftFX=updateCoast&&globalThis.RCBSAircraft?.install(scene,skyMat);
+ const aircraftFX=diagnostics?.disabled('effects')?undefined:updateCoast&&globalThis.RCBSAircraft?.install(scene,skyMat);
  const viewerFX=surface.id==='scene'&&globalThis.ATC_FLEET_VIEWER ? globalThis.RCBSAircraft?.install(scene,skyMat,true) : undefined;
  let viewerPost;
  function renderViewer(camera,time){
@@ -811,7 +823,7 @@ function createAirportRenderer(surface) {
   finally{renderer.setRenderTarget(null);}
   renderer.render(screen,screenCamera);
  }
- const weatherFX=updateCoast&&globalThis.RCBSWeather?.install(renderer,scene,skyMat,materials,aircraftFX);
+ const weatherFX=diagnostics?.disabled('effects')?undefined:updateCoast&&globalThis.RCBSWeather?.install(renderer,scene,skyMat,materials,aircraftFX);
  const lamps=surface.id==="lit-scene"?fieldLights.slice():[];
  if(lamps.length){
   const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
@@ -1994,6 +2006,7 @@ function createAirportRenderer(surface) {
   }
  }
 
+ let firstGPUFrame=true;
  const draw = function draw(items, cam, w, h, scale, dpr, time = 0, weather = 'morning', paused = false) {
   if(lamps.length&&!vergeMask)vergeMask=buildVergeMask(typeof siteGroups==="undefined"?items:siteGroups);
   const frameStart=performance.now();
@@ -2417,10 +2430,12 @@ function createAirportRenderer(surface) {
   const sunUpdated=monitor&&renderer.shadowMap.enabled&&(renderer.shadowMap.needsUpdate||renderer.shadowMap.autoUpdate)&&(sunLight.shadow.autoUpdate||sunLight.shadow.needsUpdate);
   const query=monitor&&globalThis.RCBSPerf.begin(renderer);
   try{
+  if(firstGPUFrame)diagnostics?.record('gpu-first-submit');
   reflectApron?.(renderer,scene,threeCam,skyMesh,cam.perspective,stillKey);
   if(weatherFX)weatherFX.draw(threeCam,skyMesh,cam.perspective,stillKey);
   else if(viewerFX)renderViewer(threeCam,time);
   else renderer.render(scene, threeCam);
+  if(firstGPUFrame){diagnostics?.record('gpu-first-submit','end');firstGPUFrame=false;}
   }finally{
    if(monitor){
     renderer.info.autoReset=true;
@@ -2433,5 +2448,26 @@ function createAirportRenderer(surface) {
   quality?.sample(surface,paused,maxShadow,!!(camAnim||drag));
  };
  if(updateCoast)draw.isReady = () => typeof KINMEN_SAT === 'undefined' || uniforms.hasSat.value !== 0;
+ draw.prepare=async items=>{
+  diagnostics?.record('mesh-preparation');
+  showTerminal();
+  if(quality?.compact&&terminal&&!compactAssets){
+   diagnostics?.record('compact-assets');
+   compactAssets=globalThis.RCBSCompact.install(THREE,terminal,items,materials);
+   diagnostics?.record('compact-assets','end');
+  }
+  for(const item of items){
+   const definition=item.airframe||flights.find(f=>f.cleanMesh===item.mesh||f.mesh===item.mesh);
+   const splitSkin=definition?.model==='ATR 72-600'&&definition.stowedExterior;
+   const exterior=(item.gear??1)<=.001&&definition?.stowedExterior;
+   const phase='mesh:'+(item.name||item.airframe?.model||'aircraft');
+   diagnostics?.record(phase);
+   getMeshGroup(splitSkin?definition.cleanMesh:exterior||item.mesh,
+    !splitSkin&&exterior?[]:item.gears,item.rotors,item.surfaces,definition);
+   diagnostics?.record(phase,'end');
+   await new Promise(resolve=>setTimeout(resolve,16));
+  }
+  diagnostics?.record('mesh-preparation','end');
+ };
  return draw;
 }

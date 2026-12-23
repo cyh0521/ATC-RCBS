@@ -890,3 +890,16 @@
 - 本次核對 GitHub Pages 的 scene-v2.html 仍引用 airport-lighting.js?v=draw27，尚未包含本機 satellite-memory1 修正。需將三張新增圖片與修改後的 JS、入口一併部署，才能在手機測試修正版。
 - 桌機瀏覽器模擬不能代替 iPhone SE2 的 WebKit、記憶體限制與實機崩潰驗證。
 - 補充驗證：Chrome iPhone UA／觸控模擬完成四次任務進入（輕量、Mobile、輕量、Mobile），均只請求小型衛星圖，無 Runtime error 或 WebGL context lost。此結果不等同 SE2 實機穩定性保證。
+
+## SE2 分階段初始化紀錄與隔離測試
+
+- 新增 diagnostics.html、js/diagnostics-page.js、js/scene-diagnostics.js。正常場景啟動會在同一瀏覽器本機儲存初始化紀錄，保留最近四次；每個 checkpoint 只寫入本次紀錄，歷史只在新任務建立時輪替，減少診斷自身的配置負擔。沒有向外傳送紀錄。
+- 紀錄包含模組載入、console、WebGL 建立、renderer、衛星圖請求／解碼、額外植被、航廈、個別機體、場景項目組裝、逐網格建立、首幀 GPU 提交與首幀返回。捕捉 JavaScript／Promise／資源／console 錯誤及 WebGL context lost／restored，並保留尚未完成階段。
+- 診斷頁提供完整載入及五個停止點（模組後、WebGL 前、renderer 後、機體後、首幀前），另可分別停用衛星、額外植被、航廈、機體、天候與機體特效。停用僅在 diagnostics=1 明確啟用時生效。刻意停止及關頁也會留下未完成紀錄，需配合測試參數判讀。
+- 修正初始化順序風險。WebGL context 事件在 renderer 建立前註冊；Ultra 模組依序載入並讓出主執行緒；renderer、機體及場景網格分批建立，首幀之前先準備網格。移除固定 2.5／3 秒強制完成載入，改為首幀返回且必要衛星圖就緒後才完成。
+- 初始 WebGL 建立失敗時顯示載入失敗並留紀錄。畫質、模型、材質、反射設定保留。診斷停用航廈也會略過依賴航廈的簡化資產烘焙。
+- Chrome 實際 WebGL 測試通過五個停止點、五個停用測試、跨導覽保留四次紀錄。隔離測試期間無 Runtime／console error。紀錄輪替及明確啟用開關的隔離測試亦通過。
+- 桌機 1280×720 的輕量 → Mobile → Ultra → 輕量 → Ultra 畫質恢復，以及滑鼠選機、滾輪、左鍵旋轉、右鍵平移、P／數字快捷鍵均通過，完整植被、原圖與反射恢復。拖曳自動化已改為傳送一致的按鍵狀態，避免測試工具在拖曳中釋放 capture 造成誤判。
+- Chrome iPhone UA／觸控模擬反覆進入四次輕量／Mobile 任務通過。此測試不能重現 SE2 的 WebKit 程序或 GPU 崩潰。SE2 實際崩潰階段與根因尚待裝置紀錄確認，未宣稱問題已根治。
+- 部署本批全部修改與新檔案後，使用同一台 SE2、同一個 Edge 開啟 diagnostics.html，選 Mobile 執行完整載入。若崩潰，重新進診斷頁複製紀錄；依尚未完成階段與隔離結果繼續定位。
+- 補充回歸：共用初始化改動後，經典場景可正常完成首幀與進入任務，數字視角切換通過。

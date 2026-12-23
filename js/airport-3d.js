@@ -4,9 +4,9 @@ const ctx = canvas.getContext('2d');
 const get = id => document.getElementById(id);
 const litCanvas = get('lit-scene');
 let airportRenderer;
-try { airportRenderer=createAirportRenderer(litCanvas); }
-catch(error){console.warn('Airport lighting unavailable',error)}
-let drawLitScene=airportRenderer;
+let drawLitScene,initializing=true,preparingScene=false,preparedItems=null,firstFrameSubmitted=false;
+const startupDiagnostics=globalThis.ATCDiagnostics;
+const startupPause=()=>new Promise(resolve=>setTimeout(resolve,16));
 let contextLost=false, renderRetryTimer=0, renderRetryCount=0;
 const renderStatus=document.createElement('div');
 renderStatus.setAttribute('role','status');
@@ -19,6 +19,7 @@ function showRenderStatus(message){
 }
 litCanvas.addEventListener('webglcontextlost',event=>{
  event.preventDefault();
+ startupDiagnostics?.record('webgl-context','lost',event.statusMessage);
  contextLost=true;
  clearTimeout(renderRetryTimer);
  drawLitScene=null;
@@ -28,12 +29,14 @@ litCanvas.addEventListener('webglcontextlost',event=>{
 });
 litCanvas.addEventListener('webglcontextrestored',()=>{
  // Three.js has restored its internal WebGL resources on this same canvas.
+ startupDiagnostics?.record('webgl-context','restored');
  contextLost=false;
  renderRetryCount=0;
  drawLitScene=airportRenderer;
  cameraDirty=true;
 });
 function recoverRenderError(error){
+ startupDiagnostics?.fail(error);
  console.error('Airport 3D render failed',error,{
   time:game.time,flight:game.planes[game.selected]?.id,view:camera.viewMode
  });
@@ -103,6 +106,7 @@ function setView(mode){
  render();
 }
 function render(){
+ if(initializing||startupDiagnostics?.disabled('draw'))return;
  const ua=navigator.userAgent||'';
  const isPhone=/iPhone|iPod/i.test(ua)||(/Android/i.test(ua)&&/Mobile/i.test(ua));
  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,isPhone?1.35:2);
@@ -161,6 +165,7 @@ function render(){
  const audioSources=[];
  hits=[];
  game.planes.forEach((f,i)=>{
+  if(startupDiagnostics?.disabled('aircraft'))return;
   if((f.spawnAt&&f.spawnAt>game.time)||Math.hypot(f.position[0]-836,f.position[1]-471)>75000)return;
   ensureAirframe(flights[i]);
   const [x,baseY,z]=worldPoint(f.position);
@@ -208,9 +213,12 @@ function render(){
   const [sx,sy,,lens]=project([x,y+1,z]);
   if(lens>.03&&sx>0&&sx<w&&sy>0&&sy<h)hits.push({x:sx,y:sy,i});
  });
+ if(preparingScene){preparedItems=items;return;}
  if(drawLitScene){
   try{
+   if(!firstFrameSubmitted)startupDiagnostics?.record('first-frame');
    drawLitScene(items,camera,w,h,scale,dpr,game.time,game.weather,game.paused);
+   if(!firstFrameSubmitted){startupDiagnostics?.record('first-frame','end');firstFrameSubmitted=true;}
    if(!contextLost&&(!renderStatus.hidden||renderRetryCount)){
     renderRetryCount=0;
     showRenderStatus('');
@@ -557,7 +565,13 @@ if(radarCanvas)radarCanvas.onpointerup=e=>{const r=radarCanvas.getBoundingClient
 window.addEventListener('resize',()=>{drawRadar();render()});
 let cameraDirty=false;
 function ensureAirframe(flight){
- if(!flight.mesh)flight.mesh=aircraft(flight);
+ if(startupDiagnostics?.disabled('aircraft'))return;
+ if(!flight.mesh){
+  const phase='airframe:'+flight.id+':'+flight.model;
+  startupDiagnostics?.record(phase);
+  flight.mesh=aircraft(flight);
+  startupDiagnostics?.record(phase,'end');
+ }
 }
 function warmAirframes(queue){
  // Phone browsers retain less memory per tab. Build future aircraft when they spawn.
@@ -571,15 +585,39 @@ function warmAirframes(queue){
  else setTimeout(prepare,100);
 }
 let sceneReady=false;
-function startAirportScene(){
+async function startAirportScene(){
  const loadingStatus=get('ld-status');
  if(loadingStatus)loadingStatus.textContent='建立機體模型…';
- const pending=[];
- flights.forEach((flight,index)=>{
-  if(game.planes[index].spawnAt>game.time)pending.push(flight);
-  else ensureAirframe(flight);
- });
+ startupDiagnostics?.record('console');
  initConsole();
+ startupDiagnostics?.record('console','end');
+ await startupPause();
+ if(startupDiagnostics?.stop('webgl')){startupDiagnostics.stopped('webgl');return;}
+ startupDiagnostics?.record('renderer');
+ airportRenderer=createAirportRenderer(litCanvas);
+ if(!airportRenderer)throw new Error('WebGL renderer 無法建立');
+ drawLitScene=airportRenderer;
+ startupDiagnostics?.record('renderer','end');
+ await startupPause();
+ if(startupDiagnostics?.stop('renderer')){startupDiagnostics.stopped('renderer');return;}
+ const pending=[];
+ for(let index=0;index<flights.length;index++){
+  const flight=flights[index];
+  if(game.planes[index].spawnAt>game.time)pending.push(flight);
+  else{ensureAirframe(flight);await startupPause();}
+ }
+ if(startupDiagnostics?.stop('airframes')){startupDiagnostics.stopped('airframes');return;}
+ if(startupDiagnostics?.disabled('draw')){startupDiagnostics.stopped('draw');return;}
+ initializing=false;
+ startupDiagnostics?.record('scene-items');
+ preparingScene=true;
+ render();
+ preparingScene=false;
+ startupDiagnostics?.record('scene-items','end');
+ await airportRenderer.prepare?.(preparedItems||[]);
+ preparedItems=null;
+ await startupPause();
+ if(startupDiagnostics?.stop('meshes')){startupDiagnostics.stopped('meshes');return;}
 document.addEventListener('visibilitychange',()=>{previous=null});
 const ldScreen=get('loading-screen'),ldFill=get('ld-fill'),ldStatus=get('ld-status');
 if(ldFill)ldFill.style.width='65%';
@@ -588,6 +626,7 @@ sceneReady=!ldScreen;
 function finishLoading(){
  if(sceneReady)return;
  sceneReady=true;
+ startupDiagnostics?.complete();
  if(ldFill)ldFill.style.width='100%';
  if(ldStatus)ldStatus.textContent='載入完成，進入塔台席位…';
  previous=null;
@@ -600,14 +639,15 @@ function finishLoading(){
  },80);
  try{render()}catch(e){console.error(e)}
 }
-setTimeout(finishLoading,2500);
+// Readiness follows the first returned frame and satellite loading, without a fixed timeout.
 let interval=1000/30;
 let nextFrame=0;
 function bootFrame(now){
  requestAnimationFrame(bootFrame);
  if(!sceneReady){
   const satOk=!drawLitScene||!drawLitScene.isReady||drawLitScene.isReady();
-  if(satOk||now>3000)finishLoading();
+  if(firstFrameSubmitted&&satOk)finishLoading();
+  else if(!firstFrameSubmitted&&cameraDirty){cameraDirty=false;render();}
   return;
  }
  const targetInterval=globalThis.RCBSPerf?.interval??1000/30;
@@ -635,4 +675,4 @@ try{render()}catch(e){console.error(e)}
 requestAnimationFrame(bootFrame);
 
 }
-try{startAirportScene();}catch(error){console.error('Scene startup failed',error);const status=get('ld-status');if(status)status.textContent='場景載入失敗：'+error.message;}
+startAirportScene().catch(error=>{startupDiagnostics?.fail(error);console.error('Scene startup failed',error);const status=get('ld-status');if(status)status.textContent='場景載入失敗：'+error.message;});

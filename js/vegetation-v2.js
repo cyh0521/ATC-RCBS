@@ -5,6 +5,11 @@ globalThis.RCBSVegetation=(()=>{
    crowns.push({x,z,y,rx,rz,ry,color});
  }
  function install(scene){
+   if(globalThis.ATCDiagnostics?.disabled('vegetation')){
+     const contact=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1,THREE.RGBAFormat);
+     contact.needsUpdate=true;
+     return {wind:{value:0},contact,quality(){}};
+   }
    let seed=918273;
    const random=()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
    // Grow the lower layer inside existing stands, away from paved strips.
