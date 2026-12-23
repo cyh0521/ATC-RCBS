@@ -67,13 +67,14 @@ const runway24View={viewMode:4,tracking:false,yaw:1.46,pitch:.085,zoom:3.55,x:85
 const runwayWest=siteX(27),runwayEast=siteX(1642);
 const planView={viewMode:5,tracking:false,yaw:0,pitch:Math.PI/2,zoom:1,x:(runwayEast+runwayWest)/2,y:0,z:siteZ(455),plan:true,perspective:false};
 const camera = {...planView,manualOrbit:false,clay:location.hash==='#clay'};
+let lastPlanPortrait=null;
 let game=new AirportSession(),previous=null,hits=[],scale=1,camAnim=null;
 function worldPoint(p){return [siteX(p[0]),p[2]+tyreContactHeight,siteZ(p[1])]}
 function planeInScene(f){return Math.hypot(f.position[0]-836,f.position[1]-471)<=75000}
 function viewPose(mode,w,h,followZoom){
  if(mode===3)return {...runway06View};
  if(mode===4)return {...runway24View};
- if(mode===5)return {...planView};
+ if(mode===5)return {...planView,yaw:portraitSceneLayout.matches?Math.PI/2:0,x:portraitSceneLayout.matches?(siteX(D-70)+siteX(1710))/2:planView.x};
  const subject=game.planes[game.selected];
  if(!planeInScene(subject))return viewPose(5,w,h);
  const [px,py,pz]=worldPoint(subject.position);
@@ -91,9 +92,9 @@ function viewPose(mode,w,h,followZoom){
   const towerEye=previewTowerEye();
   const dx=px-towerEye.x,dz=pz-towerEye.z;
   const yaw=camera.manualOrbit?camera.yaw:(Math.hypot(dx,dz)>.5?Math.atan2(dx,dz):camera.yaw);
-  const zoom=mobileFollow?(followZoom??22):(camera.manualOrbit?camera.zoom:14);
+  const zoom=followZoom??(portraitSceneLayout.matches?32:22);
   const offset=shiftPx/Math.max(1,baseScale*zoom);
-  return {viewMode:1,tracking:true,x:px-Math.cos(yaw)*offset,y:py,z:pz+Math.sin(yaw)*offset,yaw,pitch:.22,zoom:mobileFollow?zoom:14,plan:false,perspective:true};
+  return {viewMode:1,tracking:true,x:px-Math.cos(yaw)*offset,y:py,z:pz+Math.sin(yaw)*offset,yaw,pitch:.22,zoom,plan:false,perspective:true};
  }
  const towerEye=previewTowerEye();
  const vx=towerEye.x-px,vz=towerEye.z-pz,vy=towerEye.y-py,horiz=Math.max(1,Math.hypot(vx,vz));
@@ -145,7 +146,7 @@ function render(){
   camera.plan=false;camera.perspective=true;
   if(t>=1){
    camAnim=null;
-   if(to.viewMode===5)Object.assign(camera,planView);
+   if(to.viewMode===5)Object.assign(camera,to);
    else Object.assign(camera,to);
   }
  }else if(camera.viewMode===1||camera.viewMode===2){
@@ -157,13 +158,19 @@ function render(){
   }else Object.assign(camera,planView);
  }
  if(camera.manualOrbit&&camera.viewMode===1&&camera.y<.5)camera.pitch=Math.max(.13,camera.pitch);
+ if(camera.plan){
+  const portrait=portraitSceneLayout.matches;
+  if(portrait!==lastPlanPortrait){camera.yaw=portrait?Math.PI/2:0;lastPlanPortrait=portrait;}
+ }
  // Two percent of the canvas width remains beyond each runway end.
- scale=(camera.plan ? w*.96/(runwayEast-runwayWest) : Math.min(w/285,h/137))*camera.zoom;
+ scale=(camera.plan ? (portraitSceneLayout.matches?Math.min(h*.90/(siteX(1710)-siteX(D-70)),w*.90/90):w*.96/(runwayEast-runwayWest)) : Math.min(w/285,h/137))*camera.zoom;
  // Fit the viewport itself inside the modeled region, including tall or ultrawide displays.
  if(camera.plan){
   scale=Math.max(scale,w/845,h/750);
-  camera.x=clamp(camera.x,siteX(-2350)+w/(2*scale),siteX(4020)-w/(2*scale));
-  camera.z=clamp(camera.z,siteZ(-2250)+.52*h/scale,siteZ(3200)-.48*h/scale);
+  const halfX=(portraitSceneLayout.matches?h:w)/(2*scale);
+  camera.x=clamp(camera.x,siteX(-2350)+halfX,siteX(4020)-halfX);
+  const extentZ=portraitSceneLayout.matches?w:h;
+  camera.z=clamp(camera.z,siteZ(-2250)+.52*extentZ/scale,siteZ(3200)-.48*extentZ/scale);
  }else{
   if(!camera.perspective)scale=Math.max(scale,Math.hypot(w,h/Math.sin(camera.pitch))/540);
   if(!camera.tracking){camera.x=clamp(camera.x,-145,145);camera.z=clamp(camera.z,-76,75)}
@@ -410,6 +417,7 @@ function render(){
  const subjectAirborne=!camera.plan&&subject&&subject.position[2]*sceneFeet>=50;
  const subjectGround=!camera.plan&&subject&&subject.position[2]*sceneFeet<50;
  for(const h0 of hits){
+  if(camera.plan&&portraitSceneLayout.matches){delete h0.lw;continue;}
   const f=game.planes[h0.i];
   if(subjectAirborne&&h0.i!==game.selected)continue;
   if(subjectGround&&f.position[2]*sceneFeet>=50)continue;
