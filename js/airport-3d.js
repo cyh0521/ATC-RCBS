@@ -71,6 +71,18 @@ let lastPlanPortrait=null;
 let game=new AirportSession(),previous=null,hits=[],scale=1,camAnim=null;
 function worldPoint(p){return [siteX(p[0]),p[2]+tyreContactHeight,siteZ(p[1])]}
 function planeInScene(f){return Math.hypot(f.position[0]-836,f.position[1]-471)<=75000}
+const followBodyCenters=new WeakMap();
+function followBodyHeight(airframe){
+ if(!airframe?.cleanMesh?.length)return 0;
+ if(!followBodyCenters.has(airframe)){
+  let low=Infinity,high=-Infinity;
+  for(const face of airframe.cleanMesh)for(const vertex of face.vertices){
+   low=Math.min(low,vertex[1]);high=Math.max(high,vertex[1]);
+  }
+  followBodyCenters.set(airframe,Number.isFinite(low)?(low+high)/2:0);
+ }
+ return followBodyCenters.get(airframe);
+}
 function viewPose(mode,w,h,followZoom){
  if(mode===3)return {...runway06View};
  if(mode===4)return {...runway24View};
@@ -92,9 +104,13 @@ function viewPose(mode,w,h,followZoom){
   const towerEye=previewTowerEye();
   const dx=px-towerEye.x,dz=pz-towerEye.z;
   const yaw=camera.manualOrbit?camera.yaw:(Math.hypot(dx,dz)>.5?Math.atan2(dx,dz):camera.yaw);
-  const zoom=followZoom??(portraitSceneLayout.matches?32:22);
+  const zoom=followZoom??(portraitSceneLayout.matches?(isProp(subject)?32:26):22);
   const offset=shiftPx/Math.max(1,baseScale*zoom);
-  return {viewMode:1,tracking:true,x:px-Math.cos(yaw)*offset,y:py,z:pz+Math.sin(yaw)*offset,yaw,pitch:.22,zoom,plan:false,perspective:true};
+  const pitch=.22;
+  // Aim at the airframe center and compensate for the projection's 52% baseline.
+  const bodyHeight=portraitSceneLayout.matches
+   ?followBodyHeight(flights[game.selected])-.02*h/Math.max(1,baseScale*zoom*Math.cos(pitch)):0;
+  return {viewMode:1,tracking:true,x:px-Math.cos(yaw)*offset,y:py+bodyHeight,z:pz+Math.sin(yaw)*offset,yaw,pitch,zoom,plan:false,perspective:true};
  }
  const towerEye=previewTowerEye();
  const vx=towerEye.x-px,vz=towerEye.z-pz,vy=towerEye.y-py,horiz=Math.max(1,Math.hypot(vx,vz));
@@ -417,7 +433,7 @@ function render(){
  const subjectAirborne=!camera.plan&&subject&&subject.position[2]*sceneFeet>=50;
  const subjectGround=!camera.plan&&subject&&subject.position[2]*sceneFeet<50;
  for(const h0 of hits){
-  if(camera.plan&&portraitSceneLayout.matches){delete h0.lw;continue;}
+  if(portraitSceneLayout.matches&&h0.i!==game.selected){delete h0.lw;continue;}
   const f=game.planes[h0.i];
   if(subjectAirborne&&h0.i!==game.selected)continue;
   if(subjectGround&&f.position[2]*sceneFeet>=50)continue;
@@ -436,8 +452,8 @@ function render(){
   const subW=subText?ctx.measureText(subText).width+8:0;
   const badgeW=(urgent||talking)?24:10;
   const bw=12+idW+subW+badgeW,bh=21;
-  const bx=clamp(lx-bw/2,6,w-bw-6);
-  let by=ly-bh;
+  const bx=portraitSceneLayout.matches?8:clamp(lx-bw/2,6,w-bw-6);
+  let by=portraitSceneLayout.matches?8:ly-bh;
   if(by<6){
    const below=h0.y+Math.max(24,Math.min(48,scale*1.7));
    by=below+bh<=h-6?below:6;
@@ -445,7 +461,9 @@ function render(){
   const anchorY=by+bh<h0.y?by+bh:by;
   ctx.strokeStyle=sel?'#ffd891':urgent?'#f0b965':'rgba(129,201,180,0.45)';
   ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(h0.x,h0.y+(by+bh<h0.y?-10:10));ctx.lineTo(bx+bw/2,anchorY);ctx.stroke();
+  if(!portraitSceneLayout.matches){
+   ctx.beginPath();ctx.moveTo(h0.x,h0.y+(by+bh<h0.y?-10:10));ctx.lineTo(bx+bw/2,anchorY);ctx.stroke();
+  }
   ctx.fillStyle=sel?'rgba(24,48,50,0.92)':'rgba(13,26,30,0.84)';
   ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.fill();
   ctx.fillStyle=isDep?'#38bdf8':'#f59e0b';

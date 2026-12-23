@@ -43,7 +43,7 @@ function pushbackFacing(f,rwy){
  return x>D?'west':'east';
 }
 
-const isProp=f=>/ATR|DH8|Q400|SF34/i.test(f?.model||'');
+const isProp=f=>/ATR|DH8|Q400|SF34|C[\s-]?130/i.test(f?.model||'');
 const airPace=3.5;
 const AIR_SPEEDS={
  jet:{arrival:250,hold:210,initial:200,final:145,climb:135,accel:205,depart:250,missed:215},
@@ -292,7 +292,7 @@ class AirportSession {
  raiseConflict(msg,dur=5){
   this.conflict={msg,until:this.time+dur};
  }
- canVisualApproach(){return !['fog','night'].includes(this.weather);}
+ canVisualApproach(f){return /^C[\s-]?130(?:[A-Z]|\b)/i.test(f?.model||'')&&!['fog','night'].includes(this.weather);}
  setWeather(preset){
   const presets={
    morning:{dir:60,spd:12,label:'晴朗早班，能見度 10KM'},
@@ -438,7 +438,7 @@ class AirportSession {
      out.push(['holdSandy3000','3000 呎'],['holdSandy4000','4000 呎'],['holdSandy5000','5000 呎'],['holdMenuBack','返回']);
     }else{
      out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
-     if(this.canVisualApproach())out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
+     if(this.canVisualApproach(f))out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
      out.push(['menuSpica','SPICA 盤旋'],['menuSandy','SANDY 盤旋']);
     }
     break;
@@ -446,7 +446,7 @@ class AirportSession {
     const fix=f.holdFix||'SPICA',cur=f.holdAltFt||(fix==='SANDY'?3000:4000);
     const alts=fix==='SANDY'?[3000,4000,5000]:[4000,5000,6000];
     out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
-    if(this.canVisualApproach())out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
+    if(this.canVisualApproach(f))out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
     for(const a of alts){
      if(a!==cur)out.push(['alt'+fix+a,(a<cur?'降至 ':'升至 ')+a+' 呎']);
     }
