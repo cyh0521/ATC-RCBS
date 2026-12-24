@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "labels": [
+    "自動",
+    "極致",
+    "平衡",
+    "輕量",
+    "行動"
+  ],
+  "scope": "Navigation and real mission initialization, diagnostic stop before WebGL",
+  "cases": [
+    {
+      "label": "homepage",
+      "url": "/scene-v2.html",
+      "mission": "introductory",
+      "flights": 5,
+      "first": "AE102",
+      "preview": null
+    },
+    {
+      "label": "direct link",
+      "url": "/scene-v2.html",
+      "mission": "introductory",
+      "flights": 5,
+      "first": "AE102",
+      "preview": null
+    },
+    {
+      "label": "legacy link",
+      "url": "/scene-v2.html",
+      "mission": "introductory",
+      "flights": 5,
+      "first": "AE102",
+      "preview": null
+    },
+    {
+      "label": "editor preview",
+      "url": "/scene-v2.html",
+      "mission": "introductory",
+      "flights": 5,
+      "first": "AE102",
+      "preview": "1"
+    }
+  ]
+}

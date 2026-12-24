@@ -5,22 +5,37 @@ let soundOn=true,atcLang='zh',audioCtx=null,lastEventCount=0,lastMarqueeIdx=0,la
 const marqueeQueue={TWR:[],GND:[],APP:[]},marqueePlaying={TWR:false,GND:false,APP:false},marqueeHideTimer={TWR:null,GND:null,APP:null};
 let atisBarTimer=null,pendingPortraitTaxi=null,portraitActionsFlight=null;
 let commandFeedback=null,commandFeedbackTimer=null;
+let portraitStripRevealKey=null;
 const persistentMessages={TWR:'',GND:'',APP:''};
+const portraitMessageTiming={TWR:null,GND:null,APP:null};
+const portraitAnimations=new WeakMap();
+const requiredFlightActions=new Set([
+ 'clearance','push06','push24','taxiA','taxiB','taxiC','taxiD',
+ 'lineup','lineupInt','takeoff','offer','assume','resumeGround',
+ 'ils','ils24','vis06','vis24','land','landA','landB','landC','landD',
+ 'stand1','stand2','stand3','stand4','stand5','stand6','release'
+]);
 const portraitSceneLayout=matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)');
-function scrollPortraitMessage(el,text){
+function scrollPortraitMessage(el,text,timing){
  const width=el.parentElement.clientWidth;
- const signature=text+'|'+width;
- if(el.dataset.portraitMarquee===signature&&el.textContent===text)return;
- el.getAnimations().forEach(animation=>animation.cancel());
- el.textContent=text;
- el.dataset.portraitMarquee=signature;
- if(text==='—')return;
- const endX=Math.min(0,width-el.scrollWidth);
- const duration=Math.max(4000,(width-endX)*25);
- el.animate([
-  {transform:'translateX('+width+'px)'},
-  {transform:'translateX('+endX+'px)'}
- ],{duration,iterations:1,easing:'linear',fill:'forwards'});
+ const signature=text+'|'+width+'|'+(timing?.id??'');
+ if(el.dataset.portraitMarquee!==signature||el.textContent!==text){
+  el.getAnimations().forEach(animation=>animation.cancel());
+  portraitAnimations.delete(el);
+  el.textContent=text;
+  el.dataset.portraitMarquee=signature;
+  if(text==='—')return;
+  const endX=Math.min(0,width-el.scrollWidth);
+  const duration=Math.max(1,(timing?.dur??radioDur(text))*1000);
+  const animation=el.animate([
+   {transform:'translateX('+width+'px)'},
+   {transform:'translateX('+endX+'px)'}
+  ],{duration,iterations:1,easing:'linear',fill:'forwards'});
+  animation.pause();
+  portraitAnimations.set(el,{animation,duration,start:timing?.start??game.time});
+ }
+ const state=portraitAnimations.get(el);
+ if(state)state.animation.currentTime=Math.min(state.duration,Math.max(0,(game.time-state.start)*1000));
 }
 function restorePortraitMessages(){
  for(const ch of ['TWR','GND','APP']){const label=get('ch-msg-'+ch)?.closest('.ch-row')?.querySelector('.ch');const title=portraitSceneLayout.matches?({TWR:'塔臺',GND:'地面',APP:'近場'}[ch]):ch;if(label&&label.textContent!==title)label.textContent=title;}
@@ -28,6 +43,7 @@ function restorePortraitMessages(){
   document.querySelectorAll('[data-portrait-marquee]').forEach(el=>{
    el.getAnimations().forEach(animation=>animation.cancel());
    delete el.dataset.portraitMarquee;
+   portraitAnimations.delete(el);
   });
   return;
  }
@@ -35,9 +51,21 @@ function restorePortraitMessages(){
   const el=get('ch-msg-'+ch);
   if(!el)continue;
   const text=persistentMessages[ch]||'—';
-  scrollPortraitMessage(el,text);
+  scrollPortraitMessage(el,text,portraitMessageTiming[ch]);
   el.closest('.ch-row')?.classList.add('active');
  }
+}
+
+function revealSelectedPortraitFlight(){
+ if(!portraitSceneLayout.matches){portraitStripRevealKey=null;return;}
+ const strip=get('strip-'+game.selected),list=strip?.parentElement;
+ if(!strip||!list||!list.clientWidth||!strip.getBoundingClientRect().width)return;
+ const key=game.selected+'|'+list.id+'|'+list.clientWidth;
+ if(portraitStripRevealKey===key)return;
+ portraitStripRevealKey=key;
+ const bounds=list.getBoundingClientRect(),flight=strip.getBoundingClientRect();
+ const delta=flight.left<bounds.left?flight.left-bounds.left:flight.right>bounds.right?flight.right-bounds.right:0;
+ if(delta)list.scrollTo({left:list.scrollLeft+delta,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 
 function showAtisBar(text,durSec){
@@ -214,6 +242,7 @@ function restartSession(){
  portraitActionsFlight=null;
  for(const ch of Object.keys(persistentMessages)){
   persistentMessages[ch]='';
+  portraitMessageTiming[ch]=null;
   const el=get('ch-msg-'+ch);
   if(el)delete el.dataset.portraitMarquee;
  }
@@ -277,36 +306,30 @@ function setupPortraitRail(toolbar){
  rail.id='portrait-rail';
  open.type='button';
  open.className='icon-btn rail-open';
- open.innerHTML='<svg class="portrait-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></svg>';
  const items=document.createElement('div');
  items.id='portrait-rail-items';
  open.setAttribute('aria-controls',items.id);
  open.setAttribute('aria-label','鏡頭、雷達與設定');
  rail.append(open,items);
- let timer;
+ const capsule=document.createElement('div');
+ capsule.id='portrait-tools-capsule';
+ const fixedControls=[get('pause'),get('mobile-rate')].map(element=>{
+  const anchor=document.createComment('toolbar control');
+  element.before(anchor);
+  return {element,anchor};
+ });
  function setExpanded(expanded){
-  clearTimeout(timer);
   open.setAttribute('aria-expanded',String(expanded));
+  open.setAttribute('aria-label',expanded?'收合工具列':'展開鏡頭、雷達與設定');
+  open.innerHTML='<svg class="portrait-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="'+(expanded?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'"/></svg>';
   items.inert=!expanded;
   rail.classList.toggle('expanded',expanded);
-  if(expanded)restart();
- }
- function restart(){
-  clearTimeout(timer);
-  if(items.inert)return;
-  timer=setTimeout(()=>{
-   if(items.querySelector(':focus-visible'))open.focus({preventScroll:true});
-   setExpanded(false);
-  },5000);
  }
  open.onclick=()=>setExpanded(items.inert);
- for(const event of ['click','change','focusin','focusout','pointerdown']){
-  items.addEventListener(event,restart);
- }
  function layout(){
-  clearTimeout(timer);
   if(portraitSceneLayout.matches){
-   controls.append(rail);
+   toolbar.prepend(capsule);
+   capsule.append(...fixedControls.map(({element})=>element),rail);
    items.append(camera,...radars,settings);
    setExpanded(false);
   }else if(rail.isConnected){
@@ -314,7 +337,8 @@ function setupPortraitRail(toolbar){
    controls.append(...radars);
    toolbar.querySelector('.tools').append(settings);
    rail.remove();
-   clearTimeout(timer);
+   for(const {element,anchor} of fixedControls)anchor.after(element);
+   capsule.remove();
   }
  }
  portraitSceneLayout.addEventListener('change',layout);
@@ -349,7 +373,7 @@ function initConsole(){
 
  game.planes.forEach((f,i)=>{
   const b=document.createElement('button');b.id='strip-'+i;b.onclick=()=>{
-   if(portraitSceneLayout.matches)portraitActionsFlight=i;
+   if(portraitSceneLayout.matches){portraitActionsFlight=i;portraitStripRevealKey=null;}
    select(i);
   };
   (get(isDepFlight(f)?'roster-dep':'roster-arr')||get('roster'))?.append(b);
@@ -505,7 +529,7 @@ function initConsole(){
    radarMode=next;syncSmallModeUi();drawRadar();
   };
  });
- const mobileRadars=get('mobile-controls')?.querySelectorAll('button[data-radar]');
+ const mobileRadars=toolbar.querySelectorAll('button[data-radar]');
  const radarPanel=get('radar-panel');
  if(mobileRadars?.length&&radarPanel){
   const showMobileRadar=mode=>{
@@ -662,7 +686,7 @@ function updateRadarTip(){
    const fixTimeText=`${p.actualTime!==null?(isDep?'ATD':'ATA'):(isDep?'ETD':'ETA')} ${simClock(p.actualTime!==null?p.actualTime:(p.sched??0))}`;
    const alert=isUrgent(p);
    const bar=stripProgress(p);
-   const ready=!tx&&!game.isChannelBusy(destinationFor(p),p)&&game.actions(p,destinationFor(p)).length>0;
+   const ready=!tx&&!game.isChannelBusy(destinationFor(p),p)&&game.actions(p,destinationFor(p)).some(([key])=>requiredFlightActions.has(key));
    b.dataset.flightStatus=tx?'talking':ready?'ready':'';
 
    const sig=[isDep,phaseText,seatText,shortModel,route.dir,route.city,route.code,fixText,fixTimeText,alert,tx,game.selected===i].join('|');
@@ -809,9 +833,9 @@ function updateRadarTip(){
     if(game.issue(key)){
      if(portraitSceneLayout.matches&&portraitActionsFlight===game.selected&&!game.actions(f).length){
       clearTimeout(commandFeedbackTimer);
-      commandFeedback={flight:game.selected,until:performance.now()+500};
+      commandFeedback={flight:game.selected,until:performance.now()+1500};
       for(const button of actBox.children)button.disabled=true;
-      commandFeedbackTimer=setTimeout(()=>{commandFeedback=null;commandFeedbackTimer=null;render();},500);
+      commandFeedbackTimer=setTimeout(()=>{commandFeedback=null;commandFeedbackTimer=null;render();},1500);
      }
      if(routeSelected&&savedViewBeforeHold!==null){
       const restore=savedViewBeforeHold;savedViewBeforeHold=null;
@@ -863,6 +887,7 @@ function updateRadarTip(){
  if(badge){const label='視角 '+camera.viewMode+'|'+(f?.id||'');if(badge.dataset.label!==label){badge.dataset.label=label;badge.replaceChildren();for(const text of ['視角 '+camera.viewMode,f?.id||'']){const el=document.createElement('span');el.textContent=text;badge.append(el);}}}
  get('strip-dock').classList.toggle('portrait-actions-open',
   portraitSceneLayout.matches&&portraitActionsFlight===game.selected&&(actions.length>0||feedbackHold));
+ revealSelectedPortraitFlight();
  positionStripActions();
  if(game.events.length>lastEventCount){
   const newest=game.events[game.events.length-1];
@@ -881,6 +906,7 @@ function updateRadarTip(){
    const ch=['TWR','GND','APP'].includes(e.channel)?e.channel:(e.who==='TWR'||e.who==='GND'||e.who==='APP'?e.who:null);
    if(!ch)continue;
    persistentMessages[ch]=e.text;
+   portraitMessageTiming[ch]={id:idx,start:e.simTime??e.time??game.time,dur:e.dur??radioDur(e.text)};
    marqueeQueue[ch].push({text:e.text,dur:e.dur});
    playNextMarquee(ch);
   }

@@ -2006,8 +2006,9 @@ function createAirportRenderer(surface) {
   }
  }
 
- let firstGPUFrame=true;
+ let firstGPUFrame=true,recoveryPixelLimit=Infinity;
  const draw = function draw(items, cam, w, h, scale, dpr, time = 0, weather = 'morning', paused = false) {
+  if(renderer.getContext().isContextLost())return;
   if(lamps.length&&!vergeMask)vergeMask=buildVergeMask(typeof siteGroups==="undefined"?items:siteGroups);
   const frameStart=performance.now();
   const monitor=surface.id==='lit-scene'&&globalThis.RCBSPerf?.enabled;
@@ -2031,7 +2032,8 @@ function createAirportRenderer(surface) {
    }
   }
   const nativeDpr=isMobile?dpr:Math.min(dpr,ultra?2:1.5);
-  const useDpr=q?Math.min(nativeDpr*q.scale/100,Math.sqrt(quality.pixelLimit/Math.max(1,w*h)),renderer.capabilities.maxTextureSize/Math.max(1,w,h)):nativeDpr;
+  const configuredDpr=q?Math.min(nativeDpr*q.scale/100,Math.sqrt(quality.pixelLimit/Math.max(1,w*h)),renderer.capabilities.maxTextureSize/Math.max(1,w,h)):nativeDpr;
+  const useDpr=Math.min(configuredDpr,Math.sqrt(recoveryPixelLimit/Math.max(1,w*h)));
   if (renderer.getPixelRatio() !== useDpr) renderer.setPixelRatio(useDpr);
   const cw = Math.round(w), ch = Math.round(h);
   if (surface.width !== Math.floor(cw * useDpr) || surface.height !== Math.floor(ch * useDpr)) {
@@ -2069,7 +2071,7 @@ function createAirportRenderer(surface) {
   const projM = threeCam.projectionMatrix;
   if (k > 0) {
    let nearD = Math.min(12, (camY > 40 ? .45 : camY > 12 ? .28 : .12) / k);
-   if (cam.viewMode === 2) {
+   if (cam.viewMode === 2 || (cam.tracking && (cam.viewMode === 3 || cam.viewMode === 4))) {
     // Keep the near plane in front of the runway foreground when the eye is low.
     const eyeClearance = threeCam.matrixWorld.elements[13] - tyreContactHeight;
     nearD = Math.min(nearD, Math.max(.1, eyeClearance * .5));
@@ -2094,7 +2096,7 @@ function createAirportRenderer(surface) {
 
   // Stabilized directional shadow frustum (quantized reach + texel snapping).
   let reach = 256, sx = 0, sz = 0;
-  if (cam.tracking && cam.viewMode !== 2 && (Math.abs(cam.x)>160 || Math.abs(cam.z)>100 || camY>40)) {
+  if (cam.tracking && cam.viewMode === 1 && (Math.abs(cam.x)>160 || Math.abs(cam.z)>100 || camY>40)) {
    const rawReach = Math.max(96, w / scale, h / (scale * Math.sin(Math.max(0.2, cam.pitch))));
    reach = Math.min(512, Math.pow(2, Math.ceil(Math.log2(rawReach))));
    const texel = (2 * reach) / shadowSize;
@@ -2470,6 +2472,31 @@ function createAirportRenderer(surface) {
    await new Promise(resolve=>setTimeout(resolve,16));
   }
   diagnostics?.record('mesh-preparation','end');
+ };
+ draw.restore=()=>{
+  recoveryPixelLimit=921600;
+  lastDrawTime=null;
+  previousShadowState=[];
+  previousShadowCoverage=[];
+  previousShadowSun=null;
+  previousShadowUpdate=-Infinity;
+  renderer.shadowMap.enabled=false;
+  scene.traverse(object=>{if(object.isLight)object.castShadow=false;});
+  const textures=new Set();
+  const collect=value=>{
+   const image=value?.image;
+   const hasSource=image&&(image.data||typeof image.getContext==='function'||typeof image.naturalWidth==='number');
+   if(value?.isTexture&&hasSource&&!value.isRenderTargetTexture)textures.add(value);
+  };
+  scene.traverse(object=>{
+   for(const material of Array.isArray(object.material)?object.material:[object.material]){
+    if(!material)continue;
+    for(const value of Object.values(material))collect(value);
+    for(const uniform of Object.values(material.uniforms||{}))collect(uniform.value);
+   }
+  });
+  for(const texture of textures)texture.needsUpdate=true;
+  firstGPUFrame=true;
  };
  return draw;
 }

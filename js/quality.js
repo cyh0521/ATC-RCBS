@@ -44,13 +44,13 @@
  const selected=saved.adaptiveVersion===1?migrate(saved.active):'auto';
  const menu=get('scene-mode');
  if(menu){
-   menu.options.length=1;
+   menu.options.length=0;
    for(const id of Object.keys(names)){
      if(id==='custom'&&!custom)continue;
-     const option=new Option('擬真 · '+names[id].split(' ')[0],id==='ultra'?'scene-v2.html':id);
+     const option=new Option(names[id].split(' ')[0],id);
      option.dataset.quality=id;menu.add(option);
    }
-   menu.value=selected==='ultra'?'scene-v2.html':selected;
+   menu.value=selected;
    if(menu.selectedIndex<0)menu.value='auto';
    return;
  }
@@ -200,7 +200,14 @@
    restart();
    lastFPS=0;sync();dialog.close();render();
  };
- globalThis.RCBSQuality={sample,detect,get level(){return level;},
+ function recover(){
+   active=phone?'mobile':'lite';
+   adaptive=false;
+   apply();
+   restart();
+   sync();
+ }
+ globalThis.RCBSQuality={sample,detect,recover,get level(){return level;},
    get pixelLimit(){return level==='mobile'?750000:level==='lite'?921600:Infinity;},
    get compact(){return ['lite','mobile'].includes(level);},
    get current(){return current;}};

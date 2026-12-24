@@ -355,7 +355,7 @@ class AirportSession {
   const enRaw=enText||text;
   const enMsg=isAcft&&!enRaw.startsWith('⚠')&&!enRaw.includes(who)?enRaw.replace(/[。.]$/,'')+', '+who+'.':enRaw;
   if(channel==='協調'){
-   this.events.push({time:Math.floor(this.time),channel,who,text:msg,dur:0});
+   this.events.push({time:Math.floor(this.time),simTime:this.time,channel,who,text:msg,dur:0});
    return;
   }
   const ch=(channel==='TWR'||channel==='GND'||channel==='APP'||channel==='ATIS')?channel:(who==='TWR'||who==='GND'||who==='APP'||who==='ATIS'?who:'GND');
@@ -366,7 +366,7 @@ class AirportSession {
    this.chBusy[ch]=at+dur;
    if(channel&&this.chBusy[channel]!==undefined)this.chBusy[channel]=Math.max(this.chBusy[channel],at+dur);
   }else{
-   this.events.push({time:Math.floor(this.time),channel,who,text:msg,en:enMsg,dur});
+   this.events.push({time:Math.floor(this.time),simTime:this.time,channel,who,text:msg,en:enMsg,dur});
    this.chBusy[ch]=this.time+dur;
    if(channel&&this.chBusy[channel]!==undefined)this.chBusy[channel]=Math.max(this.chBusy[channel],this.time+dur);
   }
@@ -388,7 +388,7 @@ class AirportSession {
   const instStart=Math.max(this.time,this.chBusy[this.seat]);
   const instEnd=instStart+instDur;
   if(instStart<=this.time){
-   this.events.push({time:Math.floor(this.time),channel:this.seat,who:this.seat,text:inst,en:enInst,dur:instDur});
+   this.events.push({time:Math.floor(this.time),simTime:this.time,channel:this.seat,who:this.seat,text:inst,en:enInst,dur:instDur});
   }else{
    this.pendingRadio.push({at:instStart,channel:this.seat,who:this.seat,text:inst,en:enInst,dur:instDur});
   }
@@ -463,7 +463,7 @@ class AirportSession {
     break;
    }
    case 'approach':
-    if(s==='APP'&&!f.slowed)out.push(['slow','減速']);
+    if(s==='APP'&&!f.slowed&&f.path.length>1)out.push(['slow','減速']);
     if(s==='TWR'){
      if(!f.land){
       if(isProp(f)){
@@ -668,6 +668,8 @@ class AirportSession {
     this.raiseConflict(msg);
    }
    this.runway=f.id;f.rwy=rwy;f.takeoffCleared=false;
+   // Runway entry supersedes a ground hold from the preceding taxi clearance.
+   f.held=false;
    const needBacktrack=id!=='lineupInt'&&(rwy==='06'||f.holdX!==A);
    const hPh=twyPhonetic[f.holdName]||f.holdName;
    this.say(f,
@@ -744,10 +746,15 @@ class AirportSession {
    f.slowed=true;this.say(f,
     ['減速進場，保持間隔。','reduce approach speed for spacing.'],
     ['減速進場。','Reducing speed.']);
-   (f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{for(const leg of f.path)leg.duration=leg.elapsed+(leg.duration-leg.elapsed)*1.35;}});
+   (f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{
+    if(f.phase!=='approach')return;
+    for(const leg of f.path.slice(0,-1))leg.duration=leg.elapsed+(leg.duration-leg.elapsed)*1.35;
+   }});
   }else if(id==='holdGround'){
    this.say(f,['原地等待。','hold position.'],['原地等待。','Hold position.'],false);
-   (f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{f.held=true;}});
+   (f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{
+    if(f.phase==='taxi'||f.phase==='parking')f.held=true;
+   }});
    this.addScore(-40,f.id+' 地面停止等待');
   }else if(id==='resumeGround'){
    f.held=false;this.say(f,['繼續滑行。','continue taxi.'],['繼續滑行。','Continue taxi.'],false);
@@ -860,7 +867,7 @@ class AirportSession {
    if(item.channel&&this.chBusy[item.channel]!==undefined)this.chBusy[item.channel]=Math.max(this.chBusy[item.channel],this.time+dur);
    const p=this.planes.find(pl=>pl.id===item.who);
    if(p){p.reported=true;p.busy=Math.max(p.busy,this.time+dur);}
-   this.events.push({time:Math.floor(this.time),channel:item.channel,who:item.who,text:msgText,en:item.en||item.text,dur});
+   this.events.push({time:Math.floor(this.time),simTime:this.time,channel:item.channel,who:item.who,text:msgText,en:item.en||item.text,dur});
   }
   for(const f of this.planes){
    if(f.tug?.release!==undefined && this.time-f.tug.release>28)delete f.tug;
@@ -884,7 +891,7 @@ class AirportSession {
     const callDur=radioDur(callText);
     const callStart=Math.max(this.time,this.chBusy[to]);
     const callEnd=callStart+callDur;
-    if(callStart<=this.time)this.events.push({time:Math.floor(this.time),channel:to,who:f.id,text:callText,en:callEn,dur:callDur});
+    if(callStart<=this.time)this.events.push({time:Math.floor(this.time),simTime:this.time,channel:to,who:f.id,text:callText,en:callEn,dur:callDur});
     else this.pendingRadio.push({at:callStart,channel:to,who:f.id,text:callText,en:callEn,dur:callDur});
     let endBusy=callEnd;
     if(to!=='TWR'&&to!=='GND'){

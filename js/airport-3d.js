@@ -11,6 +11,7 @@ const startupPause=async()=>{
  await globalThis.RCBSOrientation?.waitForLandscape();
 };
 let contextLost=false, renderRetryTimer=0, renderRetryCount=0;
+let renderRecoveryPaused=false;
 const renderStatus=document.createElement('div');
 renderStatus.setAttribute('role','status');
 renderStatus.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:12;padding:8px 12px;border-radius:6px;background:#142d35;color:white;font:14px system-ui;pointer-events:none';
@@ -24,18 +25,27 @@ litCanvas.addEventListener('webglcontextlost',event=>{
  event.preventDefault();
  startupDiagnostics?.record('webgl-context','lost',event.statusMessage);
  contextLost=true;
+ game.paused=true;
+ renderRecoveryPaused=true;
+ previous=null;
+ globalThis.RCBSQuality?.recover?.();
  clearTimeout(renderRetryTimer);
  drawLitScene=null;
- showRenderStatus('3D 繪圖暫時中斷，等待瀏覽器恢復');
+ showRenderStatus('繪圖中斷，模擬已暫停，等待恢復');
  console.warn('Airport WebGL context lost',event.statusMessage);
  cameraDirty=true;
 });
-litCanvas.addEventListener('webglcontextrestored',()=>{
- // Three.js has restored its internal WebGL resources on this same canvas.
+litCanvas.addEventListener('webglcontextrestored',async()=>{
+ // Run after Three.js has processed the same restoration event.
+ await Promise.resolve();
  startupDiagnostics?.record('webgl-context','restored');
+ if(!contextLost)return;
+ try{airportRenderer?.restore?.();}catch(error){contextLost=false;recoverRenderError(error);return;}
  contextLost=false;
  renderRetryCount=0;
  drawLitScene=airportRenderer;
+ previous=null;
+ showRenderStatus('繪圖已恢復，已降低負載，請按繼續');
  cameraDirty=true;
 });
 function recoverRenderError(error){
@@ -64,6 +74,36 @@ function previewTowerEye(){
 
 const runway06View={viewMode:3,tracking:false,yaw:-1.68,pitch:.085,zoom:3.55,x:-86,y:0,z:12,plan:false,perspective:true};
 const runway24View={viewMode:4,tracking:false,yaw:1.46,pitch:.085,zoom:3.55,x:85,y:0,z:10,plan:false,perspective:true};
+const runwayTrackPhases=new Set(['approach','roll','missed','takeoff','air']);
+function isRunwayTracking(subject){
+ return !!subject&&runwayTrackPhases.has(subject.phase)&&planeInScene(subject);
+}
+function isFixedEyeTracking(){
+ return camera.viewMode===2||(camera.tracking&&(camera.viewMode===3||camera.viewMode===4));
+}
+function poseEye(pose,w,h){
+ const baseScale=Math.min(w/285,h/137);
+ const d=(h*1.02)/(baseScale*pose.zoom);
+ const cp=Math.cos(pose.pitch);
+ return {
+  x:pose.x+d*Math.sin(pose.yaw)*cp,
+  y:(pose.y||0)+d*Math.sin(pose.pitch),
+  z:pose.z+d*Math.cos(pose.yaw)*cp
+ };
+}
+function fixedEyePose(base,eye,yaw,pitch,w,h){
+ const baseScale=Math.min(w/285,h/137);
+ const d=(h*1.02)/(baseScale*base.zoom);
+ const cp=Math.cos(pitch);
+ return {
+  viewMode:base.viewMode,tracking:true,
+  x:eye.x-d*Math.sin(yaw)*cp,
+  y:eye.y-d*Math.sin(pitch),
+  z:eye.z-d*Math.cos(yaw)*cp,
+  yaw,pitch,zoom:base.zoom,
+  plan:false,perspective:true
+ };
+}
 const runwayWest=siteX(27),runwayEast=siteX(1642);
 const planView={viewMode:5,tracking:false,yaw:0,pitch:Math.PI/2,zoom:1,x:(runwayEast+runwayWest)/2,y:0,z:siteZ(455),plan:true,perspective:false};
 const camera = {...viewPose(5),manualOrbit:false,clay:location.hash==='#clay'};
@@ -84,10 +124,17 @@ function followBodyHeight(airframe){
  return followBodyCenters.get(airframe);
 }
 function viewPose(mode,w,h,followZoom){
- if(mode===3)return {...runway06View};
- if(mode===4)return {...runway24View};
  if(mode===5)return {...planView,yaw:portraitSceneLayout.matches?Math.PI/2:0,x:portraitSceneLayout.matches?(siteX(D-70)+siteX(1710))/2:planView.x};
  const subject=game.planes[game.selected];
+ if(mode===3||mode===4){
+  const base=mode===3?runway06View:runway24View;
+  if(!isRunwayTracking(subject))return {...base};
+  const [px,py,pz]=worldPoint(subject.position);
+  const eye=poseEye(base,w,h);
+  const vx=eye.x-px,vz=eye.z-pz,vy=eye.y-py,horiz=Math.max(1e-3,Math.hypot(vx,vz));
+  const yaw=Math.atan2(vx,vz),pitch=clamp(Math.atan2(vy,horiz),-1.45,1.45);
+  return fixedEyePose(base,eye,yaw,pitch,w,h);
+ }
  if(!planeInScene(subject))return viewPose(5,w,h);
  const [px,py,pz]=worldPoint(subject.position);
  let shiftPx=w>768?Math.min(w*.085,130):0;
@@ -137,6 +184,7 @@ function setView(mode){
 }
 function render(){
  if(initializing||globalThis.RCBSOrientation?.blocked||startupDiagnostics?.disabled('draw'))return;
+ if(contextLost)game.paused=true;
  const ua=navigator.userAgent||'';
  const isPhone=/iPhone|iPod/i.test(ua)||(/Android/i.test(ua)&&/Mobile/i.test(ua));
  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,isPhone?1.35:2);
@@ -159,6 +207,12 @@ function render(){
   camera.yaw=f.yaw+dyaw*e;
   camera.pitch=f.pitch+(to.pitch-f.pitch)*e;
   camera.zoom=f.zoom+(to.zoom-f.zoom)*e;
+  if(camAnim.pivotEye){
+   const baseScale=Math.min(w/285,h/137),d=(h*1.02)/(baseScale*camera.zoom),cp=Math.cos(camera.pitch);
+   camera.x=camAnim.pivotEye.x-d*Math.sin(camera.yaw)*cp;
+   camera.y=camAnim.pivotEye.y-d*Math.sin(camera.pitch);
+   camera.z=camAnim.pivotEye.z-d*Math.cos(camera.yaw)*cp;
+  }
   camera.plan=false;camera.perspective=true;
   if(t>=1){
    camAnim=null;
@@ -172,6 +226,20 @@ function render(){
    if(camera.viewMode===2||!camera.manualOrbit){camera.yaw=pose.yaw;camera.pitch=pose.pitch}
    if(camera.viewMode===2)camera.zoom=pose.zoom;
   }else Object.assign(camera,planView);
+ }else if(camera.viewMode===3||camera.viewMode===4){
+  const pose=viewPose(camera.viewMode,w,h);
+  if(pose.tracking!==camera.tracking){
+   const base=camera.viewMode===3?runway06View:runway24View;
+   camAnim={
+    mode:camera.viewMode,startTime:performance.now(),duration:550,
+    pivotEye:poseEye(base,w,h),
+    from:{x:camera.x,y:camera.y||0,z:camera.z,yaw:camera.yaw,pitch:camera.pitch,zoom:base.zoom}
+   };
+   camera.tracking=pose.tracking;
+  }else if(pose.tracking){
+   camera.x=pose.x;camera.y=pose.y;camera.z=pose.z;camera.plan=false;camera.perspective=true;
+   camera.yaw=pose.yaw;camera.pitch=pose.pitch;camera.zoom=pose.zoom;
+  }
  }
  if(camera.manualOrbit&&camera.viewMode===1&&camera.y<.5)camera.pitch=Math.max(.13,camera.pitch);
  if(camera.plan){
@@ -189,7 +257,7 @@ function render(){
   camera.z=clamp(camera.z,siteZ(-2250)+.52*extentZ/scale,siteZ(3200)-.48*extentZ/scale);
  }else{
   if(!camera.perspective)scale=Math.max(scale,Math.hypot(w,h/Math.sin(camera.pitch))/540);
-  if(!camera.tracking){camera.x=clamp(camera.x,-145,145);camera.z=clamp(camera.z,-76,75)}
+  if(!camera.tracking&&!camAnim){camera.x=clamp(camera.x,-145,145);camera.z=clamp(camera.z,-76,75)}
  }
  const cy=Math.cos(camera.yaw),sy=Math.sin(camera.yaw),cp=Math.cos(camera.pitch),sp=Math.sin(camera.pitch);
  function project([x,y,z]){x-=camera.x;y-=camera.y||0;z-=camera.z;const depth=z*cy+x*sy;const forward=depth*cp+y*sp;
@@ -255,8 +323,9 @@ function render(){
    if(!firstFrameSubmitted)startupDiagnostics?.record('first-frame');
    drawLitScene(items,camera,w,h,scale,dpr,game.time,game.weather,game.paused);
    if(!firstFrameSubmitted){startupDiagnostics?.record('first-frame','end');firstFrameSubmitted=true;}
-   if(!contextLost&&(!renderStatus.hidden||renderRetryCount)){
+   if(!contextLost&&(!renderStatus.hidden||renderRetryCount)&&!(renderRecoveryPaused&&game.paused)){
     renderRetryCount=0;
+    renderRecoveryPaused=false;
     showRenderStatus('');
    }
   }catch(error){recoverRenderError(error)}
@@ -539,7 +608,7 @@ canvas.onpointermove=e=>{
   const [p1,p2]=[...pointers.values()];
   const d=Math.hypot(p1.x-p2.x,p1.y-p2.y);
   if(pinchDist>4&&d>4&&d!==pinchDist){
-   if(camera.viewMode===2){camera.viewMode=0;camera.tracking=false;}
+   if(isFixedEyeTracking()){camera.viewMode=0;camera.tracking=false;}
    zoom(d/pinchDist,.08);
   }
   pinchDist=d;
@@ -551,7 +620,7 @@ canvas.onpointermove=e=>{
  drag.distance+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;
  if(drag.distance>3)camAnim=null;
  if(drag.pan){camera.tracking=false;camera.viewMode=0;const du=dx/scale,dv=dy/(scale*Math.sin(camera.pitch));camera.x-=du*Math.cos(camera.yaw)+dv*Math.sin(camera.yaw);camera.z-=-du*Math.sin(camera.yaw)+dv*Math.cos(camera.yaw)}
- else{if(camera.viewMode===1&&(dx||dy))camera.manualOrbit=true;if(camera.viewMode===2)camera.viewMode=0;camera.yaw-=dx*.006;camera.pitch=clamp(camera.pitch+dy*.005,.055,Math.PI/2)}
+ else{if(camera.viewMode===1&&(dx||dy))camera.manualOrbit=true;if(isFixedEyeTracking()){camera.viewMode=0;camera.tracking=false;}camera.yaw-=dx*.006;camera.pitch=clamp(camera.pitch+dy*.005,.055,Math.PI/2)}
  cameraDirty=true;
 };
 const endPointer=e=>{
@@ -585,7 +654,7 @@ canvas.onpointerup=endPointer;
 canvas.onpointercancel=endPointer;
 canvas.onlostpointercapture=endPointer;
 function zoom(k,minZoom=1){
- if(camera.viewMode===2)return;
+ if(isFixedEyeTracking())return;
  camera.zoom=clamp(camera.zoom*k,camera.plan?.66:minZoom,camera.tracking?36:9);
  cameraDirty=true;
 }
@@ -706,7 +775,7 @@ function bootFrame(now){
  const due=now+0.5>=nextFrame;
  if(due){
   if(interval)nextFrame+=interval*(1+Math.floor((now+0.5-nextFrame)/interval));
-  if(!game.paused)game.advance(Math.min((now-previous)/1000,1));
+  if(!game.paused&&!contextLost)game.advance(Math.min((now-previous)/1000,1));
   previous=now;
  }
  if(cameraDirty||due&&(!game.paused||camAnim||drag)){
