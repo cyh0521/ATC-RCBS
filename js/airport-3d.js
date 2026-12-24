@@ -104,7 +104,7 @@ function viewPose(mode,w,h,followZoom){
   const towerEye=previewTowerEye();
   const dx=px-towerEye.x,dz=pz-towerEye.z;
   const yaw=camera.manualOrbit?camera.yaw:(Math.hypot(dx,dz)>.5?Math.atan2(dx,dz):camera.yaw);
-  const zoom=followZoom??(portraitSceneLayout.matches?(isProp(subject)?32:26):22);
+  const zoom=followZoom??(portraitSceneLayout.matches?(FleetVariants.size(subject.model,game.mission?.modelSettings)==='small'?36:30):22);
   const offset=shiftPx/Math.max(1,baseScale*zoom);
   const pitch=.22;
   // Aim at the airframe center and compensate for the projection's 52% baseline.

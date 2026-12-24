@@ -39,3 +39,6 @@
 @media(prefers-reduced-motion:reduce){#loading-screen,#loading-screen .ld-fill{transition:none}#loading-screen .ld-ring{animation:none}}
 
 
+
+#briefing-modal .brief-notes{grid-template-columns:1fr}
+#briefing-modal .brief-description-section h3{font-size:13px;color:#e9c775;letter-spacing:2px;margin:0 0 10px}

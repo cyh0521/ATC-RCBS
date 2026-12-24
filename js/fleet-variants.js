@@ -7,11 +7,33 @@
   'MD-82':[{id:'standard',name:'標準版',builder:'md82'}]
  };
  const normalizeModel=model=>model==='A321-200 v2'?'A321-200':model==='ATR 72-600 v2'?'ATR 72-600':model;
+ // Project-owned aircraft settings. C-130 has no model builder yet.
+ const aircraftSettings={
+  'B737-800':{size:'large'},
+  'A321-200':{size:'large'},
+  'ATR 72-600':{size:'small'},
+  'MD-82':{size:'large'},
+  'C-130':{size:'large'}
+ };
+ let settings=structuredClone(aircraftSettings);
+ const sizeDefaults=Object.fromEntries(Object.entries(aircraftSettings).map(([model,value])=>[model,value.size]));
+ const validSize=value=>value==='large'||value==='small';
+ function size(model,missionSettings){
+  model=normalizeModel(model);
+  const value=missionSettings?.[model]?.size||settings[model]?.size;
+  return validSize(value)?value:(sizeDefaults[model]||'large');
+ }
+ function setSize(model,value){
+  if(!validSize(value))throw Error('機體大小設定無效');
+  const next={...settings,[normalizeModel(model)]:{size:value}};
+  settings=next;
+ }
+ function modelSettings(){return Object.fromEntries([...new Set([...Object.keys(sizeDefaults),...Object.keys(models),...Object.keys(settings)])].map(model=>[model,{size:size(model)}]));}
  const list=model=>models[normalizeModel(model)]||[];
  const get=(model,id)=>list(model).find(v=>v.id===(id??'standard'));
  function normalizeFlight(f){return {...f,model:normalizeModel(f.model),variant:f.variant??'standard'};}
  function normalizeMission(m){return m&&Array.isArray(m.flights)?{...m,flights:m.flights.map(normalizeFlight)}:m;}
  function build(f,builders){const v=get(f.model,f.variant);if(!v)throw Error('無效外型版本：'+f.model+' / '+f.variant);const build=builders[v.builder];if(!build)throw Error('外型版本建構器未載入：'+v.builder);return build(f);}
- const api={models,list,get,normalizeModel,normalizeFlight,normalizeMission,build};
+ const api={aircraftSettings,sizeDefaults,size,setSize,modelSettings,models,list,get,normalizeModel,normalizeFlight,normalizeMission,build};
  if(typeof module!=='undefined')module.exports=api;else root.FleetVariants=api;
 })(globalThis);

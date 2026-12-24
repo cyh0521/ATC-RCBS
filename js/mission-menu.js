@@ -61,12 +61,16 @@ function openDetail(m,number,opener=null){
  detailTitle.replaceChildren(badge,el('span','mission-title-text',m.title));
  detailDesc.textContent=(m.description||'').trim();
  detailBottom.replaceChildren(createLaunchLink(m));
+ document.querySelector('.menu-shell').inert=true;
+ dialog.classList.add('detail-open');
  detailOverlay.hidden=false;
  closeDetailBtn?.focus({preventScroll:true});
 }
 function closeDetail(){
  if(!detailOverlay||detailOverlay.hidden)return;
  detailOverlay.hidden=true;
+ document.querySelector('.menu-shell').inert=false;
+ dialog.classList.remove('detail-open');
  detailOpener?.focus({preventScroll:true});
  detailOpener=null;
 }
@@ -84,7 +88,6 @@ function draw(){
   const cover=el('div','mission-cover');
   if(m){
    if(m.image){const img=el('img');img.src=m.image;img.alt=m.title+'遊戲場景截圖';img.decoding='async';img.onerror=()=>{img.hidden=true;cover.classList.add('image-unavailable');};cover.append(img);}else{cover.classList.add('image-unavailable');}
-   cover.append(el('span','mobile-tap-hint','點選查看說明'));
    cover.addEventListener('click',()=>{if(mobileQuery.matches)openDetail(m,number,cover);});
   }else{
    const runway=el('div','runway-symbol');runway.setAttribute('aria-hidden','true');cover.append(runway,el('span','future-cover-label','NEXT OPERATION'));

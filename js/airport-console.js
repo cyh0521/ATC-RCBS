@@ -13,14 +13,13 @@ function scrollPortraitMessage(el,text){
  el.getAnimations().forEach(animation=>animation.cancel());
  el.textContent=text;
  el.dataset.portraitMarquee=signature;
- const distance=Math.max(0,el.scrollWidth-width);
- const duration=Math.max(6000,distance*35+1600),pause=800/duration;
- if(distance>0)el.animate([
-  {transform:'translateX(0)',offset:0},
-  {transform:'translateX(0)',offset:pause},
-  {transform:'translateX(-'+distance+'px)',offset:1-pause},
-  {transform:'translateX(-'+distance+'px)',offset:1}
- ],{duration,iterations:Infinity,easing:'linear'});
+ if(text==='—')return;
+ const endX=Math.min(0,width-el.scrollWidth);
+ const duration=Math.max(4000,(width-endX)*25);
+ el.animate([
+  {transform:'translateX('+width+'px)'},
+  {transform:'translateX('+endX+'px)'}
+ ],{duration,iterations:1,easing:'linear',fill:'forwards'});
 }
 function restorePortraitMessages(){
  for(const ch of ['TWR','GND','APP']){const label=get('ch-msg-'+ch)?.closest('.ch-row')?.querySelector('.ch');const title=portraitSceneLayout.matches?({TWR:'塔臺',GND:'地面',APP:'近場'}[ch]):ch;if(label&&label.textContent!==title)label.textContent=title;}
@@ -342,11 +341,10 @@ function initConsole(){
  if(game.mission){
   get('brief-title').textContent=game.mission.title;
   get('brief-description').textContent=game.mission.description||'';
-  get('brief-objective').textContent=game.mission.briefing?.objective||'完成所有航班的離到場與返程交接。';
   get('brief-focus').textContent=game.mission.briefing?.focus||'確認跑道占用與航班間隔，並完成席位交接。';
   get('brief-wx').textContent=({morning:'晴朗',fog:'低能見度',crosswind:'側風',dusk:'黃昏',night:'夜間'}[game.weather]||game.weather)+' · '+String(game.wind.dir).padStart(3,'0')+'° '+game.wind.spd+'KT';
   get('weather').value=game.weather;
-  get('brief-rwy').textContent='RWY '+([...new Set(game.planes.map(p=>p.rwy).filter(Boolean))].join(' / ')||(game.weather==='dusk'?'24':'06'))+' · 1x 即時速度';
+  get('brief-rwy').textContent='RWY '+([...new Set(game.planes.map(p=>p.rwy).filter(Boolean))].join(' / ')||(game.weather==='dusk'?'24':'06'));
 
  }
 

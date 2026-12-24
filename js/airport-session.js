@@ -37,6 +37,16 @@ const fixes={CUBON:[32.57,-28.69],POSTY:[28.40,-14.92],MELOG:[8.19,-1.71],AMTIK:
 const runwayBearing=63.36*Math.PI/180, nmPixels=993;
 const rx=x=>544.3-x*.0062, nx=x=>395.3-x*.0058;
 const D=780,C=1027,B=1278,A=1623,threshold=286,threshold24=1639;
+// Only the separate stand lanes are exempt; the turn onto N remains monitored.
+function groundStandLane(f){
+ if(!['gate','cleared','parked','pushback','parking'].includes(f.phase))return 0;
+ const [x,z]=f.position;
+ for(let stand=1;stand<=6;stand++){
+  const sx=1340+(6-stand)*34,sz=stand<=2?307.6:318-(6-stand)*2.6;
+  if(Math.abs(x-sx)<17&&z>=sz-2&&z<nx(sx)-standBend.depth)return stand;
+ }
+ return 0;
+}
 function pushbackFacing(f,rwy){
  const x=f.position[0];
  if(rwy==='24')return x<A?'east':'west';
@@ -653,7 +663,7 @@ class AirportSession {
    const rwy=id==='line24'?'24':id==='line06'?'06':(f.rwy||'06');
    const legId=id==='lineupInt'?'lineupInt':(rwy==='24'?'line24':'line06');
    if(this.runway&&this.runway!==f.id){
-    const msg=this.t('⚠ 跑道衝突警告：'+this.runway+' 仍在跑道上！','⚠ Runway incursion warning: '+this.runway+' still on runway!');
+    const msg=this.t('⚠ 跑道衝突：'+this.runway+' 正在使用跑道','⚠ Runway conflict: '+this.runway+' using runway');
     this.note('TWR',f.id,msg);
     this.raiseConflict(msg);
    }
@@ -766,7 +776,7 @@ class AirportSession {
   return true;
  }
  goAround(f){
-  f.land=false;f.visualApproach=false;f.pendingActs=[];this.misses++;this.addScore(-150,f.id+' 執行重飛');this.raiseConflict('⚠ '+f.id+' 執行重飛，重新排序進場！',5);
+  f.land=false;f.visualApproach=false;f.pendingActs=[];this.misses++;this.addScore(-150,f.id+' 執行重飛');this.raiseConflict(this.t('⚠ '+f.id+' 執行重飛','⚠ '+f.id+' going around'),5);
   this.note(f.radio,f.id,'執行重飛，重新加入進場順序。','Going around, requesting vectors for re-sequence, '+f.id+'.');
   if(f.handoff?.stage==='tuning'){
    this.note('協調',f.owner,'重飛，取消尚未完成的進場交接。');
@@ -812,7 +822,7 @@ class AirportSession {
    case 'approach':
     if(f.pendingGoAround||!f.land){f.pendingGoAround=0;this.goAround(f);break}
     if(this.runway!==null&&this.runway!==f.id){
-     const msg=this.t('⚠ 跑道衝突警告：'+this.runway+' 仍在跑道上！','⚠ Runway conflict: '+this.runway+' still on runway!');
+     const msg=this.t('⚠ 跑道衝突：'+this.runway+' 正在使用跑道','⚠ Runway conflict: '+this.runway+' using runway');
      this.note('TWR',f.id,msg);this.raiseConflict(msg);
     }
     this.runway=f.id;f.actualTime=this.time;this.addScore(100,f.id+' 安全接地');
@@ -1028,19 +1038,24 @@ class AirportSession {
     const a=gndActive[i],b=gndActive[j];
     const dGnd=Math.hypot(a.position[0]-b.position[0],a.position[1]-b.position[1]);
     if(dGnd<18&&(a.path.length||b.path.length)){
-     this.crash='💥 地面碰撞事故：'+a.id+' 與 '+b.id+' 發生碰撞！';
+     this.crash=this.t('💥 地面碰撞：'+a.id+' 與 '+b.id+' 發生碰撞','💥 Ground collision: '+a.id+' and '+b.id);
      this.done=true;
      this.raiseConflict(this.crash,10);
      return;
     }
-    if(dGnd<55&&(a.path.length||b.path.length)){
-     this.raiseConflict('⚠ 地面接近警戒：'+a.id+' 與 '+b.id+' 間隔過近！',2.5);
+    const standA=groundStandLane(a),standB=groundStandLane(b);
+    const separateStandLanes=standA&&standB&&standA!==standB;
+    if(dGnd<55&&(a.path.length||b.path.length)&&!separateStandLanes){
+     this.raiseConflict(this.t('⚠ 地面接近：'+a.id+' 與 '+b.id+' 間隔過近','⚠ Ground proximity: '+a.id+' and '+b.id+' too close'),2.5);
     }
    }
   }
   const appPlane=this.planes.find(p=>p.phase==='approach');
   if(appPlane&&this.runway&&this.runway!==appPlane.id&&this.eta(appPlane)<=40){
-   this.raiseConflict('⚠ 進場衝突預警：'+appPlane.id+' 距跑道 '+Math.ceil(this.eta(appPlane))+'s，'+this.runway+' 仍在跑道上！',2);
+   const thresholdX=appPlane.rwy==='24'?threshold24:threshold;
+   const distanceNM=Math.hypot(appPlane.position[0]-thresholdX,appPlane.position[1]-rx(thresholdX))/nmPixels;
+   const distanceText=distanceNM<0.1?'<0.1':distanceNM.toFixed(1);
+   this.raiseConflict(this.t('⚠ 進場衝突：'+appPlane.id+' 距跑道入口 '+distanceText+' 海里，'+this.runway+' 仍未脫離跑道','⚠ Approach conflict: '+appPlane.id+' '+distanceText+' NM to threshold, '+this.runway+' still on runway'),2);
   }
   const airActive=this.planes.filter(p=>!(p.spawnAt&&p.spawnAt>this.time)&&p.position[2]*sceneFeet>=500&&!['departed','parked','gate'].includes(p.phase));
   for(let i=0;i<airActive.length;i++){
@@ -1049,14 +1064,14 @@ class AirportSession {
     const horizNM=Math.hypot(a.position[0]-b.position[0],a.position[1]-b.position[1])/nmPixels;
     const vertFt=Math.abs(a.position[2]-b.position[2])*sceneFeet;
     if(horizNM<0.3&&vertFt<250){
-     this.crash='💥 空中碰撞事故：'+a.id+' 與 '+b.id+' 發生空中相撞！';
+     this.crash=this.t('💥 空中碰撞：'+a.id+' 與 '+b.id+' 發生空中相撞','💥 Air collision: '+a.id+' and '+b.id);
      this.done=true;
      this.raiseConflict(this.crash,10);
      return;
     }
     const sameHoldStack=a.phase==='holding'&&b.phase==='holding'&&a.holdFix===b.holdFix&&Math.abs((a.holdAltFt||0)-(b.holdAltFt||0))>=1000;
     if(horizNM<3.0&&vertFt<(sameHoldStack?850:950)){
-     this.raiseConflict('⚠ 空中接近警戒：'+a.id+' 與 '+b.id+' 水平 '+horizNM.toFixed(1)+' NM / 垂直 '+Math.round(vertFt)+' ft！',2.5);
+     this.raiseConflict(this.t('⚠ 空中接近：'+a.id+' 與 '+b.id+' 水平 '+horizNM.toFixed(1)+' 海里 / 垂直 '+Math.round(vertFt)+' 呎','⚠ Air proximity: '+a.id+' and '+b.id+' H '+horizNM.toFixed(1)+' NM / V '+Math.round(vertFt)+' ft'),2.5);
     }
    }
   }

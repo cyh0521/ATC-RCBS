@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ultra · 金門 06 早班 · RCBS 塔台模擬</title>
 <script src="js/scene-diagnostics.js?v=startup1"></script><script defer src="js/scene-orientation.js?v=portrait2"></script>
-<script src="js/fleet-variants.js?v=atr-v2-1"></script><script src="js/fleet-paints.js"></script><script src="js/mission-format.js"></script><script src="js/mission-loader.js?v=editor-preview-1"></script>
+<script src="js/fleet-variants.js?v=unified37"></script><script src="js/fleet-paints.js"></script><script src="js/mission-format.js?v=model-size35"></script><script src="js/mission-loader.js?v=editor-preview-1"></script>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;height:100dvh;margin:0;overflow:hidden;background:#0c1719;color:#e6f2ee;font:13px system-ui,"Microsoft JhengHei",sans-serif}
@@ -256,7 +256,7 @@ button:disabled{opacity:.45;cursor:default}
 .brief-notes p{font-size:12px;color:#a7c4bb}
 #mission-picker{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}#mission-picker a{color:#82d4b8;font-size:12px}
 @media(max-width:600px){.brief-notes{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="css/mission-briefing.css"><link rel="stylesheet" href="css/quality.css?v=1"><link rel="stylesheet" href="css/scene-mobile.css?v=floating-rail2"></head><body>
+</style><link rel="stylesheet" href="css/mission-briefing.css?v=briefing33"><link rel="stylesheet" href="css/quality.css?v=1"><link rel="stylesheet" href="css/scene-mobile.css?v=floating-rail2"></head><body>
 <dialog id="landscape-notice" class="landscape-notice" aria-labelledby="landscape-title">
  <h2 id="landscape-title">請將手機橫放</h2>
  <p>直向時模擬暫停，橫放後即可繼續。</p>
@@ -372,11 +372,11 @@ button:disabled{opacity:.45;cursor:default}
  <div class="modal-card">
   <div class="modal-head"><div><p class="brief-kicker">MISSION BRIEFING / 任務簡報</p><h2 id="brief-title">RCBS 金門尚義機場 · 開局簡報</h2></div><span class="modal-badge">ATIS INFO A</span></div>
   <div class="modal-grid">
-   <div class="stat-box"><span>氣象與風向</span><strong id="brief-wx">晴朗 · 060° 12KT</strong></div>
-   <div class="stat-box"><span>建議跑道 / 模擬節奏</span><strong id="brief-rwy">RWY 06 · 1x 即時速度</strong></div>
+   <div class="stat-box"><span>天候狀況</span><strong id="brief-wx">晴朗 · 060° 12KT</strong></div>
+   <div class="stat-box"><span>建議跑道</span><strong id="brief-rwy">RWY 06</strong></div>
   </div>
 
-  <section class="mission-intro" aria-label="任務簡介"><p id="brief-description"></p><div class="brief-notes"><div><h3>任務目標</h3><p id="brief-objective"></p></div><div><h3>管制重點</h3><p id="brief-focus"></p></div></div></section>
+  <section class="mission-intro" aria-label="任務說明"><div class="brief-description-section"><h3>任務說明</h3><p id="brief-description"></p></div><div class="brief-notes"><div><h3>任務提示</h3><p id="brief-focus"></p></div></div></section>
 
   <div class="modal-actions"><a class="brief-back" href="./">← 返回任務選單</a><button id="start-shift" class="btn-primary">任務開始 <span aria-hidden="true">▶</span></button></div>
  </div>
@@ -493,7 +493,7 @@ button:disabled{opacity:.45;cursor:default}
  </div>
 </div>
 
-<script type="application/json" id="scene-scripts">["js/quality.js?v=compact1", "vendor/three.min.js", "js/airport-landscape.js?v=strand2", "js/kinmen-dem.js?v=hd3", "js/kinmen-osm.js?v=hd3", "js/airport-region.js?v=coast2-basin1", "js/airport-site.js?v=elevation1", "js/kinmen-sat.js", "viewer/exterior.js?v=roof-sign2", "js/kinmen-shore.js?v=1", "js/ultra-coast.js?v=strand5", "js/vegetation-v2.js?v=staged-startup1", "js/ultra-terminal.js?v=lod23", "js/ultra-aircraft.js?v=heat2", "js/ultra-weather.js?v=shore-aa1", "js/scene-v2.js?v=lod23", "js/tug-model.js?v=rig1", "js/pushback.js?v=perf22", "js/marshaller-model.js?v=rig1", "js/marshaller.js?v=perf22", "js/compact.js?v=compact-mask512-1", "js/compact-batches.js?v=1", "js/airport-lighting.js?v=landscape-only1", "js/aircraft/b737-800/b738-v2-measurements.js", "js/aircraft/b737-800/b738-v2-wing-measurements.js", "js/aircraft/b737-800/b738-v2-wing-surfaces.js?v=finlight2", "js/aircraft/b737-800/b738-v2-detail-measurements.js?v=20261210-b738-v2r7", "js/aircraft/b737-800/b738-v2.js?v=b738night2", "js/aircraft/atr72-600/atr-v2.js?v=glb-12", "js/aircraft/a321-200/a321-v2.js?v=a321night1", "js/airport-geometry-runtime.js?v=atr-glb-7", "js/airport-details.js?v=tide1", "js/airport-session.js?v=mobile-tma-legend27", "js/airport-audio.js", "js/airport-console.js?v=floating-rail2", "js/performance.js?v=auto24", "js/airport-3d.js?v=aircraft-label1"]</script><script defer src="js/scene-bootstrap.js?v=landscape-only1"></script>
+<script type="application/json" id="scene-scripts">["js/quality.js?v=compact1", "vendor/three.min.js", "js/airport-landscape.js?v=strand2", "js/kinmen-dem.js?v=hd3", "js/kinmen-osm.js?v=hd3", "js/airport-region.js?v=coast2-basin1", "js/airport-site.js?v=elevation1", "js/kinmen-sat.js", "viewer/exterior.js?v=roof-sign2", "js/kinmen-shore.js?v=1", "js/ultra-coast.js?v=strand5", "js/vegetation-v2.js?v=staged-startup1", "js/ultra-terminal.js?v=lod23", "js/ultra-aircraft.js?v=heat2", "js/ultra-weather.js?v=shore-aa1", "js/scene-v2.js?v=lod23", "js/tug-model.js?v=rig1", "js/pushback.js?v=perf22", "js/marshaller-model.js?v=rig1", "js/marshaller.js?v=perf22", "js/compact.js?v=compact-mask512-1", "js/compact-batches.js?v=1", "js/airport-lighting.js?v=landscape-only1", "js/aircraft/b737-800/b738-v2-measurements.js", "js/aircraft/b737-800/b738-v2-wing-measurements.js", "js/aircraft/b737-800/b738-v2-wing-surfaces.js?v=finlight2", "js/aircraft/b737-800/b738-v2-detail-measurements.js?v=20261210-b738-v2r7", "js/aircraft/b737-800/b738-v2.js?v=b738night2", "js/aircraft/atr72-600/atr-v2.js?v=glb-12", "js/aircraft/a321-200/a321-v2.js?v=a321night1", "js/airport-geometry-runtime.js?v=atr-glb-7", "js/airport-details.js?v=tide1", "js/airport-session.js?v=mobile-tma-legend27", "js/airport-audio.js", "js/airport-console.js?v=message-once34", "js/performance.js?v=auto24", "js/airport-3d.js?v=model-size35"]</script><script defer src="js/scene-bootstrap.js?v=landscape-only1"></script>
 </body></html>
 
 

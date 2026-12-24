@@ -39,6 +39,6 @@
    if(e.action==='goAround'&&!ids.has(e.flight))errors.push('重飛目標不存在');
   }return errors;
  }
- const api={pairs,presets,validate,serialize:m=>'window.ATC_MISSION = '+JSON.stringify({...variants.normalizeMission(m),fleetPaints:catalog.custom()},null,2)+';\n',normalize:variants.normalizeMission,parse:s=>variants.normalizeMission(JSON.parse(s.replace(/^\s*window\.ATC_MISSION\s*=\s*/,'').replace(/;\s*$/,'')))};
+ const api={pairs,presets,validate,serialize:m=>'window.ATC_MISSION = '+JSON.stringify({...variants.normalizeMission(m),fleetPaints:catalog.custom(),modelSettings:{...variants.modelSettings(),...m.modelSettings}},null,2)+';\n',normalize:variants.normalizeMission,parse:s=>variants.normalizeMission(JSON.parse(s.replace(/^\s*window\.ATC_MISSION\s*=\s*/,'').replace(/;\s*$/,'')))};
  if(typeof module!=='undefined')module.exports=api;else root.MissionFormat=api;
 })(globalThis);
