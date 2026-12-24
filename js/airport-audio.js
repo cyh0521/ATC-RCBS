@@ -6,6 +6,7 @@
  let ctx = null, masterGain = null, sfxGain = null, compressor = null, noiseBuffer = null;
  let enabled = true, musicEnabled = true, paused = false, hidden = false, duckUntil = 0;
  let bgm = null, bgmFailed = false;
+ let resumePending = false, lastResumeAttempt = -Infinity;
  const voices = new Map();
  const motionState = new Map();
  const shaperCurves = new Map();
@@ -130,14 +131,22 @@
   sfxGain.connect(compressor);
 
   compressor.connect(ctx.destination);
+  ctx.addEventListener('statechange', () => {
+   globalThis.ATCDiagnostics?.record('audio-context','event',ctx.state);
+   if (ctx.state === 'running') syncMaster();
+  });
   ensureNoiseBuffer(ctx);
   return ctx;
  }
 
  function unlock() {
   const ac = ensureContext();
-  if (ac && ac.state === 'suspended') {
-   ac.resume().catch(() => {});
+  if (ac && enabled && !hidden && (!resumePending || performance.now()-lastResumeAttempt>1000) && (ac.state === 'suspended' || ac.state === 'interrupted')) {
+   resumePending = true;
+   lastResumeAttempt = performance.now();
+   ac.resume().then(() => { if (ac === ctx) syncMaster(); }).catch(error => {
+    globalThis.ATCDiagnostics?.record('audio-resume','unavailable',error.name);
+   }).finally(() => { resumePending = false; });
   }
   if (musicEnabled) {
    ensureBgm();
@@ -688,7 +697,6 @@
   if (!enabled || hidden) return null;
   const ac = unlock();
   if (!ac || !sfxGain) return null;
-  if (ac.state === 'suspended') ac.resume().catch(() => {});
   return ac;
  }
 
@@ -844,7 +852,7 @@
 
  function setEnabled(on) {
   enabled = !!on;
-  if (enabled) unlock();
+  if (enabled) { resumePending = false; unlock(); }
   syncMaster();
  }
 
@@ -856,13 +864,23 @@
 
  document.addEventListener('visibilitychange', () => {
   hidden = document.hidden;
+  if (!hidden && enabled && ctx) unlock();
   syncMaster();
  });
 
- ['pointerdown', 'keydown'].forEach(ev => {
-  window.addEventListener(ev, () => {
-   if (enabled) unlock();
-  }, { passive: true });
+ window.addEventListener('pageshow', () => {
+  hidden = document.hidden;
+  if (!hidden && enabled && ctx) unlock();
+  syncMaster();
+ });
+ ['pointerdown', 'touchend', 'keydown'].forEach(ev => {
+  window.addEventListener(ev, event => {
+   hidden = document.hidden;
+   if (enabled && !document.hidden) {
+    if (event.isTrusted) resumePending = false;
+    unlock();
+   }
+  }, { passive: true, capture: true });
  });
 
  const api = {

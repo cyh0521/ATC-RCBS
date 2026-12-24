@@ -4,6 +4,7 @@ const uiCache=new Map(),radarTagOffset=new Map();
 let soundOn=true,atcLang='zh',audioCtx=null,lastEventCount=0,lastMarqueeIdx=0,lastScoreCount=0,lastAlertMsg='',resultShown=false,previewRoute=null,savedViewBeforeHold=null,wasPausedBeforeTools=false;
 const marqueeQueue={TWR:[],GND:[],APP:[]},marqueePlaying={TWR:false,GND:false,APP:false},marqueeHideTimer={TWR:null,GND:null,APP:null};
 let atisBarTimer=null,pendingPortraitTaxi=null,portraitActionsFlight=null;
+let commandFeedback=null,commandFeedbackTimer=null;
 const persistentMessages={TWR:'',GND:'',APP:''};
 const portraitSceneLayout=matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)');
 function scrollPortraitMessage(el,text){
@@ -222,7 +223,7 @@ function restartSession(){
  if(game.events[0]?.who==='ATIS')game.events[0].text=game.lastAtisText;
  game.rate=Number(get('rate')?.value||1);
  if(!game.mission)game.setWeather(get('weather')?.value||'morning');
- Object.assign(camera,planView);camera.manualOrbit=false;savedViewBeforeHold=null;previous=null;uiCache.clear();radarTagOffset.clear();
+ Object.assign(camera,viewPose(5));camAnim=null;lastPlanPortrait=null;camera.manualOrbit=false;savedViewBeforeHold=null;previous=null;uiCache.clear();radarTagOffset.clear();
  lastEventCount=game.events.length;lastMarqueeIdx=0;lastScoreCount=0;lastAlertMsg='';resultShown=false;
  get('result-modal')?.classList.remove('show');
  get('tools-modal')?.classList.remove('show');
@@ -342,9 +343,7 @@ function initConsole(){
   get('brief-title').textContent=game.mission.title;
   get('brief-description').textContent=game.mission.description||'';
   get('brief-focus').textContent=game.mission.briefing?.focus||'確認跑道占用與航班間隔，並完成席位交接。';
-  get('brief-wx').textContent=({morning:'晴朗',fog:'低能見度',crosswind:'側風',dusk:'黃昏',night:'夜間'}[game.weather]||game.weather)+' · '+String(game.wind.dir).padStart(3,'0')+'° '+game.wind.spd+'KT';
   get('weather').value=game.weather;
-  get('brief-rwy').textContent='RWY '+([...new Set(game.planes.map(p=>p.rwy).filter(Boolean))].join(' / ')||(game.weather==='dusk'?'24':'06'));
 
  }
 
@@ -663,6 +662,9 @@ function updateRadarTip(){
    const fixTimeText=`${p.actualTime!==null?(isDep?'ATD':'ATA'):(isDep?'ETD':'ETA')} ${simClock(p.actualTime!==null?p.actualTime:(p.sched??0))}`;
    const alert=isUrgent(p);
    const bar=stripProgress(p);
+   const ready=!tx&&!game.isChannelBusy(destinationFor(p),p)&&game.actions(p,destinationFor(p)).length>0;
+   b.dataset.flightStatus=tx?'talking':ready?'ready':'';
+
    const sig=[isDep,phaseText,seatText,shortModel,route.dir,route.city,route.code,fixText,fixTimeText,alert,tx,game.selected===i].join('|');
    if(changed('strip-'+i,sig)){
     b.className='strip '+(isDep?'dep':'arr')+(alert?' alert':'')+(tx?' talking':'');
@@ -673,6 +675,10 @@ function updateRadarTip(){
     const fill=b.querySelector('.strip-fill');
     if(fill){fill.className='strip-fill '+bar.cls;fill.style.width=bar.pct+'%'}
    }
+   let indicator=b.querySelector('.flight-status-indicator');
+   if(!indicator){indicator=document.createElement('span');indicator.className='flight-status-indicator';indicator.setAttribute('aria-hidden','true');b.append(indicator);}
+   if(indicator.dataset.status!==b.dataset.flightStatus){indicator.dataset.status=b.dataset.flightStatus;indicator.innerHTML=tx?'<svg viewBox="0 0 16 16"><path d="M3 6v4M6 3v10M10 5v6M13 6v4"/></svg>':'';}
+   b.setAttribute('aria-label',p.id+' '+route.code+(tx?'，通話中':ready?'，可下達指令':''));
   });
   const depCol=get('roster-dep')?.closest('.strip-col'),arrCol=get('roster-arr')?.closest('.strip-col');
   if(depCol)depCol.style.display=visDep?'':'none';
@@ -742,9 +748,10 @@ function updateRadarTip(){
  const actions=game.actions(f);
  const busy=game.isChannelBusy(game.seat,f);
  const actBox=get('actions');
- if(changed('actions',[portraitSceneLayout.matches,game.selected,game.seat,busy,...actions.map(a=>a[0])].join('|'))){
+ const feedbackHold=!!commandFeedback&&portraitSceneLayout.matches&&commandFeedback.flight===game.selected&&portraitActionsFlight===game.selected&&performance.now()<commandFeedback.until&&!actions.length;
+ if(!feedbackHold&&changed('actions',[portraitSceneLayout.matches,game.selected,game.seat,busy,...actions.map(a=>a[0])].join('|'))){
   previewRoute=null;pendingPortraitTaxi=null;
-  if(actBox)actBox.classList.toggle('cols-4',actions.some(([k])=>k.startsWith('taxi')));
+  if(actBox){actBox.classList.toggle('cols-4',actions.some(([k])=>k.startsWith('taxi')));actBox.classList.toggle('taxi-options',portraitSceneLayout.matches&&actions.some(([k])=>k.startsWith('taxi')));}
   if(!busy&&actions.some(([k])=>previewLegsFor(f,k)?.length)&&typeof setView==='function'){
    if(savedViewBeforeHold===null&&typeof camera!=='undefined')savedViewBeforeHold=camera.viewMode;
    if(camera.viewMode!==5)setView(5);
@@ -778,21 +785,21 @@ function updateRadarTip(){
     if(pendingPortraitTaxi)return;
     if(previewRoute){previewRoute=null;if(game.paused)render();else drawRadar();}
    };
-   b.onclick=()=>{
-    if(busy)return;
-    if(isHold&&portraitSceneLayout.matches&&pendingPortraitTaxi!==key){
+   const chooseTaxi=(confirmed=false)=>{
+    if(busy||b.disabled)return;
+    if(isHold&&portraitSceneLayout.matches&&!confirmed){
      const legs=previewLegsFor(f,key);
      if(!legs?.length)return;
      if(savedViewBeforeHold===null)savedViewBeforeHold=camera.viewMode;
      if(camera.viewMode!==5)setView(5);
      pendingPortraitTaxi=key;
      previewRoute={i:game.selected,legs,origin:[...f.position]};
-     for(const button of actBox.children){
-      const selected=button===b;
-      button.textContent=selected?'確認'+button.dataset.label:button.dataset.label;
-      button.setAttribute('aria-pressed',selected);
-      button.classList.toggle('taxi-confirm',selected);
+     actBox.querySelector('.taxi-confirm')?.remove();
+     for(const button of actBox.querySelectorAll('[data-key]')){
+      button.setAttribute('aria-pressed',button===b);
      }
+     const confirm=document.createElement('button');confirm.className='taxi-confirm';confirm.textContent='確認'+b.dataset.label;
+     confirm.onclick=()=>chooseTaxi(true);actBox.append(confirm);
      render();return;
     }
     pendingPortraitTaxi=null;
@@ -800,6 +807,12 @@ function updateRadarTip(){
     const routeSelected=!!previewLegsFor(f,key)?.length;
     if(key==='offer')f.autoAssume=true;
     if(game.issue(key)){
+     if(portraitSceneLayout.matches&&portraitActionsFlight===game.selected&&!game.actions(f).length){
+      clearTimeout(commandFeedbackTimer);
+      commandFeedback={flight:game.selected,until:performance.now()+500};
+      for(const button of actBox.children)button.disabled=true;
+      commandFeedbackTimer=setTimeout(()=>{commandFeedback=null;commandFeedbackTimer=null;render();},500);
+     }
      if(routeSelected&&savedViewBeforeHold!==null){
       const restore=savedViewBeforeHold;savedViewBeforeHold=null;
       if(restore!==camera.viewMode)setView(restore);
@@ -808,6 +821,7 @@ function updateRadarTip(){
     }
     render();
    };
+   b.onclick=()=>chooseTaxi(false);
    get('actions').append(b);
   }
   if(portraitSceneLayout.matches&&actions.length){
@@ -848,7 +862,7 @@ function updateRadarTip(){
  const badge=get('portrait-camera-label');
  if(badge){const label='視角 '+camera.viewMode+'|'+(f?.id||'');if(badge.dataset.label!==label){badge.dataset.label=label;badge.replaceChildren();for(const text of ['視角 '+camera.viewMode,f?.id||'']){const el=document.createElement('span');el.textContent=text;badge.append(el);}}}
  get('strip-dock').classList.toggle('portrait-actions-open',
-  portraitSceneLayout.matches&&portraitActionsFlight===game.selected&&actions.length>0);
+  portraitSceneLayout.matches&&portraitActionsFlight===game.selected&&(actions.length>0||feedbackHold));
  positionStripActions();
  if(game.events.length>lastEventCount){
   const newest=game.events[game.events.length-1];

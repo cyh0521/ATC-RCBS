@@ -416,9 +416,9 @@ class AirportSession {
   }
   if(f.phase==='missed'&&f.owner==='TWR')return 'APP';
  }
- actions(f){
+ actions(f,seat=this.seat){
   if(this.done||this.paused||!f||!f.reported)return [];
-  const h=f.handoff,s=this.seat;
+  const h=f.handoff,s=seat;
   if(h)return [];
   if(s!==f.owner)return [];
   const out=[],to=this.targetSeat(f);

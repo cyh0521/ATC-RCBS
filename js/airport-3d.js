@@ -66,7 +66,7 @@ const runway06View={viewMode:3,tracking:false,yaw:-1.68,pitch:.085,zoom:3.55,x:-
 const runway24View={viewMode:4,tracking:false,yaw:1.46,pitch:.085,zoom:3.55,x:85,y:0,z:10,plan:false,perspective:true};
 const runwayWest=siteX(27),runwayEast=siteX(1642);
 const planView={viewMode:5,tracking:false,yaw:0,pitch:Math.PI/2,zoom:1,x:(runwayEast+runwayWest)/2,y:0,z:siteZ(455),plan:true,perspective:false};
-const camera = {...planView,manualOrbit:false,clay:location.hash==='#clay'};
+const camera = {...viewPose(5),manualOrbit:false,clay:location.hash==='#clay'};
 let lastPlanPortrait=null;
 let game=new AirportSession(),previous=null,hits=[],scale=1,camAnim=null;
 function worldPoint(p){return [siteX(p[0]),p[2]+tyreContactHeight,siteZ(p[1])]}
@@ -176,7 +176,7 @@ function render(){
  if(camera.manualOrbit&&camera.viewMode===1&&camera.y<.5)camera.pitch=Math.max(.13,camera.pitch);
  if(camera.plan){
   const portrait=portraitSceneLayout.matches;
-  if(portrait!==lastPlanPortrait){camera.yaw=portrait?Math.PI/2:0;lastPlanPortrait=portrait;}
+  if(portrait!==lastPlanPortrait){const pose=viewPose(5,w,h);camera.yaw=pose.yaw;camera.x=pose.x;lastPlanPortrait=portrait;}
  }
  // Two percent of the canvas width remains beyond each runway end.
  scale=(camera.plan ? (portraitSceneLayout.matches?Math.min(h*.90/(siteX(1710)-siteX(D-70)),w*.90/90):w*.96/(runwayEast-runwayWest)) : Math.min(w/285,h/137))*camera.zoom;
