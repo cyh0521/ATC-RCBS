@@ -180,6 +180,7 @@ function createPushbackFleet(scene) {
   if(!inView||inView(x,tyreContactHeight,z,1))truck.look(elapsed,.27*Math.sin(elapsed*1.04)+steering,-.045);
   vehicle.position.set(x,tyreContactHeight,z);
   vehicle.rotation.y=-yaw;
+  flight._tugPos={x,z,yaw};
   // Adjust the fork height about the hitch, keeping the pin on the axle.
   bar.matrixAutoUpdate=false;
   bar.matrix.makeRotationZ(returning?Math.PI:yaw-barHeading)
@@ -204,6 +205,7 @@ function createPushbackFleet(scene) {
   for (const [flight,truck] of vehicles) {
    if (active.has(flight)) continue;
    scene.remove(truck.vehicle);
+   delete flight._tugPos;
    vehicles.delete(flight);
   }
  };

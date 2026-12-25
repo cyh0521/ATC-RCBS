@@ -79,7 +79,7 @@ function isRunwayTracking(subject){
  return !!subject&&runwayTrackPhases.has(subject.phase)&&planeInScene(subject);
 }
 function isFixedEyeTracking(){
- return camera.viewMode===2||(camera.tracking&&(camera.viewMode===3||camera.viewMode===4));
+ return camera.viewMode===2||(camera.tracking&&(camera.viewMode===3||camera.viewMode===4||camera.viewMode===6));
 }
 function poseEye(pose,w,h){
  const baseScale=Math.min(w/285,h/137);
@@ -91,18 +91,197 @@ function poseEye(pose,w,h){
   z:pose.z+d*Math.cos(pose.yaw)*cp
  };
 }
-function fixedEyePose(base,eye,yaw,pitch,w,h){
+function fixedEyePose(base,eye,yaw,pitch,w,h,viewMode=base.viewMode,tracking=true){
  const baseScale=Math.min(w/285,h/137);
  const d=(h*1.02)/(baseScale*base.zoom);
  const cp=Math.cos(pitch);
  return {
-  viewMode:base.viewMode,tracking:true,
+  viewMode,tracking,
   x:eye.x-d*Math.sin(yaw)*cp,
   y:eye.y-d*Math.sin(pitch),
   z:eye.z-d*Math.cos(yaw)*cp,
   yaw,pitch,zoom:base.zoom,
   plan:false,perspective:true
  };
+}
+function lookAtPose(eye,target,zoom,w,h,viewMode=6,tracking=true){
+ const vx=eye.x-target.x,vz=eye.z-target.z,vy=eye.y-target.y,horiz=Math.max(1e-3,Math.hypot(vx,vz));
+ const yaw=Math.atan2(vx,vz),pitch=clamp(Math.atan2(vy,horiz),-1.45,1.45);
+ const baseScale=Math.min(w/285,h/137);
+ const dist=Math.max(.5,Math.hypot(horiz,vy));
+ const fitZoom=zoom??Math.max(1e-4,(h*1.02)/(dist*baseScale));
+ return fixedEyePose({viewMode,zoom:fitZoom},eye,yaw,pitch,w,h,viewMode,tracking);
+}
+function bellyPose(subject,dir,w,h){
+ if(!subject||subject.position[2]<1.5)return null;
+ const spec=landingGearSpecs[subject.model];
+ if(!spec)return null;
+ const noseX=spec.nose.axle[0],mainX=spec.main.axle[0],span=Math.max(1.2,noseX-mainX);
+ const localX=dir==='aft'?noseX+1.45:mainX-span*.95;
+ const localY=-.95;
+ const [wx,wy,wz]=worldPoint(subject.position);
+ const c=Math.cos(subject.heading||0),s=Math.sin(subject.heading||0);
+ const cp=Math.cos(subject.pitch||0),sp=Math.sin(subject.pitch||0);
+ const cb=Math.cos(subject.bank||0),sb=Math.sin(subject.bank||0);
+ const ry=localY*cb,rz=localY*sb;
+ const px=localX*cp-ry*sp,py=localX*sp+ry*cp;
+ const eye={x:wx+px*c-rz*s,y:wy+py,z:wz+px*s+rz*c};
+ const tx=dir==='aft'?mainX-1.5:noseX+1.2,ty=.05;
+ const try_=ty*cb,trz=ty*sb;
+ const tpx=tx*cp-try_*sp,tpy=tx*sp+try_*cp;
+ const target={x:wx+tpx*c-trz*s,y:wy+tpy,z:wz+tpx*s+trz*c};
+ return lookAtPose(eye,target,null,w,h,6,true);
+}
+function tugPose(subject,variant,w,h){
+ const job=subject.tug;
+ if(!job)return null;
+ if(job.release!==undefined&&game.time-job.release>2.5)return null;
+ const spec=landingGearSpecs[subject.model];
+ const axle=spec?spec.nose.axle[0]:2.1;
+ const [sx,sz]=job.stand||subject.origin||subject.position;
+ const standX=siteX(sx),standZ=siteZ(sz);
+ // Keep clear of the jetbridges on the west side of Stands 1-2.
+ const jetbridgeStand=sx>=1459;
+ const sideSign=jetbridgeStand?1:(subject.pushFacing==='east'?-1:1);
+ const [px,,pz]=worldPoint(subject.position);
+ if(variant==='tug-follow'){
+  const angle=job.release!==undefined?job.heading:subject.heading;
+  const dx=Math.cos(angle),dz=Math.sin(angle);
+  const noseX=px+axle*dx,noseZ=pz+axle*dz;
+  const eye={
+   x:noseX+dx*3.2-dz*sideSign*3.4,
+   y:tyreContactHeight+.55,
+   z:Math.max(siteZ(288),noseZ+dz*3.2+dx*sideSign*3.4)
+  };
+  const target={x:(px+noseX)*.5,y:tyreContactHeight+.34,z:(pz+noseZ)*.5};
+  return lookAtPose(eye,target,null,w,h,6,true);
+ }
+ // Stationary ground-crew viewpoint at the stand service lane, safely outside the terminal and clear of the nose cone.
+ const eye={
+  x:standX+sideSign*2.6,
+  y:tyreContactHeight+.45,
+  z:Math.max(siteZ(290),standZ-axle-1.6)
+ };
+ const target={x:px,y:tyreContactHeight+.36,z:pz};
+ return lookAtPose(eye,target,null,w,h,6,true);
+}
+function marshallerPose(subject,w,h){
+ const arriving=subject.phase==='parking'&&subject.path?.length;
+ const stopped=subject.phase==='parked'&&game.time-(subject.completedAt??-99)<=18;
+ if(!arriving&&!stopped)return null;
+ const spec=landingGearSpecs[subject.model];
+ const axle=spec?spec.nose.axle[0]:2.1;
+ const [x,z]=arriving?subject.path[subject.path.length-1].to:subject.position;
+ const gx=siteX(x),gy=tyreContactHeight,standZ=siteZ(z);
+ // Starboard (east) apron side stays clear of jetbridges on Stands 1-2 and keeps comfortable distance from the radome.
+ const eye={
+  x:gx+2.3,
+  y:gy+.42,
+  z:Math.max(siteZ(286),standZ-axle-1.8)
+ };
+ const [px,,pz]=worldPoint(subject.position);
+ const target={x:px,y:gy+.36,z:pz};
+ return lookAtPose(eye,target,null,w,h,6,true);
+}
+const director={flightIdx:-1,phase:'',shot:'',variant:0,phaseStartedAt:0,takeCount:0};
+function directorChooseVariant(subject,phaseKey){
+ director.takeCount++;
+ return (director.takeCount+game.selected)%3;
+}
+function directorTargetShot(subject){
+ if(!subject||!planeInScene(subject))return 'v5';
+ const phase=subject.phase;
+ const altFt=subject.position[2]*sceneFeet;
+ const rwy=subject.rwy||'06';
+ const rwyEnd=rwy==='24'?'v4':'v3';
+ const oppEnd=rwy==='24'?'v3':'v4';
+ const leg=subject.path?.[0];
+ const legT=leg&&leg.duration?clamp(leg.elapsed/leg.duration,0,1):0;
+ const elapsedSec=(performance.now()-director.phaseStartedAt)/1000;
+ const canAdvance=elapsedSec>=7.5;
+ const v=director.variant;
+ if(phase==='pushback'){
+  if(canAdvance&&legT>.72)return v===1?'v2':'v1';
+  return v===1?'tug-follow':'tug-pov';
+ }
+ if(phase==='takeoff'){
+  if(v===1)return oppEnd;
+  if(v===2)return 'v2';
+  return rwyEnd;
+ }
+ if(phase==='air'||phase==='missed'){
+  if(v===0)return canAdvance&&altFt>=200?'belly-aft':rwyEnd;
+  if(v===1)return altFt<1400?oppEnd:'belly-aft';
+  return canAdvance&&altFt>500?'v1':'v2';
+ }
+ if(phase==='approach'){
+  if(altFt>1100){
+   if(v===0)return 'v1';
+   if(v===1)return 'v2';
+   return rwyEnd;
+  }
+  if(v===1&&altFt>=180)return 'belly-fwd';
+  return rwyEnd;
+ }
+ if(phase==='roll'){
+  if(v===1)return 'v2';
+  if(v===2)return 'v1';
+  return rwyEnd;
+ }
+ if(phase==='parking'){
+  const finalBay=subject.path?.length<=1;
+  if(!finalBay)return v===1?'v2':'v1';
+  return 'marsh-pov';
+ }
+ if(phase==='parked'){
+  if(game.time-(subject.completedAt??-99)<=18)return 'marsh-pov';
+  return 'v2';
+ }
+ if(['taxi','backtrack','turn','exit'].includes(phase))return v===1?'v2':'v1';
+ return 'v2';
+}
+function directorPose(w,h){
+ const subject=game.planes[game.selected];
+ if(!subject||!planeInScene(subject)){
+  director.flightIdx=game.selected;director.phase=subject?.phase||'';director.shot='v5';
+  return {...viewPose(5,w,h),viewMode:6};
+ }
+ const phase=subject.phase;
+ const changedSubject=director.flightIdx!==game.selected;
+ const changedPhase=director.phase!==phase;
+ const isContinuation=!changedSubject&&((director.phase==='takeoff'&&phase==='air')||(director.phase==='approach'&&phase==='roll')||(director.phase==='parking'&&phase==='parked'));
+ if(changedSubject||(changedPhase&&!isContinuation)){
+  director.flightIdx=game.selected;
+  director.phase=phase;
+  director.variant=directorChooseVariant(subject,phase);
+  director.phaseStartedAt=performance.now();
+ }else if(isContinuation){
+  director.phase=phase;
+ }
+ let shot=directorTargetShot(subject);
+ let pose=null;
+ if(shot==='belly-fwd')pose=bellyPose(subject,'fwd',w,h);
+ else if(shot==='belly-aft')pose=bellyPose(subject,'aft',w,h);
+ else if(shot==='tug-pov'||shot==='tug-follow')pose=tugPose(subject,shot,w,h);
+ else if(shot==='marsh-pov')pose=marshallerPose(subject,w,h);
+ if(!pose){
+  const m=shot==='v1'?1:shot==='v2'?2:shot==='v3'?3:shot==='v4'?4:shot==='v5'?5:2;
+  if(m===3||m===4){
+   const base=m===3?runway06View:runway24View;
+   if(isRunwayTracking(subject)){
+    const [px,py,pz]=worldPoint(subject.position);
+    const eye=poseEye(base,w,h);
+    pose=lookAtPose(eye,{x:px,y:py,z:pz},base.zoom,w,h,6,true);
+   }else{
+    pose={...base,viewMode:6};
+   }
+  }else{
+   pose={...viewPose(m,w,h),viewMode:6};
+  }
+ }
+ director.shot=shot;
+ pose.directorShot=shot;
+ return pose;
 }
 const runwayWest=siteX(27),runwayEast=siteX(1642);
 const planView={viewMode:5,tracking:false,yaw:0,pitch:Math.PI/2,zoom:1,x:(runwayEast+runwayWest)/2,y:0,z:siteZ(455),plan:true,perspective:false};
@@ -124,6 +303,7 @@ function followBodyHeight(airframe){
  return followBodyCenters.get(airframe);
 }
 function viewPose(mode,w,h,followZoom){
+ if(mode===6)return directorPose(w,h);
  if(mode===5)return {...planView,yaw:portraitSceneLayout.matches?Math.PI/2:0,x:portraitSceneLayout.matches?(siteX(D-70)+siteX(1710))/2:planView.x};
  const subject=game.planes[game.selected];
  if(mode===3||mode===4){
@@ -137,16 +317,8 @@ function viewPose(mode,w,h,followZoom){
  }
  if(!planeInScene(subject))return viewPose(5,w,h);
  const [px,py,pz]=worldPoint(subject.position);
- let shiftPx=w>768?Math.min(w*.085,130):0;
+ const shiftPx=(!portraitSceneLayout.matches&&(w>768||mobileSceneLayout.matches))?Math.min(w*.085,130):0;
  const baseScale=Math.min(w/285,h/137);
- const mobileFollow=mode===1&&mobileSceneLayout.matches;
- if(mobileFollow){
-  const origin=canvas.getBoundingClientRect().left;
-  const strip=get('strip-dock').getBoundingClientRect();
-  const hud=document.querySelector('.hud-layer').getBoundingClientRect();
-  const left=clamp(strip.right-origin,0,w),right=clamp(hud.right-origin,left,w);
-  shiftPx=(left+right-w)/2;
- }
  if(mode===1){
   const towerEye=previewTowerEye();
   const dx=px-towerEye.x,dz=pz-towerEye.z;
@@ -160,20 +332,21 @@ function viewPose(mode,w,h,followZoom){
   return {viewMode:1,tracking:true,x:px-Math.cos(yaw)*offset,y:py+bodyHeight,z:pz+Math.sin(yaw)*offset,yaw,pitch,zoom,plan:false,perspective:true};
  }
  const towerEye=previewTowerEye();
- const vx=towerEye.x-px,vz=towerEye.z-pz,vy=towerEye.y-py,horiz=Math.max(1,Math.hypot(vx,vz));
- const yaw=Math.atan2(vx,vz),zoom=clamp((h*1.02)/(Math.hypot(horiz,vy)*baseScale),.08,14),offset=shiftPx/Math.max(1,baseScale*zoom);
- return {
-  viewMode:2,tracking:true,x:px-Math.cos(yaw)*offset,y:py,z:pz+Math.sin(yaw)*offset,yaw,
-  pitch:clamp(Math.atan2(vy,horiz),-.6,1.2),
-  zoom,
-  plan:false,perspective:true
- };
+ return lookAtPose(towerEye,{x:px,y:py,z:pz},null,w,h,2,true);
 }
 function setView(mode){
  const w=canvas.clientWidth||800,h=canvas.clientHeight||500;
  const subject=game.planes[game.selected];
  if((mode===1||mode===2)&&!planeInScene(subject))return;
  camera.manualOrbit=false;
+ if(mode===6){
+  camAnim=null;
+  director.flightIdx=-1;
+  camera.viewMode=6;
+  Object.assign(camera,directorPose(w,h));
+  render();
+  return;
+ }
  const startZoom=camera.plan?scale/Math.min(w/285,h/137):camera.zoom;
  camAnim={
   mode,startTime:performance.now(),duration:550,
@@ -226,6 +399,8 @@ function render(){
    if(camera.viewMode===2||!camera.manualOrbit){camera.yaw=pose.yaw;camera.pitch=pose.pitch}
    if(camera.viewMode===2)camera.zoom=pose.zoom;
   }else Object.assign(camera,planView);
+ }else if(camera.viewMode===6){
+  Object.assign(camera,directorPose(w,h));
  }else if(camera.viewMode===3||camera.viewMode===4){
   const pose=viewPose(camera.viewMode,w,h);
   if(pose.tracking!==camera.tracking){
@@ -568,7 +743,7 @@ function render(){
    ctx.fillStyle='#293631';ctx.fillRect(x-8,y-8,16,16);ctx.fillStyle='#f3d48a';ctx.fillText(name,x,y+4);
   }
  }
- for(let m=1;m<=5;m++)get('view-'+m).setAttribute('aria-pressed',camera.viewMode===m);
+ for(let m=1;m<=6;m++)get('view-'+m)?.setAttribute('aria-pressed',camera.viewMode===m);
  const mobileView=get('mobile-view');
  if(mobileView){
   mobileView.querySelectorAll('[data-requires-aircraft]').forEach(option=>{option.disabled=!inScene});
@@ -583,7 +758,8 @@ function select(i){
   if(savedViewBeforeHold===null)savedViewBeforeHold=camera.viewMode;
   return setView(5);
  }
- if(planeInScene(game.planes[i]))setView(camera.viewMode===2?2:1);else render();
+ if(camera.viewMode===6)setView(6);
+ else if(planeInScene(game.planes[i]))setView(camera.viewMode===2?2:1);else render();
 }
 let drag=null,pinchDist=0;
 const pointers=new Map();
@@ -660,14 +836,14 @@ function zoom(k,minZoom=1){
 }
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015))},{passive:false});
 if(get('plus'))get('plus').onclick=()=>zoom(1.4);if(get('minus'))get('minus').onclick=()=>zoom(1/1.4);
-for(let m=1;m<=5;m++)get('view-'+m).onclick=()=>setView(m);
+for(let m=1;m<=6;m++)if(get('view-'+m))get('view-'+m).onclick=()=>setView(m);
 const mobileViewSelect=get('mobile-view');
 if(mobileViewSelect)mobileViewSelect.onchange=()=>setView(Number(mobileViewSelect.value));
 window.addEventListener('keydown',e=>{
  if(globalThis.RCBSOrientation?.blocked)return;
  if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;
  if((e.key==='p'||e.key==='P')&&!game.done){game.paused=!game.paused;previous=null;render();return;}
- const m=Number(e.key);if(m>=1&&m<=5)setView(m);
+ const m=Number(e.key);if(m>=1&&m<=6)setView(m);
 });
 const radarCanvas=get('radar-view');
 if(radarCanvas)radarCanvas.onpointerup=e=>{const r=radarCanvas.getBoundingClientRect(),hit=radarHits.find(p=>Math.hypot(p.x-(e.clientX-r.left),p.y-(e.clientY-r.top))<22);if(hit)select(hit.i)};

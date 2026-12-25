@@ -1,5 +1,16 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
-更新於 2026-12-23
+更新於 2026-12-25
+
+## 2026-12-25 午後：導演視角（視角 6）、跑道端追蹤與後推拖車連動
+
+本節記錄 `2026-12-25` 午後於 `scene-v2.html`、`js/airport-3d.js`、`js/pushback.js`、`js/airport-lighting.js` 與 `css/scene-mobile.css` 的後續更新（本次僅整理文件，未重跑自動化測試或瀏覽器驗收）。
+
+- **導演模式（視角 6，`scene-v2.html` + `js/airport-3d.js`）**：
+  - `scene-v2.html` 於 `#views` 新增 `#view-6`（「視角 6：導演模式（自動運鏡）」），`js/airport-3d.js` 同步支援工具列點擊與數字鍵 `1`–`6` 切換（`?v=director-v6-10`）。
+  - 實作 `director` 狀態機、`directorTargetShot()` 與 `directorPose()`：依目前選取航機的 `phase`、高度與進度自動選擇鏡位，涵蓋機腹前後仰拍（`bellyPose`：`belly-fwd`／`belly-aft`）、後推拖車視角（`tugPose`：`tug-pov`／`tug-follow`）、地勤引導員視角（`marshallerPose`：`marsh-pov`）及標準視角 `v1`–`v5`，並在 `takeoff→air`、`approach→roll`、`parking→parked` 過渡期間維持運鏡延續性；選取不同航機且目前處於視角 6 時會自動重新對焦。
+- **跑道端自動追蹤（`js/airport-3d.js`）**：視角 3（06 跑道端）與視角 4（24 跑道端）於選取航機處於 `approach`、`roll`、`takeoff`、`air`、`missed` 階段（`runwayTrackPhases`）時，改由 `isRunwayTracking()`／`isFixedEyeTracking()`／`lookAtPose()` 鎖定並跟隨目標航機轉向。
+- **後推拖車座標連動（`js/pushback.js`）**：`place()` 將拖車即時位置與航向寫入 `flight._tugPos = { x, z, yaw }`（於移除拖車時刪除），供 `tugPose()` 計算拖車視角；`scene-v2.html` 更新快取為 `pushback.js?v=perf23`。
+- **場景光照與手機樣式快取（`js/airport-lighting.js`、`css/scene-mobile.css`、`scene-v2.html`）**：`scene-v2.html` 更新 `airport-lighting.js?v=runway-track4` 與 `scene-bootstrap.js?v=landscape-only1`，並配合 `css/scene-mobile.css` 橫直向提示與響應式調整；`airport-lighting.js` 維持手機端停用陰影貼圖與高畫質聚光燈陰影門檻（`!isPhone && q.shadow >= 2048`）及日間陰影快取。
 
 ## 最新進度摘要 任務入口、手機介面與音訊修正
 

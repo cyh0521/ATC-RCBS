@@ -400,10 +400,10 @@
 
 /* Alerts use the clear bottom edge of the camera, above portrait flight controls. */
 @media (pointer: coarse) and (max-height:600px) and (orientation:landscape) {
- .alert-banner {left:calc(var(--hud-left) + var(--side-width) + 8px);right:var(--hud-right);bottom:var(--hud-bottom)}
+ .alert-banner {top:auto;left:calc(var(--hud-left) + var(--side-width) + 8px);right:var(--hud-right);bottom:var(--hud-bottom);transform:none;width:auto;max-width:none}
 }
 @media (orientation:portrait) and (pointer:coarse) and (max-width:600px) {
- .alert-banner {left:8px;right:8px;bottom:calc(var(--portrait-bottom) + 8px);padding:7px 10px;font-size:13px;border-radius:8px}
+ .alert-banner {top:auto;left:8px;right:8px;bottom:calc(var(--portrait-bottom) + 8px);transform:none;width:auto;max-width:none;padding:7px 10px;font-size:13px;border-radius:8px}
 }
 
 @media (orientation:portrait) and (pointer:coarse) and (max-width:600px) {

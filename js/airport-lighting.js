@@ -2071,10 +2071,11 @@ function createAirportRenderer(surface) {
   const projM = threeCam.projectionMatrix;
   if (k > 0) {
    let nearD = Math.min(12, (camY > 40 ? .45 : camY > 12 ? .28 : .12) / k);
-   if (cam.viewMode === 2 || (cam.tracking && (cam.viewMode === 3 || cam.viewMode === 4))) {
-    // Keep the near plane in front of the runway foreground when the eye is low.
+   if (cam.viewMode === 2 || (cam.viewMode === 6 && !cam.plan) || (cam.tracking && (cam.viewMode === 3 || cam.viewMode === 4))) {
+    // Keep the near plane in front of the runway foreground when the eye is low, and close enough for belly shots at altitude.
     const eyeClearance = threeCam.matrixWorld.elements[13] - tyreContactHeight;
-    nearD = Math.min(nearD, Math.max(.1, eyeClearance * .5));
+    nearD = Math.min(nearD, Math.max(.025, eyeClearance * .45));
+    if (cam.viewMode === 6 && (cam.directorShot === 'belly-fwd' || cam.directorShot === 'belly-aft')) nearD = Math.min(nearD, .12);
    }
    const farD = camY > 40 ? 22000 : 17000;
    const A = (farD + nearD) / (farD - nearD), B = (-2 * nearD * farD) / (farD - nearD);
@@ -2096,7 +2097,7 @@ function createAirportRenderer(surface) {
 
   // Stabilized directional shadow frustum (quantized reach + texel snapping).
   let reach = 256, sx = 0, sz = 0;
-  if (cam.tracking && cam.viewMode === 1 && (Math.abs(cam.x)>160 || Math.abs(cam.z)>100 || camY>40)) {
+  if (cam.tracking && (cam.viewMode === 1 || (cam.viewMode === 6 && (cam.directorShot === 'v1' || cam.directorShot === 'belly-fwd' || cam.directorShot === 'belly-aft'))) && (Math.abs(cam.x)>160 || Math.abs(cam.z)>100 || camY>40)) {
    const rawReach = Math.max(96, w / scale, h / (scale * Math.sin(Math.max(0.2, cam.pitch))));
    reach = Math.min(512, Math.pow(2, Math.ceil(Math.log2(rawReach))));
    const texel = (2 * reach) / shadowSize;
