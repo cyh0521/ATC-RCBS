@@ -171,177 +171,10 @@
 .landscape-notice a {color: #e9c775; padding: 8px}
 .landscape-notice button {min-height: 44px; padding: 8px 16px}
 
-/* Only the camera absorbs differences in available portrait viewport height. */
-.portrait-only {display:none}
-@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
- :root {--portrait-toolbar:44px;--divider-gap:10px;--portrait-tag-height:26px;
-  --portrait-rosters:calc(2 * var(--portrait-tag-height) + 4px + 2 * var(--divider-gap));
-  --portrait-detail:calc(44px + 2 * var(--divider-gap));
-  --portrait-messages:calc(78px + 2 * var(--divider-gap));
-  --portrait-bottom:calc(var(--portrait-rosters) + var(--portrait-detail) + var(--portrait-messages) + env(safe-area-inset-bottom));}
- :root:has(.portrait-actions-open #actions > button:nth-child(7)) {
-  --portrait-rosters:calc(3 * var(--portrait-tag-height) + 8px + 2 * var(--divider-gap));
- }
- .stage {top:0;bottom:var(--portrait-bottom);left:0;right:0}
- body {background:#0d1823}
- .hud-layer {inset:0;height:100dvh;display:block;overflow:hidden;--side-width:100%;--hud-left:0px;--hud-right:0px}
- .hud-top,.hud-left,.hud-right,.hud-bottom,.dock-col {display:contents}
- .hud-layer .topbar {position:absolute;top:0;left:0;width:100%;max-width:none;height:calc(var(--portrait-toolbar) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 5px 0;flex-wrap:nowrap;gap:4px;justify-content:space-between;border:0;border-radius:0;background:#10242b}
- .topbar .clock-wind {gap:3px}.topbar .wind {display:none}.topbar .tools {gap:3px}
- .topbar .status {font-size:9px;width:20px}.topbar #clock {font-size:12px}
- .strip-dock {position:absolute;left:0;right:0;bottom:calc(var(--portrait-messages) + env(safe-area-inset-bottom));width:100%;height:calc(1px + var(--portrait-rosters) + var(--portrait-detail));display:grid;grid-template-rows:var(--portrait-rosters) var(--portrait-detail);gap:0;background:#10242b;border-top:1px solid #448d80}
- .strip-rosters {display:grid;grid-template-rows:repeat(2,var(--portrait-tag-height));gap:4px;padding:var(--divider-gap) 5px;overflow:hidden;touch-action:auto}
- .strip-col {display:flex!important;flex-direction:row;align-items:center;gap:5px;min-width:0;height:var(--portrait-tag-height)}
- .strip-hdr {font-size:0;padding:0;width:30px;flex:none;align-self:center;background:transparent!important;border:0;clip-path:none}
- .strip-hdr.dep::after {content:'離場';font-size:12px}.strip-hdr.arr::after {content:'進場';font-size:12px}
- .strip-col-list {display:flex;flex-direction:row;gap:5px;overflow-x:auto;overflow-y:hidden;min-width:0;height:var(--portrait-tag-height);scrollbar-width:none;touch-action:pan-x}
- .strip-rosters .strip {display:flex;height:var(--portrait-tag-height);min-height:var(--portrait-tag-height);flex:none;width:auto;min-width:108px;padding:0 7px;gap:5px;border:1px solid #45645e;border-radius:4px;animation:none;transform:none}
- .strip-rosters .efsts-cell,.strip-rosters .efsts-id-row,.strip-rosters .strip-route {display:contents}
- .strip-rosters .strip-model,.strip-rosters .strip-dir,.strip-rosters .strip-city,.strip-rosters .efsts-fix,.strip-rosters .efsts-stat,.strip-rosters .strip-track {display:none}
- .strip-rosters .strip-id,.strip-rosters .strip-icao {font-size:12px;line-height:20px;padding:0;border:0;background:transparent;color:inherit}
- #strip-rosters .strip[aria-pressed=true] {background:#503e12;color:#ffe398}
- #portrait-selected {height:var(--portrait-detail);overflow:hidden;border-top:1px solid #365c57;background:#dce8f2;color:#0f172a;pointer-events:none}
- #portrait-selected .efsts-cell {padding:5px;min-width:0}#portrait-selected .strip-id {font-size:14px}#portrait-selected .strip-track {display:none}
- #portrait-selected .strip-route {display:flex;flex-wrap:nowrap;font-size:10px}#portrait-selected .strip-city {display:none}#portrait-selected .strip-icao {font-size:10px}
- #portrait-selected .strip-phase {font-size:11px}#portrait-selected .efsts-fix-main {font-size:11px}
- .strip-dock #actions {position:static!important;grid-row:1;display:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:var(--portrait-tag-height);align-content:start;width:100%;max-width:none;max-height:var(--portrait-rosters)!important;overflow:auto!important;margin:0;padding:var(--divider-gap) 9px;gap:4px;transition:none}
- .strip-dock.portrait-actions-open #actions {display:grid;height:var(--portrait-rosters)}
- .strip-dock.portrait-actions-open .strip-rosters {display:none}
- #portrait-selected {grid-row:2}
- .strip-dock #actions:empty {display:none}.strip-dock #actions::before,.strip-dock #actions::after {display:none}
- .strip-dock #actions button {height:var(--portrait-tag-height);min-width:0;justify-content:center;padding:0 3px;font-size:11px;white-space:normal;line-height:1.2}
- #comms-panel {position:absolute;bottom:0;left:0;right:0;width:100%;height:calc(var(--portrait-messages) + env(safe-area-inset-bottom));padding:6px max(5px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));gap:4px;background:#0c1719;border-top:1px solid #448d80;pointer-events:auto;overflow:hidden}
- #comms-panel .ch-row {display:flex;flex:none;width:100%;height:23px;margin:0;padding:0;gap:5px;border:0;border-radius:0;background:transparent;box-shadow:none}
- #comms-panel .ch {height:23px;min-width:40px}#comms-panel .mq-track {height:23px;opacity:1;padding:2px 6px;overflow:hidden;white-space:nowrap;align-items:center;background:#142a30;border:1px solid #36534f}
- #comms-panel .mq-text {font-size:11px;line-height:23px;white-space:nowrap;will-change:transform}
- .radar-panel {position:absolute;top:calc(40px + env(safe-area-inset-top));right:5px;width:calc(100% - 10px);max-height:calc(100dvh - var(--portrait-bottom) - 45px)}
- #radar-view {height:180px;max-height:100%}
- .score-toast,.cam-controls {display:none}
-}
-
-/* Portrait visual treatment matches the approved dark mockup. */
-@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
- .hud-layer .topbar,.strip-dock,#comms-panel {background:linear-gradient(110deg,#0b1621,#101e2a 55%,#09131e);color:#f7f9ff}
- .hud-layer .topbar {border-bottom:0;padding-inline:9px;justify-content:flex-start;gap:clamp(4px,2vw,10px)}
- .topbar .tools,.topbar .mobile-controls {display:contents}
- .topbar #pause {order:1}.topbar .mobile-camera {order:2;color:#16dd9c}
- .topbar [data-radar] {order:3}.topbar #tools-btn {order:4}
- .topbar .clock-wind {order:5;margin-left:auto}.topbar #clock {font:600 17px/1 system-ui}
- .topbar .rwy-group {display:none}
- .topbar #mobile-rate {display:inline-flex;order:2;flex:none;height:30px;padding:0 2px;font-size:10px}
- .topbar .mobile-camera {display:flex;align-items:center;justify-content:center}
- .topbar .icon-btn,.topbar #pause {width:25px;min-width:25px;height:28px}
- .topbar .icon-btn svg {width:22px;height:22px}
- #portrait-camera-label {position:absolute;top:calc(43px + env(safe-area-inset-top));left:8px;display:flex;gap:6px;pointer-events:none}
- #portrait-camera-label span {font-size:14px;font-weight:700;border-radius:4px;padding:3px 7px;background:#142332b8;color:#fff}
- #portrait-camera-label span+span {color:#ffca24;border:1px solid #ffca24;background:#19232be8}
- .strip-dock {border-top:0;height:calc(var(--portrait-rosters) + var(--portrait-detail))}
- .strip-rosters {padding-inline:10px;grid-template-columns:minmax(0,1fr)}
- .strip-col {gap:2px}
- .strip-hdr {width:clamp(48px,14vw,60px);letter-spacing:0;align-items:center;justify-content:space-between;padding-right:4px}
- .strip-hdr::before {content:"";width:clamp(15px,4.6vw,20px);aspect-ratio:1;background:#4af1c6;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 20h20v2H2zM2 12l3 1 5-3-6-4 2-1 9 2 5-3q4-1 2 3L5 16z'/%3E%3C/svg%3E") center/contain no-repeat}
- .strip-hdr.arr::before {background:#ffb52e}
- #strip-rosters .strip-hdr.dep::after {color:#4af1c6}
- #strip-rosters .strip-hdr.arr::after {color:#ffb52e}
- .strip-hdr.dep::after,.strip-hdr.arr::after {font-size:clamp(12px,3.5vw,14px);color:#f0f3f7;white-space:nowrap}
- #strip-rosters .strip {background:#17212c;color:#eef3f8;border:0;box-shadow:none;border-radius:5px;min-width:0;width:100%;box-sizing:border-box;justify-content:center;gap:0;padding:0 1px;scroll-snap-align:start}
- #strip-rosters .strip[aria-pressed=true] {background:#302a13;color:#fff6dd;border:0}
- #strip-rosters .strip .strip-icao,#strip-rosters .strip .strip-id {background:transparent;color:inherit;font:700 clamp(11px,3.6vw,15px)/21px system-ui;padding:0;letter-spacing:0}
- #portrait-selected {display:flex;flex-direction:column;justify-content:flex-start;gap:3px;padding:var(--divider-gap) 12px;background:#0d1823;color:#f4f7fa;border-top:1px solid #28e4c8}
- .portrait-flight-heading {display:flex;align-items:center;gap:10px;border-left:5px solid #ffbf00;padding-left:9px;line-height:23px;white-space:nowrap}
- .portrait-flight-heading strong {font-size:22px;letter-spacing:.3px}
- .portrait-flight-heading span:first-of-type {background:#ffbf00;color:#151b22;border-radius:4px;padding:0 6px;font:800 11px/20px system-ui;overflow:hidden;text-overflow:ellipsis}
- .portrait-flight-summary {display:flex;align-items:center;gap:8px;padding-left:14px;color:#e5eaf0;font-size:13px;line-height:17px;white-space:nowrap}
- .strip-dock #actions {gap:4px 6px}
- .strip-dock #actions button {font-size:13px;font-weight:600;border:0;border-radius:5px;box-shadow:none;background:#145b2c;color:#f5f7f3}
- .strip-dock #actions button.act-warn {background:#795200}
- .strip-dock #actions button:disabled {opacity:.45}
- #comms-panel {border-top:1px solid #28e4c8;padding:var(--divider-gap) 10px calc(var(--divider-gap) + env(safe-area-inset-bottom))}
- #comms-panel .ch {background:transparent;color:#f0f3f7;border:0;font:500 13px/1 system-ui;min-width:42px;padding:0;justify-content:flex-start}
- #comms-panel .mq-track {background:linear-gradient(110deg,#192734,#101c28);border:1px solid #52606c;border-radius:4px}
- #comms-panel .mq-text {font-size:13px;color:#edf2f6;line-height:20px}
-}
-
-@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
- #strip-rosters .strip-route {display:none}
- .strip-rosters .strip-col-list {flex:1}
- .topbar .pause-icon {width:25px;height:25px}
-
- .topbar .icon-btn,.topbar #pause {padding:0;min-width:28px;height:30px;justify-content:center}
- .topbar .icon-btn svg,.topbar #pause svg {width:23px;height:23px}
- .strip-rosters .strip-col-list {display:grid;grid-auto-flow:column;grid-template-rows:100%;grid-auto-columns:84px;gap:4px;align-items:center;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scroll-padding-inline:0}
- #strip-rosters .strip {align-items:center;padding-block:0;background:linear-gradient(115deg,#263e59,#213953);border-radius:6px}
- #strip-rosters .strip.dep[aria-pressed=true] {background:#4af1c6;color:#06202a;box-shadow:none}
- .portrait-flight-summary span {overflow:hidden;text-overflow:ellipsis}
- #comms-panel .ch {justify-content:center;font-weight:700;font-size:12px}
- #atis-bar {position:absolute;top:calc(var(--portrait-toolbar) + env(safe-area-inset-top));left:0;width:100%;z-index:45;pointer-events:none;gap:8px;padding:6px 10px;background:rgba(10,23,36,.96);border:0;border-bottom:1px solid #52606c;border-radius:0}
- #atis-bar .ch-ATIS {background:#503b10;color:#ffdc85;height:23px}
- #atis-bar .mq-track {height:auto;padding:0;background:transparent;border:0;white-space:normal}
- #atis-bar .mq-text {font:500 13px/1.45 system-ui;white-space:normal;overflow-wrap:anywhere}
- #comms-panel .ch-TWR {background:#58243a;color:#ffb9cc}
- #comms-panel .ch-GND {background:#104438;color:#9ef2ce}
- #comms-panel .ch-APP {background:#392f5d;color:#d6caff}
- .topbar .icon-btn svg:not(.portrait-symbol),.topbar #pause .pause-icon {display:none}
- .topbar svg.portrait-symbol {display:block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
- .topbar #pause:not(.paused) .resume-mark,.topbar #pause.paused .pause-mark {display:none}
- .topbar #pause,.topbar .icon-btn {color:#f6f8fc}
- .topbar .mobile-camera.icon-btn {color:#19eb9f}
- .topbar #pause.paused,.topbar button[aria-expanded=true] {color:#111}
- #comms-panel .mq-track {scrollbar-width:none;padding:0;background:#152330;border:0;border-inline:10px solid #152330;outline:1px solid #455564;outline-offset:-1px}
- #comms-panel .mq-track::-webkit-scrollbar {display:none}
- #comms-panel .mq-text {width:max-content;min-width:100%;flex:none}
- #portrait-selected {background:transparent}
- .strip-dock #actions button:active:not(:disabled) {filter:brightness(1.3)}
-}
-
-
-@media (orientation: portrait) and (pointer: coarse) and (max-width:600px) {
- .portrait-flight-heading .portrait-airport {margin-left:auto;font-size:14px;flex:none}
- #portrait-camera-label {display:none}
-}
-
-@media (orientation: portrait) and (pointer: coarse) and (max-width:600px) {
- .strip-dock #actions button {background:#124a29;border:0;box-shadow:none}
- .strip-dock #actions button.act-warn {background:#604509;border:0;box-shadow:none}
- .strip-dock #actions button:hover:not(:disabled) {filter:brightness(1.12)}
-}
-
-/* Selected flight details stay below the roster or its replacement commands. */
-@media (orientation: portrait) and (pointer: coarse) and (max-width:600px) {
- .strip-dock {border-top:0}
- .strip-dock #actions {background:transparent}
- .strip-dock #actions:empty {display:none}
-
-
-
- .portrait-flight-time {margin-left:auto;flex:none;font-variant-numeric:tabular-nums}
-}
-
-@media (orientation: portrait) and (pointer: coarse) and (max-width:600px) {
- .strip-dock #actions button.taxi-confirm {background:#604509;border:0;color:#fff4d6}
- .strip-dock #actions button.act-cancel {background:#4b2946;border:0;color:#fff0fb}
- body:has(.radar-panel.mobile-open) .stage {visibility:hidden}
- body:has(.radar-panel.mobile-open) .strip-dock,
- body:has(.radar-panel.mobile-open) #comms-panel,
- body:has(.radar-panel.mobile-open) .atis-bar,
- body:has(.radar-panel.mobile-open) .alert-banner,
- body:has(.radar-panel.mobile-open) #fps-panel,
- body:has(.radar-panel.mobile-open) #portrait-camera-label {display:none}
- .radar-panel.mobile-open {
-  position:fixed;
-  inset:calc(var(--portrait-toolbar) + env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px);
-  width:auto;
-  height:auto;
-  max-height:none;
-  border:1px solid #448d80;
-  border-radius:6px;
-  overflow:hidden;
- }
- .radar-panel.mobile-open #radar-view {flex:1;min-height:0;height:100%;max-height:none}
-}
-
-@media (orientation: portrait) and (pointer: coarse) and (max-width:600px),
-       (orientation: landscape) and (pointer: coarse) and (max-height:600px) {
+/* Landscape-only mobile helpers */
+@media (pointer: coarse) and (max-height: 600px) and (orientation: landscape) {
+ .alert-banner {top:auto;left:calc(var(--hud-left) + var(--side-width) + 8px);right:var(--hud-right);bottom:var(--hud-bottom);transform:none;width:auto;max-width:none}
+ .radar-panel.mobile-open.tma {height:calc(100dvh - 82px);max-height:calc(100dvh - 82px);overflow:hidden}
  .radar-panel.mobile-open.tma #radar-view {flex:1;min-height:0;height:0;max-height:none}
  .radar-panel.mobile-open.tma .mobile-radar-footer {display:block;flex:none;max-height:40%;overflow-y:auto;padding:8px;border-top:1px solid #365c57;background:#122a32}
  .mobile-radar-footer .radar-route-legend {position:static;max-width:none;font-size:12px;line-height:1.4;text-shadow:none}
@@ -354,83 +187,526 @@
  .mobile-radar-description {margin-top:6px;color:#8bb2b7;font:12px/1.4 Consolas,monospace}
 }
 
-@media (orientation: landscape) and (pointer: coarse) and (max-height:600px) {
- .radar-panel.mobile-open.tma {height:calc(100dvh - 82px);max-height:calc(100dvh - 82px);overflow:hidden}
-}
+/* Portrait Version 1 (Dark Mode): Glass HUD + Floating Multi-Channel Radio + Matte Gunmetal EFSTS Console */
+.portrait-only {display:none}
+.flight-status-indicator {display:none}
 
-@media (orientation: portrait) and (pointer: coarse) and (max-width:600px) {
- #strip-rosters .strip.arr[aria-pressed=true] {background:#ffb52e;color:#281b04;box-shadow:none}
-}
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+ :root {
+  --portrait-toolbar: 44px;
+  --portrait-roster-h: 76px;
+  --portrait-efsts-h: 58px;
+  --portrait-actions-h: 68px;
+  --portrait-bottom: calc(var(--portrait-roster-h) + var(--portrait-efsts-h) + var(--portrait-actions-h) + 38px + env(safe-area-inset-bottom));
+ }
 
-/* Floating camera controls */
-@media (orientation: portrait) and (pointer: coarse) and (max-width:600px) {
+ body {background:#1d252e}
+ .stage {top:0;bottom:var(--portrait-bottom);left:0;right:0}
+ .hud-layer {inset:0;height:100dvh;display:block;overflow:hidden;--side-width:100%;--hud-left:0px;--hud-right:0px}
+ .hud-top, .hud-left, .hud-right, .hud-bottom, .dock-col {display:contents}
+ .score-toast, .cam-controls, #portrait-camera-label {display:none !important}
+ .portrait-only {display:flex}
+
+ /* Top floating translucent glass pills (airy, semi-transparent over sky) */
  .hud-layer .topbar {
-  --control-bg:rgba(14,39,65,.72);
-  --key:clamp(28px,calc((100vw - 192px) / 4),36px);
-  background:transparent;pointer-events:none;z-index:46;
-  padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;gap:0;
+  position:absolute;
+  top:0; left:0; width:100%; max-width:none;
+  height:auto;
+  padding:calc(env(safe-area-inset-top) + 10px) 12px 0;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:transparent; border:0; border-radius:0; box-shadow:none;
+  pointer-events:none; z-index:46;
  }
- .topbar #pause,.topbar #mobile-rate,.topbar .clock-wind,#portrait-rail {
-  background:var(--control-bg);color:#e3f2ff;height:32px;pointer-events:auto;flex:none;
+ .topbar .clock-wind, .topbar .tools, .topbar .mobile-controls {display:none}
+ #portrait-env-pill, #portrait-tools-capsule {
+  display:inline-flex; align-items:center; gap:6px;
+  height:36px; padding:0 11px;
+  border-radius:999px;
+  background:rgba(22, 38, 54, .56);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(255, 255, 255, .18);
+  color:#f2f8fc;
+  box-shadow:0 4px 16px rgba(0, 0, 0, .22);
+  pointer-events:auto;
  }
- .topbar #pause {width:32px;border-radius:16px 0 0 16px;padding-left:3px}
- .topbar #mobile-rate {width:42px;border-radius:0;padding:0;font-size:12px;gap:3px;justify-content:center}
- .topbar #mobile-rate.active,.topbar #pause.paused {color:#4af1c6}
- .topbar .clock-wind {border-radius:16px;padding:0 10px;pointer-events:none}
- .topbar #clock {font:600 16px/1 system-ui;font-variant-numeric:tabular-nums;color:inherit}
- #portrait-rail {display:flex;order:3;border-radius:0 16px 16px 0;overflow:hidden}
- #portrait-rail-items {display:flex;overflow:hidden;width:0;opacity:0;transition:width .26s ease-in-out,opacity .2s ease}
- #portrait-rail.expanded #portrait-rail-items {width:calc(4 * var(--key));opacity:1}
- #portrait-rail .icon-btn {display:flex;align-items:center;justify-content:center;width:var(--key);height:32px;flex:none;border-radius:50%;background:transparent;color:#e3f2ff}
- #portrait-rail .rail-open {width:32px}
- #portrait-rail .icon-btn svg,.topbar #pause svg {width:20px;height:20px}
- #portrait-rail .mobile-camera,#portrait-rail .icon-btn[aria-expanded=true] {color:#54f3cc}
- #portrait-rail .icon-btn:active {background:rgba(100,174,216,.35)}
- #portrait-tools-capsule {display:flex;align-items:center;order:1;flex:none;height:32px;border-radius:16px;background:var(--control-bg);overflow:hidden;pointer-events:auto}
- .topbar #portrait-tools-capsule #pause,.topbar #portrait-tools-capsule #mobile-rate,.topbar #portrait-tools-capsule #portrait-rail,.topbar #portrait-tools-capsule .icon-btn,.topbar #portrait-tools-capsule .mobile-camera {background:transparent;border:0;box-shadow:none}
- .topbar #portrait-tools-capsule button {display:inline-flex;align-items:center;justify-content:center;gap:3px;line-height:1;white-space:nowrap}
- .topbar #portrait-tools-capsule svg {width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
- .topbar #portrait-tools-capsule button:active:not(:disabled) {transform:none;filter:brightness(1.2)}
- .topbar #portrait-tools-capsule button:focus-visible {outline:2px solid #54f3cc;outline-offset:-3px}
- #atis-bar {width:calc(100% - 16px);left:8px;border-radius:8px}
+ #portrait-env-pill {padding:0 10px 0 6px; gap:6px}
+ #portrait-env-pill .rwy-group {display:inline-flex; align-items:center; gap:4px}
+ #portrait-env-pill .bar-lbl {display:none}
+ #portrait-env-pill .status {
+  width:auto; min-width:26px; height:22px; padding:0 7px;
+  border-radius:999px; font:800 11.5px/1 Consolas, system-ui;
+  background:rgba(255, 255, 255, .07); border:1px solid rgba(255, 255, 255, .14); color:rgba(205, 224, 236, .48);
+ }
+ #portrait-env-pill .status.rwy-open {background:rgba(24, 128, 86, .78); border:1px solid rgba(74, 241, 184, .75); color:#e6fff5; box-shadow:0 0 8px rgba(52, 211, 153, .28)}
+ #portrait-env-pill .status.rwy-app {background:rgba(150, 98, 20, .82); border:1px solid #fbbf24; color:#fef3c7}
+ #portrait-env-pill .status.rwy-busy {background:rgba(155, 36, 32, .85); border:1px solid #f87171; color:#fee2e2}
+ #portrait-env-pill .wind {display:inline-flex; align-items:center; font:600 12px/1 Consolas, system-ui; color:#edf6fa; letter-spacing:.1px; text-shadow:0 1px 2px rgba(0, 0, 0, .35)}
+ #portrait-env-pill .wind svg {display:none}
+
+ #portrait-tools-capsule {padding:0 7px 0 12px; gap:3px}
+ #portrait-tools-capsule #clock {
+  font:700 14.5px/1 system-ui; font-variant-numeric:tabular-nums;
+  color:#ffffff; padding-right:8px; margin-right:2px;
+  border-right:1px solid rgba(255, 255, 255, .2);
+  text-shadow:0 1px 2px rgba(0, 0, 0, .3);
+ }
+ #portrait-tools-capsule button {
+  display:inline-flex; align-items:center; justify-content:center; gap:2px;
+  height:28px; min-height:28px; padding:0 5px;
+  border:0; border-radius:999px; background:transparent; box-shadow:none;
+  color:#eef6fc; font:700 12.5px/1 system-ui;
+ }
+ #portrait-tools-capsule #pause, #portrait-tools-capsule #tools-btn {width:28px; min-width:28px; padding:0}
+ #portrait-tools-capsule #mobile-rate {width:auto; min-width:32px; padding:0 5px}
+ #portrait-tools-capsule #mobile-rate svg {display:none}
+ #portrait-tools-capsule #pause.paused,
+ #portrait-tools-capsule #mobile-rate.active,
+ body:has(#tools-modal.show) #portrait-tools-capsule #tools-btn {
+  background:rgba(56, 242, 194, .22); color:#5ef5ce;
+ }
+ #portrait-tools-capsule button:active:not(:disabled) {transform:none; background:rgba(255, 255, 255, .16)}
+ #portrait-tools-capsule .icon-btn svg:not(.portrait-symbol),
+ #portrait-tools-capsule #pause .pause-icon {display:none}
+ #portrait-tools-capsule svg.portrait-symbol {
+  display:block; width:18px; height:18px;
+  fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round;
+  pointer-events:none;
+ }
+ #portrait-tools-capsule #pause:not(.paused) .resume-mark,
+ #portrait-tools-capsule #pause.paused .pause-mark {display:none}
+
+ /* ATIS banner below top pills */
+ #atis-bar {
+  position:absolute; top:calc(env(safe-area-inset-top) + 52px); left:12px; right:12px; width:auto;
+  z-index:45; pointer-events:none; gap:8px; padding:6px 10px;
+  background:rgba(20, 34, 48, .74); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255, 210, 110, .35); border-radius:10px;
+ }
+ #atis-bar .ch-ATIS {background:#503b10; color:#ffdc85; height:22px}
+ #atis-bar .mq-track {height:auto; padding:0; background:transparent; border:0; white-space:normal}
+ #atis-bar .mq-text {font:500 12.5px/1.45 system-ui; white-space:normal; overflow-wrap:anywhere}
+
+ /* Right-edge 3 vertical circular FABs (compact semi-transparent glass) */
+ #portrait-fab-stack {
+  position:fixed;
+  right:10px;
+  bottom:calc(var(--portrait-bottom) + 10px);
+  z-index:44;
+  display:flex; flex-direction:column; gap:6px;
+  pointer-events:auto;
+ }
+ #portrait-fab-stack .mobile-camera,
+ #portrait-fab-stack .portrait-fab {
+  position:relative;
+  display:flex; align-items:center; justify-content:center;
+  width:36px; height:36px; min-width:36px; min-height:36px; padding:0;
+  border-radius:50%;
+  background:rgba(22, 36, 48, .62);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255, 255, 255, .2);
+  color:#eef6fa;
+  box-shadow:0 4px 12px rgba(0, 0, 0, .28);
+ }
+ #portrait-fab-stack .mobile-camera {color:#3cf2c4; border-color:rgba(60, 242, 196, .42)}
+ #portrait-fab-stack .mobile-camera svg:not(.portrait-symbol) {display:none}
+ #portrait-fab-stack svg.portrait-symbol {
+  display:block; width:18px; height:18px;
+  fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round;
+  pointer-events:none;
+ }
+ #portrait-fab-stack .portrait-fab[aria-expanded=true] {
+  background:rgba(24, 82, 74, .78); border-color:#4af1c6; color:#5ef5ce;
+ }
+ #portrait-fab-stack #portrait-radio-fab.has-live {
+  border-color:rgba(74, 241, 198, .55);
+  box-shadow:0 0 0 2px rgba(74, 241, 198, .16), 0 4px 12px rgba(0, 0, 0, .28);
+ }
+ #portrait-fab-stack .portrait-fab:active,
+ #portrait-fab-stack .mobile-camera:active {transform:scale(.94)}
+
+ /* Unified bottom-left floating multi-channel radio bubbles (compact gap) */
+ #comms-panel {
+  position:fixed;
+  left:10px; right:54px;
+  bottom:calc(var(--portrait-bottom) + 10px);
+  z-index:43;
+  width:auto; height:auto;
+  padding:0; margin:0;
+  display:flex; flex-direction:column; align-items:flex-start; gap:4px;
+  background:transparent; border:0; box-shadow:none;
+  pointer-events:none;
+ }
+ #comms-panel .ch-row {
+  display:none;
+  align-items:center; gap:6px;
+  max-width:100%; width:fit-content; min-width:0;
+  height:27px; padding:2px 9px 2px 3px;
+  border-radius:7px;
+  background:rgba(20, 32, 44, .64);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255, 255, 255, .16);
+  box-shadow:0 3px 12px rgba(0, 0, 0, .24);
+  opacity:1; transform:translateY(0);
+  transition:opacity .42s ease, transform .42s ease;
+  pointer-events:auto; cursor:pointer;
+ }
+ #comms-panel .ch-row.portrait-live {display:flex}
+ #comms-panel .ch-row.portrait-fading {opacity:0; transform:translateY(4px); pointer-events:none}
+ #comms-panel .ch {
+  height:22px; min-width:38px; padding:0 6px;
+  border-radius:5px; border:0;
+  font:700 11.5px/1 system-ui, "Microsoft JhengHei", sans-serif;
+  justify-content:center; flex:none;
+ }
+ #comms-panel .ch-TWR {background:rgba(168, 50, 76, .92); color:#fff0f3}
+ #comms-panel .ch-GND {background:rgba(28, 120, 82, .92); color:#e4fff0}
+ #comms-panel .ch-APP {background:rgba(92, 68, 168, .92); color:#f2edff}
+ #comms-panel .mq-track {
+  flex:1; min-width:0; height:22px; padding:0;
+  background:transparent; border:0; outline:0; opacity:1;
+  overflow:hidden; white-space:nowrap; scrollbar-width:none;
+ }
+ #comms-panel .mq-track::-webkit-scrollbar {display:none}
+ #comms-panel .mq-text {
+  display:inline-block; width:max-content; min-width:100%;
+  font:500 12.5px/22px system-ui, "Microsoft JhengHei", sans-serif;
+  color:#f5f9fc; text-shadow:0 1px 2px rgba(0, 0, 0, .35);
+  white-space:nowrap; will-change:transform;
+ }
+
+ /* Radio history drawer */
+ #portrait-radio-drawer {
+  display:none;
+  position:fixed;
+  left:12px; right:12px;
+  bottom:calc(var(--portrait-bottom) + 10px);
+  max-height:46dvh;
+  z-index:55;
+  flex-direction:column;
+  border-radius:12px;
+  background:rgba(22, 32, 42, .92);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(160, 200, 215, .28);
+  box-shadow:0 12px 32px rgba(0, 0, 0, .55);
+  overflow:hidden; pointer-events:auto;
+ }
+ #portrait-radio-drawer.open {display:flex}
+ .portrait-radio-drawer-head {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:9px 10px 9px 13px;
+  border-bottom:1px solid rgba(255, 255, 255, .12);
+  background:rgba(32, 44, 56, .85);
+ }
+ .portrait-radio-drawer-head strong {font:700 13px/1 system-ui, "Microsoft JhengHei", sans-serif; color:#eef6fa}
+ #portrait-radio-close {
+  width:28px; height:28px; min-width:28px; min-height:28px;
+  border:0; border-radius:6px; background:rgba(255, 255, 255, .1); color:#dbeaf2;
+ }
+ .portrait-radio-list {
+  display:flex; flex-direction:column; gap:7px;
+  padding:10px; overflow-y:auto; overscroll-behavior:contain;
+ }
+ .portrait-radio-item {
+  display:flex; align-items:flex-start; gap:8px;
+  padding:7px 9px; border-radius:8px;
+  background:rgba(16, 23, 31, .75); border:1px solid rgba(255, 255, 255, .09);
+ }
+ .portrait-radio-item .ch {height:20px; min-width:36px; font-size:11px; margin-top:1px}
+ .portrait-radio-body {flex:1; min-width:0}
+ .portrait-radio-meta {font:600 10.5px/1 Consolas, monospace; color:#92aab8; margin-bottom:2px}
+ .portrait-radio-text {font:500 12.5px/1.4 system-ui, "Microsoft JhengHei", sans-serif; color:#eef5fa; overflow-wrap:anywhere}
+ .portrait-radio-empty {padding:16px 8px; text-align:center; color:#8ba3b0; font-size:12.5px}
+
+ /* Conflict alert banner */
+ .alert-banner {
+  top:calc(env(safe-area-inset-top) + 52px); bottom:auto;
+  left:12px; right:12px; transform:none;
+  width:auto; max-width:none;
+  padding:7px 12px; font-size:13px; border-radius:10px;
+ }
+
+ /* Split-screen portrait radar: covers ONLY top 3D area, keeping FABs & EFSTS console interactive */
+ body:has(.radar-panel.mobile-open) .stage {visibility:hidden}
+ body:has(.radar-panel.mobile-open) #fps-panel {display:none}
+ #portrait-fab-stack #portrait-smr-fab[aria-expanded=true] {
+  background:rgba(128, 86, 18, .84); border-color:#fbbf24; color:#fef3c7;
+ }
+ .radar-panel.mobile-open {
+  position:fixed;
+  top:0; left:0; right:0;
+  bottom:var(--portrait-bottom);
+  width:auto; height:auto; max-height:none;
+  z-index:38;
+  display:flex; flex-direction:column;
+  background:#0d212a;
+  border:0; border-bottom:1px solid #3c4a58; border-radius:0;
+  overflow:hidden;
+ }
+ .radar-panel.mobile-open #radar-view {flex:1; min-height:0; height:100%; max-height:none; border-radius:0}
+ .radar-panel.mobile-open .mobile-radar-footer {display:none}
+
+ /* Bottom Matte Gunmetal Tactile EFSTS Console — distinct 3-level dark hierarchy */
+ .strip-dock {
+  position:fixed;
+  left:0; right:0; bottom:0;
+  z-index:42;
+  width:100%; height:var(--portrait-bottom); max-height:none;
+  display:flex; flex-direction:column; gap:9px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg, #27303a 0%, #1c242d 100%);
+  border-top:1px solid #3f4c5a;
+  box-shadow:inset 0 1px 0 rgba(255, 255, 255, .07), 0 -6px 20px rgba(0, 0, 0, .38);
+ }
+
+ /* Tier 1: Deeply recessed dark flight slot (contrasts clearly against #27303a gunmetal casing) */
+ .strip-rosters {
+  display:flex; flex-direction:column; justify-content:center; gap:5px;
+  height:var(--portrait-roster-h); flex:none;
+  padding:7px 9px;
+  background:#11161d;
+  border:1px solid #2e3844;
+  border-top-color:#0b0f14;
+  border-radius:11px;
+  box-shadow:inset 0 2px 7px rgba(0, 0, 0, .65), 0 1px 0 rgba(255, 255, 255, .05);
+  overflow:hidden; touch-action:auto;
+ }
+ .strip-col {display:flex; flex-direction:row; align-items:center; gap:5px; min-width:0; height:28px}
+ .strip-hdr {
+  width:25px; height:28px; padding:0; flex:none;
+  font-size:0; background:transparent !important; border:0; border-radius:0; clip-path:none;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  text-shadow:none;
+ }
+ .strip-hdr::before {
+  content:""; width:17px; height:13px; display:block; flex:none;
+  background:#36e2b4;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 6 22 14'%3E%3Cpath d='M2.5 14.5l2.5.8 4.8-2.6-5.6-3.7 1.9-1 8.4 2 4.7-2.6c.9-.5 2.1-.2 2.5.7.4.9.1 2-.8 2.5L5.2 18.8l-3.6-2.4.9-1.9z'/%3E%3C/svg%3E") center/contain no-repeat;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 6 22 14'%3E%3Cpath d='M2.5 14.5l2.5.8 4.8-2.6-5.6-3.7 1.9-1 8.4 2 4.7-2.6c.9-.5 2.1-.2 2.5.7.4.9.1 2-.8 2.5L5.2 18.8l-3.6-2.4.9-1.9z'/%3E%3C/svg%3E") center/contain no-repeat;
+ }
+ .strip-hdr.arr::before {background:#f5b038}
+ .strip-hdr::after {display:block; font:800 9px/1 Consolas, system-ui; letter-spacing:.3px}
+ .strip-hdr.dep::after {content:'DEP'; color:#4af1c6}
+ .strip-hdr.arr::after {content:'ARR'; color:#f7ba46}
+ .strip-col.is-empty .strip-hdr {opacity:.42}
+ .strip-col.is-empty .strip-col-list::after {
+  content:'目前無離場班機';
+  display:flex; align-items:center; height:28px; padding-left:4px;
+  color:#586b7e; font:600 12px/1 "Microsoft JhengHei", system-ui;
+  letter-spacing:.3px; white-space:nowrap;
+ }
+ .strip-col.is-empty:has(.strip-hdr.arr) .strip-col-list::after {content:'目前無進場班機'}
+ .strip-col-list {
+  display:flex; flex-direction:row; align-items:center; gap:4px;
+  flex:1; min-width:0; height:28px;
+  overflow-x:auto; overflow-y:hidden;
+  scrollbar-width:none; touch-action:pan-x;
+  scroll-snap-type:x proximity; overscroll-behavior-x:contain;
+ }
+ .strip-col-list::-webkit-scrollbar {display:none}
+ #strip-rosters .strip {
+  position:relative;
+  display:inline-flex; align-items:center; justify-content:center; gap:3px;
+  flex:none; width:72px; min-width:72px; max-width:72px; height:28px; min-height:28px;
+  padding:0 4px;
+  border-radius:7px;
+  background:linear-gradient(180deg, #252f3a 0%, #1d252e 100%);
+  border:1px solid #384452;
+  color:#d6e1ec;
+  box-shadow:0 1px 2px rgba(0, 0, 0, .35);
+  animation:none; transform:none;
+  scroll-snap-align:start;
+ }
+ #strip-rosters .efsts-cell, #strip-rosters .efsts-id-row {display:contents}
+ #strip-rosters .strip-model, #strip-rosters .strip-route,
+ #strip-rosters .efsts-fix, #strip-rosters .efsts-stat, #strip-rosters .strip-track {display:none}
+ #strip-rosters .strip-id {
+  font:700 12px/1 Consolas, system-ui; color:inherit; letter-spacing:0; white-space:nowrap;
+ }
+ #strip-rosters .strip.dep[data-flight-status=ready] {
+  background:linear-gradient(180deg, #1b3a3a 0%, #152d2f 100%);
+  border-color:#34e4b8; color:#e6fff8;
+  box-shadow:0 0 8px rgba(52, 228, 184, .32);
+ }
+ #strip-rosters .strip.arr[data-flight-status=ready] {
+  background:linear-gradient(180deg, #3c2f16 0%, #2d2310 100%);
+  border-color:#f0a830; color:#fff5db;
+  box-shadow:0 0 8px rgba(240, 168, 48, .28);
+ }
+ #strip-rosters .strip.dep[aria-pressed=true] {
+  background:linear-gradient(180deg, #1f4668 0%, #183652 100%);
+  border-color:#449de8; color:#ffffff;
+  box-shadow:0 0 0 1px rgba(68, 157, 232, .35), 0 2px 6px rgba(0, 0, 0, .35);
+ }
+ #strip-rosters .strip.arr[aria-pressed=true] {
+  background:linear-gradient(180deg, #523b13 0%, #3d2c0d 100%);
+  border-color:#f7b93c; color:#fff9eb;
+  box-shadow:0 0 0 1px rgba(247, 185, 60, .35), 0 2px 6px rgba(0, 0, 0, .35);
+ }
+ #strip-rosters .flight-status-indicator {
+  display:none; align-items:center; justify-content:center; width:12px; height:14px; flex:none; pointer-events:none;
+ }
+ #strip-rosters [data-flight-status=ready] .flight-status-indicator,
+ #strip-rosters [data-flight-status=talking] .flight-status-indicator {display:inline-flex}
+ #strip-rosters [data-flight-status=ready] .flight-status-indicator::after {
+  content:''; width:6.5px; height:6.5px; border-radius:50%;
+  background:#ff4a4a; box-shadow:0 0 6px rgba(255, 74, 74, .85);
+  animation:flight-ready 1.4s ease-in-out infinite;
+ }
+ #strip-rosters [data-flight-status=talking] .flight-status-indicator svg {
+  width:12px; height:13px; fill:none; stroke:#58e6c8; stroke-width:1.9; stroke-linecap:round;
+  animation:flight-speaking 1.2s ease-in-out infinite;
+ }
+ #strip-rosters .strip.arr[data-flight-status=talking] .flight-status-indicator svg {stroke:#fcd34d}
+
+ /* Tier 2: Authentic Rounded Pale-Blue / Pale-Amber EFSTS Card with inset pill accent bar */
+ #portrait-selected.efsts-card {
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0, 1.32fr) minmax(0, .74fr) minmax(0, .76fr);
+  align-items:stretch;
+  height:var(--portrait-efsts-h); flex:none;
+  padding-left:12px;
+  border-radius:11px; overflow:hidden;
+  box-shadow:inset 0 1px 0 rgba(255, 255, 255, .9), 0 3px 10px rgba(0, 0, 0, .35);
+  pointer-events:none;
+ }
+ #portrait-selected.efsts-card::before {
+  content:"";
+  position:absolute; left:7px; top:9px; bottom:9px; width:4.5px;
+  border-radius:999px;
+ }
+ #portrait-selected.efsts-card.dep {background:linear-gradient(180deg, #ebf4fc 0%, #dfecf8 100%); color:#0f172a}
+ #portrait-selected.efsts-card.dep::before {background:#228be6}
+ #portrait-selected.efsts-card.arr {background:linear-gradient(180deg, #fff8dc 0%, #fef0c0 100%); color:#1e1b18}
+ #portrait-selected.efsts-card.arr::before {background:#e08610}
+ #portrait-selected .efsts-cell {position:relative; padding:6px 8px; justify-content:center; gap:3px; min-width:0}
+ #portrait-selected .efsts-call {border-right:0; padding-left:7px}
+ #portrait-selected .efsts-call::after {
+  content:""; position:absolute; right:0; top:11px; bottom:11px; width:1px;
+  background:rgba(15, 23, 42, .15);
+ }
+ #portrait-selected .efsts-fix {border-right:0; align-items:center; text-align:center}
+ #portrait-selected .efsts-stat {align-items:center; text-align:center; gap:4px; padding-right:10px}
+ #portrait-selected .efsts-id-row {display:flex; align-items:baseline; gap:5px; min-width:0}
+ #portrait-selected .strip-id {font:800 17px/1.05 Consolas, system-ui; color:#0f172a; letter-spacing:.2px}
+ #portrait-selected .strip-model {font:700 11.5px/1 Consolas, system-ui; color:#526173}
+ #portrait-selected .strip-route {font:600 11.5px/1.15 "Microsoft JhengHei", system-ui; color:#425264; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+ #portrait-selected .efsts-fix-main {font:800 16.5px/1.05 Consolas, system-ui; color:#0f172a; white-space:nowrap}
+ #portrait-selected .efsts-fix-time {font:600 11px/1.1 Consolas, system-ui; color:#526173; font-variant-numeric:tabular-nums; white-space:nowrap}
+ #portrait-selected .strip-phase {font:800 13px/1.05 "Microsoft JhengHei", system-ui; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+ #portrait-selected .strip-seat {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:44px; padding:3px 9px; border-radius:5px;
+  font:800 11px/1 Consolas, system-ui; letter-spacing:.3px;
+ }
+ #portrait-selected .strip-seat.s-GND {background:#239458; color:#ffffff}
+ #portrait-selected .strip-seat.s-TWR {background:#b4294a; color:#ffffff}
+ #portrait-selected .strip-seat.s-APP {background:#5b3ba8; color:#ffffff}
+ #portrait-selected.talking .strip-seat {background:#1d74c6; color:#ffffff}
+
+ /* Tier 3: Fixed-height (68px) Tactile Elevated Hardware Command Keys (zero 3D jump!) */
+ .strip-dock #actions {
+  position:static !important;
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(0, 1fr));
+  gap:10px;
+  width:100%; max-width:none;
+  height:var(--portrait-actions-h); max-height:var(--portrait-actions-h) !important;
+  flex:none; margin:0; padding:0;
+  background:transparent; overflow-y:auto;
+  transition:none;
+ }
+ .strip-dock #actions[data-count="4"],
+ .strip-dock #actions[data-count="5"],
+ .strip-dock #actions[data-count="6"],
+ .strip-dock #actions[data-count="7"],
+ .strip-dock #actions[data-count="8"],
+ .strip-dock #actions[data-count="9"] {
+  grid-template-columns:repeat(3, minmax(0, 1fr));
+  grid-template-rows:repeat(2, minmax(0, 1fr));
+  grid-auto-rows:31px;
+  gap:6px;
+  align-content:stretch;
+ }
+ .strip-dock #actions[data-count="4"] button,
+ .strip-dock #actions[data-count="5"] button,
+ .strip-dock #actions[data-count="6"] button,
+ .strip-dock #actions[data-count="7"] button,
+ .strip-dock #actions[data-count="8"] button,
+ .strip-dock #actions[data-count="9"] button {
+  min-height:0;
+  border-radius:8px;
+  font-size:12.5px;
+  padding:0 5px 3px;
+ }
+ .strip-dock #actions[data-count="4"] button::after,
+ .strip-dock #actions[data-count="5"] button::after,
+ .strip-dock #actions[data-count="6"] button::after,
+ .strip-dock #actions[data-count="7"] button::after,
+ .strip-dock #actions[data-count="8"] button::after,
+ .strip-dock #actions[data-count="9"] button::after {
+  height:3px;
+ }
+ .strip-dock #actions::before, .strip-dock #actions::after {display:none}
+ .strip-dock #actions button {
+  position:relative;
+  display:inline-flex; align-items:center; justify-content:center;
+  height:100%; min-height:0; min-width:0;
+  padding:0 8px 5px;
+  border-radius:10px;
+  background:linear-gradient(180deg, #3b4653 0%, #2c3540 55%, #242c36 100%);
+  border:1px solid #505d6c;
+  border-bottom-color:#1a2028;
+  color:#f4f8fc;
+  font:700 14.5px/1.15 system-ui, "Microsoft JhengHei", sans-serif;
+  white-space:normal; text-align:center;
+  box-shadow:inset 0 1px 0 rgba(255, 255, 255, .18), 0 3px 6px rgba(0, 0, 0, .48);
+  overflow:hidden;
+ }
+ .strip-dock #actions button::after {
+  content:""; position:absolute; left:30%; right:30%; bottom:0; height:4px;
+  border-radius:4px 4px 0 0;
+  background:#42ebb9; box-shadow:0 0 10px rgba(66, 235, 185, .85);
+ }
+ .strip-dock #actions button.act-land::after,
+ .strip-dock #actions button.act-warn::after {
+  background:#f7b239; box-shadow:0 0 10px rgba(247, 178, 57, .85);
+ }
+ .strip-dock #actions button.taxi-confirm {
+  background:linear-gradient(180deg, #694b16 0%, #48320c 100%);
+  border-color:#fbbf24; color:#fff8e0;
+ }
+ .strip-dock #actions button.taxi-confirm::after {background:#fbbf24; box-shadow:0 0 10px rgba(251, 191, 36, .9)}
+ .strip-dock #actions.taxi-confirm-page {
+  grid-template-columns:minmax(0, 1.7fr) minmax(0, 1fr);
+ }
+ .strip-dock #actions button.taxi-cancel {
+  background:linear-gradient(180deg, #323c47 0%, #222a33 100%);
+  border-color:#495665; color:#d4e0eb;
+ }
+ .strip-dock #actions button.taxi-cancel::after {background:#7c8f9e; box-shadow:none}
+ .strip-dock #actions.taxi-options [data-key][aria-pressed=true] {
+  background:linear-gradient(180deg, #215748 0%, #173f35 100%);
+  border-color:#4af1c6;
+ }
+ .strip-dock #actions button:active:not(:disabled) {
+  transform:translateY(1px);
+  box-shadow:inset 0 2px 4px rgba(0, 0, 0, .35), 0 1px 2px rgba(0, 0, 0, .4);
+ }
+ .strip-dock #actions button:disabled {opacity:.45}
+ .portrait-actions-idle {
+  grid-column:1 / -1; height:100%;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:10px;
+  background:#151c24; border:1px dashed #374554;
+  color:#8da2b4; font:600 12.5px/1 system-ui, "Microsoft JhengHei", sans-serif;
+ }
 }
+
+@keyframes flight-speaking {0%, 100% {opacity:.5} 50% {opacity:1}}
+@keyframes flight-ready {0%, 100% {opacity:.35} 50% {opacity:1}}
 @media (prefers-reduced-motion: reduce) {
- #portrait-rail-items {transition:none}
-}
-
-/* Alerts use the clear bottom edge of the camera, above portrait flight controls. */
-@media (pointer: coarse) and (max-height:600px) and (orientation:landscape) {
- .alert-banner {top:auto;left:calc(var(--hud-left) + var(--side-width) + 8px);right:var(--hud-right);bottom:var(--hud-bottom);transform:none;width:auto;max-width:none}
-}
-@media (orientation:portrait) and (pointer:coarse) and (max-width:600px) {
- .alert-banner {top:auto;left:8px;right:8px;bottom:calc(var(--portrait-bottom) + 8px);transform:none;width:auto;max-width:none;padding:7px 10px;font-size:13px;border-radius:8px}
-}
-
-@media (orientation:portrait) and (pointer:coarse) and (max-width:600px) {
- .strip-dock #actions.taxi-options {grid-template-columns:repeat(3,minmax(0,1fr))}
- .strip-dock #actions.taxi-options [data-key] {padding:0 2px;font-size:12px}
- .strip-dock #actions.taxi-options [data-key][aria-pressed=true] {background:#185c36;border-color:#a5f4bf;box-shadow:inset 0 0 0 1px #a5f4bf}
- .strip-dock #actions.taxi-options .taxi-confirm {grid-row:2;grid-column:1;padding:0 2px;font-size:12px}
-}
-
-.flight-status-indicator{display:none}
-@media (orientation:portrait) and (pointer:coarse) and (max-width:600px) {
- #strip-rosters .strip {position:relative;display:grid;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);flex:none;min-width:84px;width:100%;padding-inline:0;scroll-snap-align:start}
- #strip-rosters .strip .strip-id {display:block;grid-column:2;grid-row:1;min-width:0;text-align:center;white-space:nowrap}
- #strip-rosters .flight-status-indicator {position:static;grid-column:3;grid-row:1;transform:none;width:100%;height:14px;display:flex;align-items:center;justify-content:center;pointer-events:none}
- #strip-rosters [data-flight-status=ready] .flight-status-indicator::after {content:'';width:6px;height:6px;border-radius:50%;background:#ff4d4f;border:0;box-shadow:0 0 3px #ff4d4f66;animation:flight-ready 1.4s ease-in-out infinite}
- #strip-rosters [data-flight-status=talking] .flight-status-indicator svg {width:13px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;animation:flight-speaking 1.2s ease-in-out infinite}
-}
-@keyframes flight-speaking{0%,100%{opacity:.55}50%{opacity:1}}
-@keyframes flight-ready{0%,100%{opacity:.25}50%{opacity:1}}
-@media(prefers-reduced-motion:reduce){#strip-rosters .flight-status-indicator svg,#strip-rosters [data-flight-status=ready] .flight-status-indicator::after{animation:none}}
-
-@media (orientation:portrait) and (pointer:coarse) and (max-width:600px) {
- #strip-rosters .strip.dep .flight-status-indicator {color:#a4ded0}
- #strip-rosters .strip.arr .flight-status-indicator {color:#f0d09a}
-}
-
-@media (orientation:portrait) and (pointer:coarse) and (max-width:600px) {
- #strip-rosters .strip.dep[aria-pressed=true] .flight-status-indicator {color:#103b3a}
- #strip-rosters .strip.arr[aria-pressed=true] .flight-status-indicator {color:#49320b}
+ #strip-rosters .flight-status-indicator svg,
+ #strip-rosters [data-flight-status=ready] .flight-status-indicator::after {animation:none}
+ #comms-panel .ch-row {transition:none}
 }

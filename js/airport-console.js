@@ -8,6 +8,10 @@ let commandFeedback=null,commandFeedbackTimer=null;
 let portraitStripRevealKey=null;
 const persistentMessages={TWR:'',GND:'',APP:''};
 const portraitMessageTiming={TWR:null,GND:null,APP:null};
+const portraitRadioVisibleUntil={TWR:0,GND:0,APP:0};
+const portraitRadioTimers={TWR:null,GND:null,APP:null};
+const portraitRadioFadeTimers={TWR:null,GND:null,APP:null};
+const portraitRadioHistory=[];
 const portraitAnimations=new WeakMap();
 const requiredFlightActions=new Set([
  'clearance','push06','push24','taxiA','taxiB','taxiC','taxiD',
@@ -37,6 +41,22 @@ function scrollPortraitMessage(el,text,timing){
  const state=portraitAnimations.get(el);
  if(state)state.animation.currentTime=Math.min(state.duration,Math.max(0,(game.time-state.start)*1000));
 }
+function renderPortraitRadioDrawer(){
+ const list=get('portrait-radio-list');
+ if(!list)return;
+ if(!portraitRadioHistory.length){
+  list.innerHTML='<div class="portrait-radio-empty">尚無無線電通話紀錄</div>';
+  return;
+ }
+ const names={TWR:'塔臺',GND:'地面',APP:'近場'};
+ list.replaceChildren(...portraitRadioHistory.slice().reverse().map(item=>{
+  const row=document.createElement('div');
+  row.className='portrait-radio-item';
+  row.innerHTML=`<span class="ch ch-${item.ch}">${names[item.ch]||item.ch}</span><div class="portrait-radio-body"><div class="portrait-radio-meta">${item.time}</div><div class="portrait-radio-text"></div></div>`;
+  row.querySelector('.portrait-radio-text').textContent=item.text;
+  return row;
+ }));
+}
 function restorePortraitMessages(){
  for(const ch of ['TWR','GND','APP']){const label=get('ch-msg-'+ch)?.closest('.ch-row')?.querySelector('.ch');const title=portraitSceneLayout.matches?({TWR:'塔臺',GND:'地面',APP:'近場'}[ch]):ch;if(label&&label.textContent!==title)label.textContent=title;}
  if(!portraitSceneLayout.matches){
@@ -45,15 +65,28 @@ function restorePortraitMessages(){
    delete el.dataset.portraitMarquee;
    portraitAnimations.delete(el);
   });
+  for(const ch of ['TWR','GND','APP']){
+   get('ch-msg-'+ch)?.closest('.ch-row')?.classList.remove('portrait-live','portrait-fading');
+  }
   return;
  }
+ const now=performance.now();
+ let anyLive=false;
  for(const ch of Object.keys(persistentMessages)){
   const el=get('ch-msg-'+ch);
-  if(!el)continue;
-  const text=persistentMessages[ch]||'—';
-  scrollPortraitMessage(el,text,portraitMessageTiming[ch]);
-  el.closest('.ch-row')?.classList.add('active');
+  const row=el?.closest('.ch-row');
+  if(!el||!row)continue;
+  const text=persistentMessages[ch]||'';
+  const live=!!text&&(now<portraitRadioVisibleUntil[ch]||row.classList.contains('portrait-fading'));
+  row.classList.toggle('portrait-live',live);
+  row.classList.toggle('active',live);
+  if(live){
+   if(now<portraitRadioVisibleUntil[ch])anyLive=true;
+   scrollPortraitMessage(el,text,portraitMessageTiming[ch]);
+  }
  }
+ get('portrait-radio-fab')?.classList.toggle('has-live',anyLive);
+ if(get('portrait-radio-drawer')?.classList.contains('open'))renderPortraitRadioDrawer();
 }
 
 function revealSelectedPortraitFlight(){
@@ -240,12 +273,20 @@ function nextInstruction(f){
 }
 function restartSession(){
  portraitActionsFlight=null;
+ portraitRadioHistory.length=0;
  for(const ch of Object.keys(persistentMessages)){
   persistentMessages[ch]='';
   portraitMessageTiming[ch]=null;
+  portraitRadioVisibleUntil[ch]=0;
+  clearTimeout(portraitRadioTimers[ch]);portraitRadioTimers[ch]=null;
+  clearTimeout(portraitRadioFadeTimers[ch]);portraitRadioFadeTimers[ch]=null;
   const el=get('ch-msg-'+ch);
-  if(el)delete el.dataset.portraitMarquee;
+  el?.closest('.ch-row')?.classList.remove('portrait-live','portrait-fading');
+  if(el){el.textContent='—';delete el.dataset.portraitMarquee;el.getAnimations().forEach(a=>a.cancel());}
  }
+ get('portrait-radio-drawer')?.classList.remove('open');
+ get('portrait-radio-fab')?.setAttribute('aria-expanded','false');
+ renderPortraitRadioDrawer();
  globalThis.AirportAudio?.reset();
  game=new AirportSession();
  game.setLang(atcLang);
@@ -300,45 +341,67 @@ function positionStripActions(){
  actions.style.setProperty('--action-anchor-offset',anchorOffset+'px');
 }
 function setupPortraitRail(toolbar){
- const controls=get('mobile-controls'),camera=controls.querySelector('.mobile-camera');
- const radars=[...controls.querySelectorAll('[data-radar]')],settings=get('tools-btn');
- const rail=document.createElement('div'),open=document.createElement('button');
- rail.id='portrait-rail';
- open.type='button';
- open.className='icon-btn rail-open';
- const items=document.createElement('div');
- items.id='portrait-rail-items';
- open.setAttribute('aria-controls',items.id);
- open.setAttribute('aria-label','鏡頭、雷達與設定');
- rail.append(open,items);
- const capsule=document.createElement('div');
- capsule.id='portrait-tools-capsule';
- const fixedControls=[get('pause'),get('mobile-rate')].map(element=>{
-  const anchor=document.createComment('toolbar control');
+ const hudLayer=document.querySelector('.hud-layer');
+ const controls=get('mobile-controls'),camera=controls?.querySelector('.mobile-camera');
+ const rwyGroup=toolbar.querySelector('.rwy-group'),windPill=get('wind-pill');
+ const clockEl=get('clock'),pauseEl=get('pause'),rateEl=get('mobile-rate'),settingsEl=get('tools-btn');
+ const envPill=document.createElement('div');envPill.id='portrait-env-pill';envPill.className='portrait-only';
+ const capsule=document.createElement('div');capsule.id='portrait-tools-capsule';capsule.className='portrait-only';
+ const fabStack=document.createElement('div');fabStack.id='portrait-fab-stack';fabStack.className='portrait-only';
+
+ const tmaFab=document.createElement('button');
+ tmaFab.id='portrait-tma-fab';tmaFab.type='button';tmaFab.className='icon-btn portrait-fab';tmaFab.dataset.portraitRadar='tma';
+ tmaFab.setAttribute('aria-label','空中雷達');tmaFab.setAttribute('aria-controls','radar-panel');tmaFab.setAttribute('aria-expanded','false');
+ tmaFab.innerHTML='<svg class="portrait-symbol" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5" opacity=".75"/><path d="M12 12l6.5-6.5M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>';
+
+ const smrFab=document.createElement('button');
+ smrFab.id='portrait-smr-fab';smrFab.type='button';smrFab.className='icon-btn portrait-fab';smrFab.dataset.portraitRadar='smr';
+ smrFab.setAttribute('aria-label','地面雷達');smrFab.setAttribute('aria-controls','radar-panel');smrFab.setAttribute('aria-expanded','false');
+ smrFab.innerHTML='<svg class="portrait-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M7.5 3.5h9l3.5 17H4Z"/><path d="M12 6.5v2.2m0 3v2.2m0 3v2.2M7.5 7h2m5 0h2"/></svg>';
+
+ const radioFab=document.createElement('button');
+ radioFab.id='portrait-radio-fab';radioFab.type='button';radioFab.className='icon-btn portrait-fab';
+ radioFab.setAttribute('aria-label','無線電通話紀錄');radioFab.setAttribute('aria-controls','portrait-radio-drawer');radioFab.setAttribute('aria-expanded','false');
+ radioFab.innerHTML='<svg class="portrait-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H9l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5Z"/><path d="M8 8.5h8M8 12h5.5"/></svg>';
+
+ const drawer=document.createElement('aside');
+ drawer.id='portrait-radio-drawer';drawer.className='portrait-only';drawer.setAttribute('aria-label','無線電通話紀錄');
+ drawer.innerHTML='<div class="portrait-radio-drawer-head"><strong>無線電通話紀錄</strong><button type="button" id="portrait-radio-close" class="icon-btn" aria-label="關閉通話紀錄"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div><div id="portrait-radio-list" class="portrait-radio-list"></div>';
+
+ const anchored=[rwyGroup,windPill,clockEl,pauseEl,rateEl,settingsEl,camera].filter(Boolean).map(element=>{
+  const anchor=document.createComment('portrait-anchor');
   element.before(anchor);
   return {element,anchor};
  });
- function setExpanded(expanded){
-  open.setAttribute('aria-expanded',String(expanded));
-  open.setAttribute('aria-label',expanded?'收合工具列':'展開鏡頭、雷達與設定');
-  open.innerHTML='<svg class="portrait-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="'+(expanded?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'"/></svg>';
-  items.inert=!expanded;
-  rail.classList.toggle('expanded',expanded);
- }
- open.onclick=()=>setExpanded(items.inert);
+
+ const toggleDrawer=force=>{
+  const next=typeof force==='boolean'?force:!drawer.classList.contains('open');
+  drawer.classList.toggle('open',next);
+  radioFab.setAttribute('aria-expanded',String(next));
+  if(next)renderPortraitRadioDrawer();
+ };
+ radioFab.onclick=()=>toggleDrawer();
+ drawer.querySelector('#portrait-radio-close').onclick=()=>toggleDrawer(false);
+ get('comms-panel')?.addEventListener('click',e=>{
+  if(portraitSceneLayout.matches&&e.target.closest('.ch-row.portrait-live'))toggleDrawer(true);
+ });
+
  function layout(){
   if(portraitSceneLayout.matches){
-   toolbar.prepend(capsule);
-   capsule.append(...fixedControls.map(({element})=>element),rail);
-   items.append(camera,...radars,settings);
-   setExpanded(false);
-  }else if(rail.isConnected){
-   controls.prepend(camera);
-   controls.append(...radars);
-   toolbar.querySelector('.tools').append(settings);
-   rail.remove();
-   for(const {element,anchor} of fixedControls)anchor.after(element);
-   capsule.remove();
+   toolbar.prepend(envPill,capsule);
+   if(rwyGroup)envPill.append(rwyGroup);
+   if(windPill)envPill.append(windPill);
+   if(clockEl)capsule.append(clockEl);
+   if(pauseEl)capsule.append(pauseEl);
+   if(rateEl)capsule.append(rateEl);
+   if(settingsEl)capsule.append(settingsEl);
+   if(hudLayer&&!fabStack.isConnected)hudLayer.append(fabStack,drawer);
+   if(camera)fabStack.prepend(camera);
+   if(!tmaFab.isConnected)fabStack.append(tmaFab,smrFab,radioFab);
+  }else if(envPill.isConnected||capsule.isConnected||fabStack.isConnected){
+   toggleDrawer(false);
+   for(const {element,anchor} of anchored)anchor.after(element);
+   envPill.remove();capsule.remove();fabStack.remove();drawer.remove();
   }
  }
  portraitSceneLayout.addEventListener('change',layout);
@@ -349,7 +412,7 @@ function initConsole(){
  const toolbar=document.querySelector('.topbar');
  const symbols={
   '#pause':'<path class="pause-mark" stroke-width="2.4" d="M9 5v14M15 5v14"/><path class="resume-mark" d="M7 4l12 8-12 8Z"/>',
-  '.mobile-camera':'<path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2Z"/><circle cx="12" cy="13" r="4.3"/>',
+  '.mobile-camera':'<rect x="2.5" y="6.5" width="13.5" height="11" rx="2.2"/><path d="M16 10.5l5.5-3.2v9.4L16 13.5Z"/>',
   '[data-radar="tma"]':'<circle cx="12" cy="12" r="10"/><path d="M12 12l7-7M12 2v3m0 14v3M2 12h3m14 0h3M16 10a4.5 4.5 0 1 1-5-2.5"/><circle cx="12" cy="12" r="1"/>',
   '[data-radar="smr"]':'<path d="M7 3h10l4 18H3ZM12 6v2m0 3v2m0 3v2M7 6h2m6 0h2"/>',
   '#tools-btn':'<circle cx="12" cy="12" r="3.6"/><path d="M10 2h4l.6 2.5 2 .9L19 4l2 3-1.4 2.1.6 1.4L22 11v3l-2.2.6-.8 1.8 1 2.2-2.6 2-2-1.3-1.4.6-.5 2.1h-3l-.6-2.1-1.6-.7-2 1.2-2.5-2.5 1.1-2-.8-1.6L2 14v-4l2.2-.6.7-1.6-1.1-2L6.4 3.5l2.1 1.2 1-.4Z"/>'
@@ -373,7 +436,7 @@ function initConsole(){
 
  game.planes.forEach((f,i)=>{
   const b=document.createElement('button');b.id='strip-'+i;b.onclick=()=>{
-   if(portraitSceneLayout.matches){portraitActionsFlight=i;portraitStripRevealKey=null;}
+   if(portraitSceneLayout.matches){portraitStripRevealKey=null;}
    select(i);
   };
   (get(isDepFlight(f)?'roster-dep':'roster-arr')||get('roster'))?.append(b);
@@ -469,6 +532,7 @@ function initConsole(){
   const smr=radarMode==='smr';
   get('radar-panel').classList.toggle('tma',!smr);
   syncSwitch(rMode,radarMode);
+  document.querySelectorAll('[data-portrait-radar-mode]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.portraitRadarMode===radarMode)));
   if(rTitle)rTitle.textContent=smr?'地面雷達 · RCBS SMR':'終端雷達 · KINMEN TMA';
  };
  const syncBigModeUi=()=>{
@@ -530,18 +594,26 @@ function initConsole(){
   };
  });
  const mobileRadars=toolbar.querySelectorAll('button[data-radar]');
+ const portraitRadars=document.querySelectorAll('button[data-portrait-radar]');
  const radarPanel=get('radar-panel');
+ const showMobileRadar=mode=>{
+  if(!radarPanel)return;
+  radarPanel.classList.toggle('mobile-open',!!mode);
+  mobileRadars?.forEach(button=>button.setAttribute('aria-expanded',button.dataset.radar===mode));
+  portraitRadars?.forEach(button=>button.setAttribute('aria-expanded',String(button.dataset.portraitRadar===mode)));
+  if(!mode)return;
+  radarMode=mode;
+  syncSmallModeUi();
+  drawRadar();
+ };
  if(mobileRadars?.length&&radarPanel){
-  const showMobileRadar=mode=>{
-   radarPanel.classList.toggle('mobile-open',!!mode);
-   mobileRadars.forEach(button=>button.setAttribute('aria-expanded',button.dataset.radar===mode));
-   if(!mode)return;
-   radarMode=mode;
-   syncSmallModeUi();
-   drawRadar();
-  };
   mobileRadars.forEach(button=>button.onclick=()=>{
    showMobileRadar(button.getAttribute('aria-expanded')==='true'?'':button.dataset.radar);
+  });
+ }
+ if(portraitRadars?.length&&radarPanel){
+  portraitRadars.forEach(button=>button.onclick=()=>{
+   showMobileRadar(button.getAttribute('aria-expanded')==='true'?'':button.dataset.portraitRadar);
   });
  }
  if(rFold)rFold.onclick=()=>{
@@ -654,7 +726,10 @@ function updateRadarTip(){
       const tops=snapshotStripTops(b);
       b.style.display='none';
       const col=b.closest('.strip-col'),list=b.parentElement;
-      if(col&&list&&[...list.querySelectorAll('.strip')].every(c=>c.style.display==='none'))col.style.display='none';
+      if(col&&list&&[...list.querySelectorAll('.strip')].every(c=>c.style.display==='none')){
+       if(portraitSceneLayout.matches)col.classList.add('is-empty');
+       else col.style.display='none';
+      }
       if(animateStripFlip(tops,650))playStripSlideSound('shift');
      },750);
     }
@@ -705,8 +780,14 @@ function updateRadarTip(){
    b.setAttribute('aria-label',p.id+' '+route.code+(tx?'，通話中':ready?'，可下達指令':''));
   });
   const depCol=get('roster-dep')?.closest('.strip-col'),arrCol=get('roster-arr')?.closest('.strip-col');
-  if(depCol)depCol.style.display=visDep?'':'none';
-  if(arrCol)arrCol.style.display=visArr?'':'none';
+  if(depCol){
+   depCol.classList.toggle('is-empty',!visDep);
+   depCol.style.display=portraitSceneLayout.matches||visDep?'':'none';
+  }
+  if(arrCol){
+   arrCol.classList.toggle('is-empty',!visArr);
+   arrCol.style.display=portraitSceneLayout.matches||visArr?'':'none';
+  }
   if(beforeTops){
    const moved=animateStripFlip(beforeTops,650);
    if(moved)playStripSlideSound('shift');
@@ -775,7 +856,7 @@ function updateRadarTip(){
  const feedbackHold=!!commandFeedback&&portraitSceneLayout.matches&&commandFeedback.flight===game.selected&&portraitActionsFlight===game.selected&&performance.now()<commandFeedback.until&&!actions.length;
  if(!feedbackHold&&changed('actions',[portraitSceneLayout.matches,game.selected,game.seat,busy,...actions.map(a=>a[0])].join('|'))){
   previewRoute=null;pendingPortraitTaxi=null;
-  if(actBox){actBox.classList.toggle('cols-4',actions.some(([k])=>k.startsWith('taxi')));actBox.classList.toggle('taxi-options',portraitSceneLayout.matches&&actions.some(([k])=>k.startsWith('taxi')));}
+  if(actBox){actBox.classList.remove('taxi-confirm-page');actBox.classList.toggle('cols-4',actions.some(([k])=>k.startsWith('taxi')));actBox.classList.toggle('taxi-options',portraitSceneLayout.matches&&actions.some(([k])=>k.startsWith('taxi')));}
   if(!busy&&actions.some(([k])=>previewLegsFor(f,k)?.length)&&typeof setView==='function'){
    if(savedViewBeforeHold===null&&typeof camera!=='undefined')savedViewBeforeHold=camera.viewMode;
    if(camera.viewMode!==5)setView(5);
@@ -789,6 +870,7 @@ function updateRadarTip(){
   };
   for(const [key,label] of actions){
    const isHold=key.startsWith('taxi');
+   const needsRouteConfirm=isHold||key.startsWith('stand');
    const cls=isHold?'act-cmd act-hold':(actClass[key]||'act-cmd');
    const b=document.createElement('button');b.className=cls;b.textContent=isHold&&portraitSceneLayout.matches?'滑行到 '+label.replace(/[A-D]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xfee0)):label;b.disabled=busy;b.dataset.label=b.textContent;b.dataset.key=key;
    if(busy)b.title='無線電頻道占用中，請稍候';
@@ -811,19 +893,28 @@ function updateRadarTip(){
    };
    const chooseTaxi=(confirmed=false)=>{
     if(busy||b.disabled)return;
-    if(isHold&&portraitSceneLayout.matches&&!confirmed){
+    if(needsRouteConfirm&&portraitSceneLayout.matches&&!confirmed){
      const legs=previewLegsFor(f,key);
      if(!legs?.length)return;
      if(savedViewBeforeHold===null)savedViewBeforeHold=camera.viewMode;
      if(camera.viewMode!==5)setView(5);
      pendingPortraitTaxi=key;
      previewRoute={i:game.selected,legs,origin:[...f.position]};
-     actBox.querySelector('.taxi-confirm')?.remove();
-     for(const button of actBox.querySelectorAll('[data-key]')){
-      button.setAttribute('aria-pressed',button===b);
-     }
-     const confirm=document.createElement('button');confirm.className='taxi-confirm';confirm.textContent='確認'+b.dataset.label;
-     confirm.onclick=()=>chooseTaxi(true);actBox.append(confirm);
+     actBox.classList.remove('taxi-options');
+     actBox.classList.add('taxi-confirm-page');
+     actBox.dataset.count='2';
+     const confirm=document.createElement('button');
+     confirm.className='taxi-confirm';confirm.textContent='確認'+b.dataset.label;
+     confirm.onclick=()=>chooseTaxi(true);
+     const cancel=document.createElement('button');
+     cancel.className='taxi-cancel';cancel.textContent='取消';
+     cancel.onclick=()=>{
+      pendingPortraitTaxi=null;previewRoute=null;
+      actBox.classList.remove('taxi-confirm-page');
+      uiCache.delete('actions');
+      render();
+     };
+     actBox.replaceChildren(confirm,cancel);
      render();return;
     }
     pendingPortraitTaxi=null;
@@ -848,45 +939,38 @@ function updateRadarTip(){
    b.onclick=()=>chooseTaxi(false);
    get('actions').append(b);
   }
-  if(portraitSceneLayout.matches&&actions.length){
-   const cancel=document.createElement('button');
-   cancel.className='act-cancel';cancel.textContent='返回';cancel.dataset.label='返回';
-   cancel.onclick=()=>{
-    portraitActionsFlight=null;pendingPortraitTaxi=null;previewRoute=null;
-    for(const button of actBox.querySelectorAll('.taxi-confirm')){
-     button.textContent=button.dataset.label;
-     button.classList.remove('taxi-confirm');
-     button.setAttribute('aria-pressed','false');
-    }
-    const restore=savedViewBeforeHold;savedViewBeforeHold=null;
-    if(restore!==null)setView(restore);else render();
-   };
-   actBox.append(cancel);
+  if(portraitSceneLayout.matches){
+   actBox.dataset.count=String(actions.length);
+   if(!actions.length){
+    const idle=document.createElement('div');
+    idle.className='portrait-actions-idle';
+    idle.textContent=f.busy>game.time?'無線電通話中，請稍候…':'目前無待執行指令';
+    actBox.append(idle);
+   }
+  }else{
+   delete actBox.dataset.count;
   }
  }
- const selected=get('portrait-selected'),selectedStrip=get('strip-'+game.selected);
+ const selected=get('portrait-selected');
  if(selected&&f){
   const dep=isDepFlight(f),route=stripRouteParts(f,dep),phase=f.held?'原地等待':phaseLabel(f);
-  const summary=[f.airline,f.model].filter(Boolean).join(' · ');
-  const flightTime=(dep?'起飛 ':'抵達 ')+simClock(f.actualTime!=null?f.actualTime:(f.sched??0));
-  const signature=[f.id,dep,phase,route.city,route.code,summary,flightTime].join('|');
+  const tx=f.busy>game.time;
+  const seatText=tx?'通話':f.handoff?(f.owner+'→'+f.handoff.to):f.owner;
+  const shortModel=f.model.replace('B737-800','B738').replace('A321-200','A321').replace('ATR 72-600','AT72').replace('MD-82','MD82');
+  const fixText=dep
+   ?(f.phase==='gate'?'待放行':(f.holdName?(f.rwy||'06')+'/'+f.holdName:(f.rwy?'RWY '+f.rwy:'CUBON 1A')))
+   :(f.phase==='holding'?(f.holdFix||'SPICA'):f.phase==='approach'?(f.visualApproach?'VIS '+(f.rwy||'06'):(f.rwy==='24'?'ILS 24':'ILS 06')):f.exitName&&['roll','exit','vacated','parking','parked'].includes(f.phase)?(f.rwy||'06')+'/'+f.exitName:'CUBON 1C');
+  const fixTimeText=`${f.actualTime!==null?(dep?'ATD':'ATA'):(dep?'ETD':'ETA')} ${simClock(f.actualTime!==null?f.actualTime:(f.sched??0))}`;
+  const signature=[f.id,dep,shortModel,route.city,route.code,fixText,fixTimeText,phase,seatText,f.owner,tx].join('|');
   if(selected.dataset.signature!==signature){
    selected.dataset.signature=signature;
-   selected.replaceChildren();
-   const heading=document.createElement('div');heading.className='portrait-flight-heading';
-   const call=document.createElement('strong');call.textContent=f.id;
-   const tag=document.createElement('span');tag.textContent=phase;tag.title=phase;const airport=document.createElement('span');airport.className='portrait-airport';airport.textContent=(dep?'往 ':'自 ')+route.city+' '+route.code;
-   const time=document.createElement('time');time.className='portrait-flight-time';time.textContent=flightTime;time.title=stripSchedule(f,dep);
-   heading.append(call,tag,airport);
-   const line=document.createElement('div');line.className='portrait-flight-summary';
-   const info=document.createElement('span');info.textContent=summary;info.title=summary;
-   line.append(info,time);selected.append(heading,line);
+   selected.className='portrait-only efsts-card '+(dep?'dep':'arr')+(tx?' talking':'');
+   selected.innerHTML=`<div class="efsts-cell efsts-call"><div class="efsts-id-row"><strong class="strip-id">${f.id}</strong><span class="strip-model">${shortModel}</span></div><div class="strip-route">${dep?'往':'自'} ${route.city} ${route.code}</div></div><div class="efsts-cell efsts-fix"><div class="efsts-fix-main">${fixText}</div><div class="efsts-fix-time">${fixTimeText}</div></div><div class="efsts-cell efsts-stat"><div class="strip-phase">${phase}</div><span class="strip-seat s-${f.owner}">${seatText}</span></div>`;
   }
  }
  const badge=get('portrait-camera-label');
  if(badge){const label='視角 '+camera.viewMode+'|'+(f?.id||'');if(badge.dataset.label!==label){badge.dataset.label=label;badge.replaceChildren();for(const text of ['視角 '+camera.viewMode,f?.id||'']){const el=document.createElement('span');el.textContent=text;badge.append(el);}}}
- get('strip-dock').classList.toggle('portrait-actions-open',
-  portraitSceneLayout.matches&&portraitActionsFlight===game.selected&&(actions.length>0||feedbackHold));
+ get('strip-dock').classList.remove('portrait-actions-open');
  revealSelectedPortraitFlight();
  positionStripActions();
  if(game.events.length>lastEventCount){
@@ -907,6 +991,24 @@ function updateRadarTip(){
    if(!ch)continue;
    persistentMessages[ch]=e.text;
    portraitMessageTiming[ch]={id:idx,start:e.simTime??e.time??game.time,dur:e.dur??radioDur(e.text)};
+   const visMs=Math.max(4800,((e.dur??radioDur(e.text))*1000)/Math.max(1,game.rate)+3200);
+   portraitRadioVisibleUntil[ch]=performance.now()+visMs;
+   clearTimeout(portraitRadioTimers[ch]);portraitRadioTimers[ch]=null;
+   clearTimeout(portraitRadioFadeTimers[ch]);portraitRadioFadeTimers[ch]=null;
+   get('ch-msg-'+ch)?.closest('.ch-row')?.classList.remove('portrait-fading');
+   portraitRadioTimers[ch]=setTimeout(()=>{
+    portraitRadioTimers[ch]=null;
+    const row=get('ch-msg-'+ch)?.closest('.ch-row');
+    if(!row||!portraitSceneLayout.matches){restorePortraitMessages();return;}
+    row.classList.add('portrait-fading');
+    portraitRadioFadeTimers[ch]=setTimeout(()=>{
+     portraitRadioFadeTimers[ch]=null;
+     row.classList.remove('portrait-fading');
+     restorePortraitMessages();
+    },440);
+   },visMs);
+   portraitRadioHistory.push({ch,text:e.text,time:wallClock(e.simTime??e.time??game.time)});
+   if(portraitRadioHistory.length>18)portraitRadioHistory.shift();
    marqueeQueue[ch].push({text:e.text,dur:e.dur});
    playNextMarquee(ch);
   }
