@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GO! KINMEN TOWER</title>
-<link rel="stylesheet" href="css/mission-menu.css?v=mobile-detail32"><link rel="stylesheet" href="css/start-screen.css">
+<link rel="stylesheet" href="css/mission-menu.css?v=efsts-dark2"><link rel="stylesheet" href="css/start-screen.css">
 <script defer src="js/fleet-variants.js?v=unified37"></script><script defer src="js/fleet-paints.js?v=custom-2"></script><script defer src="js/mission-format.js?v=model-size35"></script>
 <script defer src="js/mission-catalog.js"></script>
 <script defer src="js/quality.js?v=quality-labels2"></script><script defer src="js/mission-menu.js?v=ultra-entry1"></script><script defer src="js/start-screen.js"></script>
 </head>
 <body class="mission-menu">
-<a href="viewer/index.html" style="position:fixed;right:102px;top:16px;z-index:20;color:white">模型檢視室</a><a href="mission-editor.html" style="position:fixed;right:16px;top:16px;z-index:20;color:white">任務編輯</a><main class="start-screen" aria-labelledby="game-title">
+<main class="start-screen" aria-labelledby="game-title">
  <div class="scene-shade" aria-hidden="true"></div>
  <header class="airport-ident"><span class="ident-light"></span> RCBS <span>／</span> KINMEN AIRPORT</header>
  <section class="start-content">
@@ -35,11 +35,12 @@
  <button id="tutorial-missions" class="tutorial-start">了解，選擇任務 ↗</button>
 </dialog>
 <dialog id="mission-dialog" class="mission-dialog" aria-labelledby="mission-menu-title">
-<main class="menu-shell"><button id="close-missions" class="dialog-close" aria-label="返回啟始頁">×</button>
+<main class="menu-shell">
 <header class="menu-header">
  <div class="brand-mark" aria-hidden="true"><img src="assets/ui/atr-chibi-cute-k.png" alt="" width="200" height="140"></div>
  <div class="menu-heading"><h1 id="mission-menu-title" tabindex="-1" autofocus>選擇任務<span>MISSION SELECT</span></h1></div>
  <select id="scene-mode" aria-label="場景畫質" style="margin-left:auto;background:#132d38;color:#e2f4ee;border:1px solid #638881;border-radius:6px;padding:7px;max-width:36%"><option value="auto">自動</option></select>
+ <button id="close-missions" class="dialog-close" aria-label="返回啟始頁">×</button>
 </header>
 <p id="menu-message" class="menu-message" role="status" aria-live="polite">讀取任務資料…</p>
 <section class="mission-grid" id="mission-grid" aria-label="遊戲任務"></section>

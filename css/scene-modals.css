@@ -1,40 +1,195 @@
-/* Shared in-game modal surfaces and controls. */
-.modal-backdrop,#briefing-modal{background:#06111ccc;backdrop-filter:blur(3px);padding:14px;overflow:hidden}
-.modal-backdrop .modal-card,#briefing-modal .modal-card,#quality-dialog{color:#f0f5fa;background:#101d29;border:1px solid #68bbb4;border-radius:10px;box-shadow:none;max-height:calc(100dvh - 28px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#537b83 #101d29}
-.modal-backdrop .modal-card,#briefing-modal .modal-card{padding:24px;gap:20px}
-.modal-head,#briefing-modal .modal-head{border-bottom:1px solid #527f82;padding-bottom:16px;gap:12px}
-.modal-head h2,#briefing-modal .modal-head h2{font:700 24px/1.35 system-ui,'Microsoft JhengHei',sans-serif;color:#eef6fa}
-.modal-backdrop .modal-badge{background:#20333f;border:1px solid #52717c;border-radius:4px;color:#9adfd2;padding:4px 7px}
-.modal-backdrop button,#quality-dialog button{box-shadow:none;border-radius:6px;border:1px solid #526877;background:#263946;color:#eef5fa;min-height:40px;font-size:14px}
-.modal-backdrop button:hover:not(:disabled),#quality-dialog button:hover:not(:disabled){background:#354e5c}
-.modal-backdrop .btn-primary,#briefing-modal .btn-primary,#quality-form .btn-primary{background:#efb447;border:1px solid #efb447;color:#15202b;font-weight:700;letter-spacing:.3px;box-shadow:none}
-.modal-backdrop .btn-primary:hover,#briefing-modal .btn-primary:hover,#quality-form .btn-primary:hover{background:#ffd078;border-color:#ffd078}
-.modal-backdrop select,#quality-form select{background:#1c303e;color:#f0f7fa;border:1px solid #567482;border-radius:5px;min-height:36px}
-.modal-actions,#briefing-modal .modal-actions{border-top:1px solid #527f82;padding-top:18px;margin:0;gap:12px}
-.modal-backdrop .stat-box{background:#1a2c39;border:1px solid #385260;border-radius:6px}
-.modal-backdrop :focus-visible,#quality-dialog :focus-visible{outline:2px solid #f7ce7b;outline-offset:3px}
-#briefing-modal .modal-card{width:min(760px,100%)}
-#briefing-modal .modal-badge{display:none}
-#briefing-modal .brief-kicker{color:#a7becb;font-size:11px;letter-spacing:2px}
-#briefing-modal .mission-intro{padding:0;border:0;background:transparent}
-#briefing-modal .mission-intro p{font-size:16px;line-height:1.8;color:#e1eaf0;margin:0;white-space:pre-line}
-#briefing-modal .brief-description-section h3,#briefing-modal .brief-notes h3{color:#83e5d2;font-size:17px;letter-spacing:.5px;margin:0 0 10px}
-#briefing-modal .brief-notes h3:before{content:none}
-#briefing-modal .brief-notes{display:block;border-top:1px solid #527f82;padding-top:18px;margin-top:18px}
-#briefing-modal .brief-notes p{border-left:3px solid #efb447;padding:2px 0 2px 12px;color:#f1e4cb}
-#briefing-modal .brief-back{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;background:#263946;border:1px solid #526877;border-radius:6px;color:#edf4fa;font-size:14px;text-decoration:none}
-#briefing-modal .btn-primary{min-width:0;min-height:44px;padding:10px 18px;font-size:16px}
-#quality-form header,#quality-form footer{background:#101d29}
-#quality-form header{border-bottom:1px solid #527f82}#quality-form footer{border-top:1px solid #527f82}
-#quality-form .quality-preset,#quality-form header small{color:#83e5d2}
-@media(max-width:700px),(max-height:500px){
- .modal-backdrop .modal-card,#briefing-modal .modal-card{padding:18px;gap:16px}
- .modal-head h2,#briefing-modal .modal-head h2{font-size:22px}
- #briefing-modal .modal-actions{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
- #briefing-modal .mission-intro p{font-size:16px;line-height:1.8}
- #briefing-modal .brief-notes{padding-top:16px;margin-top:16px}
+/* Shared in-game modal surfaces and controls (Matte Gunmetal Tactile EFSTS theme). */
+.modal-backdrop,#briefing-modal{
+ background:rgba(8,14,20,.78);
+ backdrop-filter:blur(6px);
+ -webkit-backdrop-filter:blur(6px);
+ padding:14px;
+ overflow:hidden;
 }
-@media(prefers-reduced-motion:reduce){.modal-backdrop{backdrop-filter:none}}
+.modal-backdrop .modal-card,#briefing-modal .modal-card,#quality-dialog{
+ color:#eef5fa;
+ background:linear-gradient(180deg,#262f39 0%,#1a222b 100%);
+ border:1px solid #3f4d5b;
+ border-radius:14px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 20px 50px rgba(0,0,0,.6);
+ max-height:calc(100dvh - 28px);
+ overflow-y:auto;
+ overscroll-behavior:contain;
+ scrollbar-width:thin;
+ scrollbar-color:#4b5d6e #1a222b;
+}
+.modal-backdrop .modal-card,#briefing-modal .modal-card{
+ padding:18px 20px;
+ gap:14px;
+}
+.modal-head,#briefing-modal .modal-head{
+ border-bottom:1px solid #323f4d;
+ padding-bottom:12px;
+ gap:10px;
+}
+.modal-head h2,#briefing-modal .modal-head h2{
+ font:700 20px/1.25 system-ui,'Microsoft JhengHei',sans-serif;
+ color:#f4f9fc;
+ letter-spacing:.3px;
+}
+.modal-backdrop .modal-badge{
+ background:rgba(247,186,70,.14);
+ border:1px solid rgba(247,186,70,.42);
+ border-radius:999px;
+ color:#f7c55f;
+ padding:3px 9px;
+ font:700 11px/1 Consolas,monospace;
+ letter-spacing:.5px;
+}
 
-/* Briefing has a single start action. */
+/* Recessed gunmetal settings rows */
+#tools-modal .modal-card{gap:9px;width:min(400px,100%)}
+#tools-modal .tool-row{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ padding:8px 11px;
+ border-radius:9px;
+ background:#121820;
+ border:1px solid #2b3744;
+ box-shadow:inset 0 1px 4px rgba(0,0,0,.45);
+}
+#tools-modal .tool-row>span,#tools-modal .tool-row>label{
+ font:600 13px/1.2 "Microsoft JhengHei",system-ui;
+ color:#d7e4ee;
+ white-space:nowrap;
+}
+#tools-modal .lang-bar{
+ display:inline-flex;
+ align-items:center;
+ gap:3px;
+ padding:3px;
+ border-radius:8px;
+ background:#0c1117;
+ border:1px solid #2c3846;
+}
+#tools-modal .lang-bar button{
+ min-height:30px;
+ height:30px;
+ padding:0 12px;
+ border:0;
+ border-radius:6px;
+ background:transparent;
+ color:#8fa4b5;
+ font:700 12px/1 system-ui,"Microsoft JhengHei",sans-serif;
+}
+#tools-modal .lang-bar button[aria-pressed=true]{
+ background:linear-gradient(180deg,#1e5a54,#15423f);
+ color:#eafff9;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.15);
+}
+
+/* Tactile modal buttons & selects */
+.modal-backdrop button,#quality-dialog button{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 4px rgba(0,0,0,.35);
+ border-radius:8px;
+ border:1px solid #485666;
+ background:linear-gradient(180deg,#36414e 0%,#252e38 100%);
+ color:#eef5fa;
+ min-height:34px;
+ padding:0 12px;
+ font:600 13px/1 "Microsoft JhengHei",system-ui;
+}
+.modal-backdrop button:hover:not(:disabled),#quality-dialog button:hover:not(:disabled){
+ filter:brightness(1.1);
+}
+.modal-backdrop button[aria-pressed=true]:not(.btn-primary):not(#lang-zh):not(#lang-en){
+ background:linear-gradient(180deg,#1d594e 0%,#143f38 100%);
+ border-color:#38d9b0;
+ color:#e8fff8;
+}
+.modal-backdrop .btn-primary,#briefing-modal .btn-primary,#quality-form .btn-primary{
+ background:linear-gradient(180deg,#f5be54 0%,#e09f2d 100%);
+ border:1px solid #ffd47a;
+ color:#131b24;
+ font-weight:800;
+ letter-spacing:.4px;
+ min-height:42px;
+ padding:0 18px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 8px rgba(0,0,0,.35);
+}
+.modal-backdrop .btn-primary:hover,#briefing-modal .btn-primary:hover,#quality-form .btn-primary:hover{
+ filter:brightness(1.06);
+}
+.modal-backdrop select,#quality-form select{
+ background:#1b242f;
+ color:#f0f6fa;
+ border:1px solid #435262;
+ border-radius:7px;
+ min-height:34px;
+ padding:0 8px;
+ font:600 13px/1 "Microsoft JhengHei",system-ui;
+}
+.modal-actions,#briefing-modal .modal-actions{
+ border-top:1px solid #323f4d;
+ padding-top:12px;
+ margin:2px 0 0;
+ gap:10px;
+}
+.modal-backdrop .stat-box{
+ background:#121820;
+ border:1px solid #2d3946;
+ border-radius:9px;
+}
+.modal-backdrop :focus-visible,#quality-dialog :focus-visible{
+ outline:2px solid #f7c55f;
+ outline-offset:2px;
+}
+
+/* Briefing modal */
+#briefing-modal .modal-card{width:min(680px,100%)}
+#briefing-modal .modal-badge{display:none}
+#briefing-modal .brief-kicker{color:#8fa6b8;font-size:11px;letter-spacing:2px}
+#briefing-modal .mission-intro{padding:0;border:0;background:transparent}
+#briefing-modal .mission-intro p{font-size:15px;line-height:1.75;color:#dbe7f0;margin:0;white-space:pre-line}
+#briefing-modal .brief-description-section h3,#briefing-modal .brief-notes h3{
+ color:#4af1c6;font-size:15px;letter-spacing:.6px;margin:0 0 8px;
+}
+#briefing-modal .brief-notes h3:before{content:none}
+#briefing-modal .brief-notes{
+ display:block;border-top:1px solid #323f4d;padding-top:14px;margin-top:14px;
+}
+#briefing-modal .brief-notes p{
+ border-left:3px solid #f5be54;padding:2px 0 2px 12px;color:#f3e5c8;
+}
+#briefing-modal .brief-back{
+ display:flex;align-items:center;justify-content:center;
+ min-height:42px;padding:8px 12px;
+ background:linear-gradient(180deg,#36414e,#252e38);
+ border:1px solid #485666;border-radius:8px;
+ color:#edf4fa;font-size:14px;text-decoration:none;
+}
+#briefing-modal .btn-primary{min-width:0;min-height:42px;padding:0 20px;font-size:15px}
 #briefing-modal .modal-actions{display:flex;justify-content:flex-end}
+
+/* Quality dialog integration */
+#quality-form header,#quality-form footer{background:#1b232c}
+#quality-form header{border-bottom:1px solid #323f4d}
+#quality-form footer{border-top:1px solid #323f4d}
+#quality-form .quality-preset,#quality-form header small{color:#4af1c6}
+
+@media(max-width:700px),(max-height:600px){
+ .modal-backdrop,#briefing-modal{padding:8px}
+ .modal-backdrop .modal-card,#briefing-modal .modal-card{padding:12px 14px;gap:8px}
+ .modal-head,#briefing-modal .modal-head{padding-bottom:8px}
+ .modal-head h2,#briefing-modal .modal-head h2{font-size:17px}
+ #tools-modal .modal-card{gap:5px}
+ #tools-modal .tool-row{padding:5px 9px}
+ #tools-modal .tool-row button,#tools-modal .tool-row select{min-height:30px;height:30px;font-size:12.5px}
+ #tools-modal .lang-bar{padding:2px}
+ #tools-modal .lang-bar button{min-height:26px;height:26px}
+ #tools-modal .modal-actions{padding-top:8px}
+ #tools-modal .modal-actions .btn-primary{width:100%;min-height:38px}
+ #briefing-modal .mission-intro p{font-size:14.5px;line-height:1.7}
+ #briefing-modal .brief-notes{padding-top:12px;margin-top:12px}
+}
+@media(prefers-reduced-motion:reduce){.modal-backdrop,#briefing-modal{backdrop-filter:none;-webkit-backdrop-filter:none}}
