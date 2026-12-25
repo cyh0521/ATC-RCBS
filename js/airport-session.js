@@ -119,7 +119,7 @@ function sandyHoldLegs(f,altFt=3000,startAltFt=altFt){
   [A,'hold']
  ]);
 }
-const phaseNames={gate:'停機位準備',cleared:'已獲放行',pushback:'後推中',ready:'請求滑行',taxi:'滑往 D',hold:'D 外等待',backtrack:'06 回滑',turn:'迴轉中',lined:'已對正 06',takeoff:'起飛滑跑',air:'離場爬升',departed:'離場完成',arrival:'CUBON 1C 到場',holding:'等待進場指示',approach:'ILS 06 進場',roll:'落地滑跑',exit:'脫離跑道',vacated:'已脫離跑道',parking:'滑往機位',parked:'已停妥',missed:'重飛爬升'};
+const phaseNames={gate:'機坪準備',cleared:'已獲放行',pushback:'後推中',ready:'請求滑行',taxi:'滑往 D',hold:'D 外等待',backtrack:'06 回滑',turn:'迴轉中',lined:'已對正 06',takeoff:'起飛滑跑',air:'離場爬升',departed:'離場完成',arrival:'CUBON 1C 到場',holding:'等待進場指示',approach:'ILS 06 進場',roll:'落地滑跑',exit:'脫離跑道',vacated:'已脫離跑道',parking:'滑往機位',parked:'已停妥',missed:'重飛爬升'};
 // During towing the nose trails the reference point. Intersect the axle
 // radius with the painted line behind it, first on the straight, then the bend.
 function towAngles(f,p,leg){
@@ -191,9 +191,9 @@ class AirportSession {
   if(mission){this.loadMission(mission);return;}
   const flight=(id,model,owner,phase,position,airline,route,sched,gear=1)=>({id,model,owner,radio:owner,phase,position,airline,route,sched,actualTime:null,heading:0,pitch:0,bank:0,gear,path:[],busy:0,reported:false,last:'尚無許可',handoff:null,wait:0,idleWait:0,held:false,slowed:false});
   this.planes=[
-   flight('AE102','B737-800','GND','gate',[1476,307.6,0],'華信航空','往 台北松山 (TSA)',240,1),
-   flight('B7205','A321-200','APP','arrival',mapFix([38.0,-33.7],7500/sceneFeet),'立榮航空','自 高雄 (KHH)',420,0),
-   flight('B7306','ATR 72-600','GND','gate',[1374,315.4,0],'立榮航空','往 台北松山 (TSA)',340,1),
+   flight('AE1262','B737-800','GND','gate',[1476,307.6,0],'華信航空','往 台北松山 (TSA)',240,1),
+   flight('B78911','A321-200','APP','arrival',mapFix([38.0,-33.7],7500/sceneFeet),'立榮航空','自 高雄 (KHH)',420,0),
+   flight('B78806','ATR 72-600','GND','gate',[1374,315.4,0],'立榮航空','往 台北松山 (TSA)',340,1),
    flight('AE208','ATR 72-600','APP','arrival',mapFix([42.0,-37.5],8500/sceneFeet),'華信航空','自 台中 (RMQ)',580,0),
    flight('FE308','MD-82','APP','arrival',mapFix([46.0,-41.0],8500/sceneFeet),'遠東航空','自 台北松山 (TSA)',720,0)
   ];
@@ -218,12 +218,12 @@ class AirportSession {
   this.chBusy.ATIS=2+d0;
   this.pendingRadio.push({at:2,channel:'ATIS',who:'ATIS',text:this.lastAtisText,dur:d0});
   const atisEnd=this.chBusy.ATIS;
-  const t1='金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，AE102。';
-  const e1='Kinmen Ground, AE102 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.';
-  const t2='高雄近場，CUBON 1C 到場，已抄收資訊 A，請求進場指示，B7205。';
-  const e2='Kaohsiung Approach, B7205 on CUBON 1C arrival, Information Alpha, request approach.';
-  const t3='金門地面，5 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，B7306。';
-  const e3='Kinmen Ground, B7306 at Bay 5, Information Alpha, destination Songshan, request IFR clearance.';
+  const t1='金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，AE1262。';
+  const e1='Kinmen Ground, AE1262 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.';
+  const t2='高雄近場，CUBON 1C 到場，已抄收資訊 A，請求進場指示，B78911。';
+  const e2='Kaohsiung Approach, B78911 on CUBON 1C arrival, Information Alpha, request approach.';
+  const t3='金門地面，5 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，B78806。';
+  const e3='Kinmen Ground, B78806 at Bay 5, Information Alpha, destination Songshan, request IFR clearance.';
   const t4='高雄近場，自台中起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，AE208。';
   const e4='Kaohsiung Approach, AE208 from Taichung on CUBON 1C arrival, 7500 feet, Information Alpha, request approach.';
   const t5='高雄近場，自台北松山起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，FE308。';
@@ -235,9 +235,9 @@ class AirportSession {
   this.planes[2].firstCallAt=at3;this.planes[3].firstCallAt=at4;
   this.planes[4].spawnAt=at4+80;this.planes[4].firstCallAt=at5;
   this.pendingRadio.push(
-   {at:at1,channel:'GND',who:'AE102',zh:t1,en:e1,dur:d1},
-   {at:at2,channel:'APP',who:'B7205',zh:t2,en:e2,dur:d2},
-   {at:at3,channel:'GND',who:'B7306',zh:t3,en:e3,dur:d3},
+   {at:at1,channel:'GND',who:'AE1262',zh:t1,en:e1,dur:d1},
+   {at:at2,channel:'APP',who:'B78911',zh:t2,en:e2,dur:d2},
+   {at:at3,channel:'GND',who:'B78806',zh:t3,en:e3,dur:d3},
    {at:at4,channel:'APP',who:'AE208',zh:t4,en:e4,dur:d4},
    {at:at5,channel:'APP',who:'FE308',zh:t5,en:e5,dur:d5}
   );
@@ -669,7 +669,7 @@ class AirportSession {
    }
    this.runway=f.id;f.rwy=rwy;f.takeoffCleared=false;
    // Runway entry supersedes a ground hold from the preceding taxi clearance.
-   f.held=false;
+   f.held=false;f.holdFactor=1;
    const needBacktrack=id!=='lineupInt'&&(rwy==='06'||f.holdX!==A);
    const hPh=twyPhonetic[f.holdName]||f.holdName;
    this.say(f,
@@ -753,11 +753,12 @@ class AirportSession {
   }else if(id==='holdGround'){
    this.say(f,['原地等待。','hold position.'],['原地等待。','Hold position.'],false);
    (f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{
-    if(f.phase==='taxi'||f.phase==='parking')f.held=true;
+    if(f.phase==='taxi'||f.phase==='parking'){f.held=true;if(f.holdFactor===undefined)f.holdFactor=1;}
    }});
    this.addScore(-40,f.id+' 地面停止等待');
   }else if(id==='resumeGround'){
-   f.held=false;this.say(f,['繼續滑行。','continue taxi.'],['繼續滑行。','Continue taxi.'],false);
+   f.held=false;if(f.holdFactor===undefined)f.holdFactor=0;
+   this.say(f,['繼續滑行。','continue taxi.'],['繼續滑行。','Continue taxi.'],false);
    f.moveAfter=f.busy;
   }else if(id==='land'||id==='landA'||id==='landB'||id==='landC'||id==='landD'){
    const map={land:['B',B],landA:['A',A],landB:['B',B],landC:['C',C],landD:['D',D]};
@@ -917,10 +918,23 @@ class AirportSession {
    if(f.spawnAt){if(f.spawnAt>this.time)continue;f.spawnAt=0}
    if(f.pendingActs?.length){while(f.pendingActs.length&&this.time>=f.pendingActs[0].at)f.pendingActs.shift().fn();}
    if(f.pendingGoAround&&this.time>=f.pendingGoAround){f.pendingGoAround=0;this.goAround(f)}
-   if(f.held){f.wait+=dt;continue}
-   if(f.moveAfter){if(f.moveAfter>this.time){f.wait+=dt;continue}f.moveAfter=0}
+   let moveScale=1;
+   if(f.held){
+    f.wait+=dt;
+    if((f.holdFactor??0)<=0||!f.path.length)continue;
+    const prevFactor=f.holdFactor;
+    f.holdFactor=Math.max(0,prevFactor-dt/2.6);
+    moveScale=(prevFactor+f.holdFactor)/2;
+   }else{
+    if(f.moveAfter){if(f.moveAfter>this.time){f.wait+=dt;continue}f.moveAfter=0}
+    if(f.holdFactor!==undefined&&f.holdFactor<1){
+     const prevFactor=f.holdFactor;
+     f.holdFactor=Math.min(1,prevFactor+dt/2.0);
+     moveScale=(prevFactor+f.holdFactor)/2;
+    }
+   }
    if(!f.path.length){if(['hold','lined','vacated','holding'].includes(f.phase))f.wait+=dt;continue}
-   let left=dt;
+   let left=dt*moveScale;
    while(left>0&&f.path.length){
     const leg=f.path[0],step=Math.min(left,leg.duration-leg.elapsed);
     if(f.phase==='holding')f.wait+=step;

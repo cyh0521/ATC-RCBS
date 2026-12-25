@@ -207,57 +207,62 @@
  .score-toast, .cam-controls, #portrait-camera-label {display:none !important}
  .portrait-only {display:flex}
 
- /* Top floating translucent glass pills (airy, semi-transparent over sky) */
+ /* Top floating translucent glass pills (single-row guaranteed even on 375px SE2) */
  .hud-layer .topbar {
   position:absolute;
   top:0; left:0; width:100%; max-width:none;
   height:auto;
-  padding:calc(env(safe-area-inset-top) + 10px) 12px 0;
-  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:calc(env(safe-area-inset-top) + 8px) 8px 0;
+  display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:6px;
   background:transparent; border:0; border-radius:0; box-shadow:none;
   pointer-events:none; z-index:46;
  }
  .topbar .clock-wind, .topbar .tools, .topbar .mobile-controls {display:none}
  #portrait-env-pill, #portrait-tools-capsule {
-  display:inline-flex; align-items:center; gap:6px;
-  height:36px; padding:0 11px;
+  display:inline-flex; align-items:center; gap:5px;
+  height:32px; padding:0 9px;
   border-radius:999px;
-  background:rgba(22, 38, 54, .56);
+  background:rgba(22, 38, 54, .58);
   backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
   border:1px solid rgba(255, 255, 255, .18);
   color:#f2f8fc;
   box-shadow:0 4px 16px rgba(0, 0, 0, .22);
   pointer-events:auto;
+  flex:0 1 auto; min-width:0; white-space:nowrap;
+  isolation:isolate; overflow:hidden;
+  transform:translateZ(0); -webkit-transform:translateZ(0);
  }
- #portrait-env-pill {padding:0 10px 0 6px; gap:6px}
- #portrait-env-pill .rwy-group {display:inline-flex; align-items:center; gap:4px}
+ #portrait-env-pill {padding:0 9px 0 5px; gap:5px}
+ #portrait-env-pill .rwy-group {display:inline-flex; align-items:center; gap:3px; flex:none}
  #portrait-env-pill .bar-lbl {display:none}
  #portrait-env-pill .status {
-  width:auto; min-width:26px; height:22px; padding:0 7px;
-  border-radius:999px; font:800 11.5px/1 Consolas, system-ui;
+  display:inline-flex; align-items:center; justify-content:center;
+  width:auto; min-width:24px; height:20px; padding:0 5px;
+  border-radius:999px; font:800 11px/1 Consolas, system-ui;
   background:rgba(255, 255, 255, .07); border:1px solid rgba(255, 255, 255, .14); color:rgba(205, 224, 236, .48);
  }
  #portrait-env-pill .status.rwy-open {background:rgba(24, 128, 86, .78); border:1px solid rgba(74, 241, 184, .75); color:#e6fff5; box-shadow:0 0 8px rgba(52, 211, 153, .28)}
  #portrait-env-pill .status.rwy-app {background:rgba(150, 98, 20, .82); border:1px solid #fbbf24; color:#fef3c7}
  #portrait-env-pill .status.rwy-busy {background:rgba(155, 36, 32, .85); border:1px solid #f87171; color:#fee2e2}
- #portrait-env-pill .wind {display:inline-flex; align-items:center; font:600 12px/1 Consolas, system-ui; color:#edf6fa; letter-spacing:.1px; text-shadow:0 1px 2px rgba(0, 0, 0, .35)}
+ #portrait-env-pill .wind {display:inline-flex; align-items:center; height:20px; font:600 11.5px/1 Consolas, system-ui; color:#edf6fa; letter-spacing:0; text-shadow:0 1px 2px rgba(0, 0, 0, .35)}
  #portrait-env-pill .wind svg {display:none}
 
- #portrait-tools-capsule {padding:0 7px 0 12px; gap:3px}
+ #portrait-tools-capsule {padding:0 5px 0 10px; gap:1px; flex:none}
  #portrait-tools-capsule #clock {
-  font:700 14.5px/1 system-ui; font-variant-numeric:tabular-nums;
-  color:#ffffff; padding-right:8px; margin-right:2px;
+  display:inline-flex; align-items:center; height:18px;
+  font:700 13.5px/1 system-ui; font-variant-numeric:tabular-nums;
+  color:#ffffff; padding-right:6px; margin-right:1px;
   border-right:1px solid rgba(255, 255, 255, .2);
   text-shadow:0 1px 2px rgba(0, 0, 0, .3);
  }
  #portrait-tools-capsule button {
   display:inline-flex; align-items:center; justify-content:center; gap:2px;
-  height:28px; min-height:28px; padding:0 5px;
+  height:26px; min-height:26px; padding:0 4px;
   border:0; border-radius:999px; background:transparent; box-shadow:none;
-  color:#eef6fc; font:700 12.5px/1 system-ui;
+  color:#eef6fc; font:700 12px/1 system-ui;
  }
- #portrait-tools-capsule #pause, #portrait-tools-capsule #tools-btn {width:28px; min-width:28px; padding:0}
- #portrait-tools-capsule #mobile-rate {width:auto; min-width:32px; padding:0 5px}
+ #portrait-tools-capsule #pause, #portrait-tools-capsule #tools-btn {width:26px; min-width:26px; padding:0}
+ #portrait-tools-capsule #mobile-rate {width:auto; min-width:28px; padding:0 4px}
  #portrait-tools-capsule #mobile-rate svg {display:none}
  #portrait-tools-capsule #pause.paused,
  #portrait-tools-capsule #mobile-rate.active,
@@ -350,26 +355,31 @@
   transition:opacity .42s ease, transform .42s ease;
   pointer-events:auto; cursor:pointer;
  }
- #comms-panel .ch-row.portrait-live {display:flex}
- #comms-panel .ch-row.portrait-fading {opacity:0; transform:translateY(4px); pointer-events:none}
+ #comms-panel .ch-row.portrait-live {
+  display:flex;
+  animation:portrait-radio-in .32s cubic-bezier(.22, 1, .36, 1) both;
+ }
+ #comms-panel .ch-row.portrait-fading {animation:none; opacity:0; transform:translateY(4px); pointer-events:none}
  #comms-panel .ch {
-  height:22px; min-width:38px; padding:0 6px;
+  display:inline-flex; align-items:center; justify-content:center;
+  height:21px; min-width:38px; padding:0 6px;
   border-radius:5px; border:0;
   font:700 11.5px/1 system-ui, "Microsoft JhengHei", sans-serif;
-  justify-content:center; flex:none;
+  flex:none;
  }
  #comms-panel .ch-TWR {background:rgba(168, 50, 76, .92); color:#fff0f3}
  #comms-panel .ch-GND {background:rgba(28, 120, 82, .92); color:#e4fff0}
  #comms-panel .ch-APP {background:rgba(92, 68, 168, .92); color:#f2edff}
  #comms-panel .mq-track {
-  flex:1; min-width:0; height:22px; padding:0;
+  flex:1; min-width:0; height:21px; padding:0;
+  display:flex; align-items:center;
   background:transparent; border:0; outline:0; opacity:1;
   overflow:hidden; white-space:nowrap; scrollbar-width:none;
  }
  #comms-panel .mq-track::-webkit-scrollbar {display:none}
  #comms-panel .mq-text {
   display:inline-block; width:max-content; min-width:100%;
-  font:500 12.5px/22px system-ui, "Microsoft JhengHei", sans-serif;
+  font:500 12.5px/1.15 system-ui, "Microsoft JhengHei", sans-serif;
   color:#f5f9fc; text-shadow:0 1px 2px rgba(0, 0, 0, .35);
   white-space:nowrap; will-change:transform;
  }
@@ -428,6 +438,32 @@
  /* Split-screen portrait radar: covers ONLY top 3D area, keeping FABs & EFSTS console interactive */
  body:has(.radar-panel.mobile-open) .stage {visibility:hidden}
  body:has(.radar-panel.mobile-open) #fps-panel {display:none}
+ #portrait-radar-chips {
+  display:none;
+  position:fixed;
+  top:calc(env(safe-area-inset-top) + 52px);
+  left:12px;
+  z-index:45;
+  gap:6px;
+  pointer-events:auto;
+ }
+ body:has(.radar-panel.mobile-open.tma) #portrait-radar-chips {display:flex}
+ .portrait-radar-chip {
+  display:inline-flex; align-items:center; justify-content:center;
+  height:24px; min-height:24px; padding:0 10px;
+  border-radius:999px;
+  background:rgba(14, 28, 38, .66);
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  border:1px solid rgba(255, 255, 255, .18);
+  color:#8da8b5;
+  font:700 11px/1 system-ui, "Microsoft JhengHei", sans-serif;
+  box-shadow:0 2px 8px rgba(0, 0, 0, .25);
+ }
+ .portrait-radar-chip[aria-pressed=true] {
+  background:rgba(20, 62, 64, .78);
+  border-color:rgba(74, 241, 198, .55);
+  color:#8ef7dc;
+ }
  #portrait-fab-stack #portrait-smr-fab[aria-expanded=true] {
   background:rgba(128, 86, 18, .84); border-color:#fbbf24; color:#fef3c7;
  }
@@ -505,9 +541,9 @@
  .strip-col-list::-webkit-scrollbar {display:none}
  #strip-rosters .strip {
   position:relative;
-  display:inline-flex; align-items:center; justify-content:center; gap:3px;
+  display:grid; grid-template-columns:minmax(0, 1fr) max-content minmax(0, 1fr); align-items:center;
   flex:none; width:72px; min-width:72px; max-width:72px; height:28px; min-height:28px;
-  padding:0 4px;
+  padding:0 2px;
   border-radius:7px;
   background:linear-gradient(180deg, #252f3a 0%, #1d252e 100%);
   border:1px solid #384452;
@@ -520,7 +556,9 @@
  #strip-rosters .strip-model, #strip-rosters .strip-route,
  #strip-rosters .efsts-fix, #strip-rosters .efsts-stat, #strip-rosters .strip-track {display:none}
  #strip-rosters .strip-id {
-  font:700 12px/1 Consolas, system-ui; color:inherit; letter-spacing:0; white-space:nowrap;
+  grid-column:2; grid-row:1;
+  display:inline-flex; align-items:center; justify-content:center; height:100%;
+  font:700 11.5px/1 Consolas, system-ui; color:inherit; letter-spacing:0; white-space:nowrap;
  }
  #strip-rosters .strip.dep[data-flight-status=ready] {
   background:linear-gradient(180deg, #1b3a3a 0%, #152d2f 100%);
@@ -543,17 +581,18 @@
   box-shadow:0 0 0 1px rgba(247, 185, 60, .35), 0 2px 6px rgba(0, 0, 0, .35);
  }
  #strip-rosters .flight-status-indicator {
-  display:none; align-items:center; justify-content:center; width:12px; height:14px; flex:none; pointer-events:none;
+  grid-column:3; grid-row:1; justify-self:center; align-self:center;
+  display:none; align-items:center; justify-content:center; width:11px; height:100%; flex:none; pointer-events:none;
  }
  #strip-rosters [data-flight-status=ready] .flight-status-indicator,
  #strip-rosters [data-flight-status=talking] .flight-status-indicator {display:inline-flex}
  #strip-rosters [data-flight-status=ready] .flight-status-indicator::after {
-  content:''; width:6.5px; height:6.5px; border-radius:50%;
+  content:''; display:block; width:6px; height:6px; border-radius:50%;
   background:#ff4a4a; box-shadow:0 0 6px rgba(255, 74, 74, .85);
   animation:flight-ready 1.4s ease-in-out infinite;
  }
  #strip-rosters [data-flight-status=talking] .flight-status-indicator svg {
-  width:12px; height:13px; fill:none; stroke:#58e6c8; stroke-width:1.9; stroke-linecap:round;
+  display:block; width:11px; height:12px; fill:none; stroke:#58e6c8; stroke-width:1.9; stroke-linecap:round;
   animation:flight-speaking 1.2s ease-in-out infinite;
  }
  #strip-rosters .strip.arr[data-flight-status=talking] .flight-status-indicator svg {stroke:#fcd34d}
@@ -562,7 +601,7 @@
  #portrait-selected.efsts-card {
   position:relative;
   display:grid;
-  grid-template-columns:minmax(0, 1.32fr) minmax(0, .74fr) minmax(0, .76fr);
+  grid-template-columns:minmax(0, 1.18fr) minmax(0, .82fr) minmax(0, .84fr);
   align-items:stretch;
   height:var(--portrait-efsts-h); flex:none;
   padding-left:12px;
@@ -586,17 +625,17 @@
   background:rgba(15, 23, 42, .15);
  }
  #portrait-selected .efsts-fix {border-right:0; align-items:center; text-align:center}
- #portrait-selected .efsts-stat {align-items:center; text-align:center; gap:4px; padding-right:10px}
+ #portrait-selected .efsts-stat {align-items:center; text-align:center; gap:4px; padding:6px 5px}
  #portrait-selected .efsts-id-row {display:flex; align-items:baseline; gap:5px; min-width:0}
  #portrait-selected .strip-id {font:800 17px/1.05 Consolas, system-ui; color:#0f172a; letter-spacing:.2px}
  #portrait-selected .strip-model {font:700 11.5px/1 Consolas, system-ui; color:#526173}
  #portrait-selected .strip-route {font:600 11.5px/1.15 "Microsoft JhengHei", system-ui; color:#425264; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
- #portrait-selected .efsts-fix-main {font:800 16.5px/1.05 Consolas, system-ui; color:#0f172a; white-space:nowrap}
+ #portrait-selected .efsts-fix-main {font:800 clamp(12.5px, 3.6vw, 15px)/1.05 Consolas, system-ui; color:#0f172a; white-space:nowrap}
  #portrait-selected .efsts-fix-time {font:600 11px/1.1 Consolas, system-ui; color:#526173; font-variant-numeric:tabular-nums; white-space:nowrap}
- #portrait-selected .strip-phase {font:800 13px/1.05 "Microsoft JhengHei", system-ui; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+ #portrait-selected .strip-phase {font:800 12px/1.05 "Microsoft JhengHei", system-ui; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
  #portrait-selected .strip-seat {
   display:inline-flex; align-items:center; justify-content:center;
-  min-width:44px; padding:3px 9px; border-radius:5px;
+  min-width:44px; height:19px; padding:0 9px; border-radius:5px;
   font:800 11px/1 Consolas, system-ui; letter-spacing:.3px;
  }
  #portrait-selected .strip-seat.s-GND {background:#239458; color:#ffffff}
@@ -652,7 +691,7 @@
   position:relative;
   display:inline-flex; align-items:center; justify-content:center;
   height:100%; min-height:0; min-width:0;
-  padding:0 8px 5px;
+  padding:0 8px 4px;
   border-radius:10px;
   background:linear-gradient(180deg, #3b4653 0%, #2c3540 55%, #242c36 100%);
   border:1px solid #505d6c;
@@ -703,10 +742,12 @@
  }
 }
 
+@keyframes portrait-radio-in {from {opacity:0; transform:translateY(5px)} to {opacity:1; transform:translateY(0)}}
 @keyframes flight-speaking {0%, 100% {opacity:.5} 50% {opacity:1}}
 @keyframes flight-ready {0%, 100% {opacity:.35} 50% {opacity:1}}
 @media (prefers-reduced-motion: reduce) {
  #strip-rosters .flight-status-indicator svg,
- #strip-rosters [data-flight-status=ready] .flight-status-indicator::after {animation:none}
+ #strip-rosters [data-flight-status=ready] .flight-status-indicator::after,
+ #comms-panel .ch-row.portrait-live {animation:none}
  #comms-panel .ch-row {transition:none}
 }

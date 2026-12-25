@@ -10,7 +10,7 @@ window.ATC_MISSION = {
   },
   "flights": [
     {
-      "id": "AE102",
+      "id": "AE1262",
       "model": "B737-800",
       "livery": "mandarin-ci",
       "airline": "中華航空",
@@ -28,13 +28,13 @@ window.ATC_MISSION = {
       "returnRoute": "",
       "returnDestZh": "",
       "returnDestEn": "",
-      "callZh": "金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，AE102。",
-      "callEn": "Kinmen Ground, AE102 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.",
+      "callZh": "金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，AE1262。",
+      "callEn": "Kinmen Ground, AE1262 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.",
       "approachAltitude": 4000,
       "variant": "standard"
     },
     {
-      "id": "B7205",
+      "id": "B78911",
       "model": "A321-200",
       "livery": "eva",
       "airline": "立榮航空",
@@ -51,13 +51,13 @@ window.ATC_MISSION = {
       "returnRoute": "往 高雄 (KHH)",
       "returnDestZh": "高雄",
       "returnDestEn": "Kaohsiung",
-      "callZh": "高雄近場，CUBON 1C 到場，已抄收資訊 A，請求進場指示，B7205。",
-      "callEn": "Kaohsiung Approach, B7205 on CUBON 1C arrival, Information Alpha, request approach.",
+      "callZh": "高雄近場，CUBON 1C 到場，已抄收資訊 A，請求進場指示，B78911。",
+      "callEn": "Kaohsiung Approach, B78911 on CUBON 1C arrival, Information Alpha, request approach.",
       "approachAltitude": 4000,
       "variant": "standard"
     },
     {
-      "id": "B7306",
+      "id": "B78806",
       "model": "ATR 72-600",
       "livery": "uni",
       "airline": "立榮航空",
@@ -75,13 +75,13 @@ window.ATC_MISSION = {
       "returnRoute": "",
       "returnDestZh": "",
       "returnDestEn": "",
-      "callZh": "金門地面，5 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，B7306。",
-      "callEn": "Kinmen Ground, B7306 at Bay 5, Information Alpha, destination Songshan, request IFR clearance.",
+      "callZh": "金門地面，5 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，B78806。",
+      "callEn": "Kinmen Ground, B78806 at Bay 5, Information Alpha, destination Songshan, request IFR clearance.",
       "approachAltitude": 4000,
       "variant": "standard"
     },
     {
-      "id": "AE208",
+      "id": "AE1285",
       "model": "ATR 72-600",
       "livery": "mandarin",
       "airline": "華信航空",
@@ -98,13 +98,13 @@ window.ATC_MISSION = {
       "returnRoute": "往 嘉義 (CYI)",
       "returnDestZh": "嘉義",
       "returnDestEn": "Chiayi",
-      "callZh": "高雄近場，自台中起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，AE208。",
-      "callEn": "Kaohsiung Approach, AE208 from Taichung on CUBON 1C arrival, 7500 feet, Information Alpha, request approach.",
+      "callZh": "高雄近場，自台中起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，AE1285。",
+      "callEn": "Kaohsiung Approach, AE1285 from Taichung on CUBON 1C arrival, 7500 feet, Information Alpha, request approach.",
       "approachAltitude": 5000,
       "variant": "standard"
     },
     {
-      "id": "FE308",
+      "id": "FE3081",
       "model": "MD-82",
       "livery": "fat",
       "airline": "遠東航空",
@@ -121,8 +121,8 @@ window.ATC_MISSION = {
       "returnRoute": "往 台北松山 (TSA)",
       "returnDestZh": "台北松山",
       "returnDestEn": "Songshan",
-      "callZh": "高雄近場，自台北松山起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，FE308。",
-      "callEn": "Kaohsiung Approach, FE308 from Songshan on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.",
+      "callZh": "高雄近場，自台北松山起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，FE3081。",
+      "callEn": "Kaohsiung Approach, FE3081 from Songshan on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.",
       "approachAltitude": 5000,
       "variant": "standard"
     }
