@@ -316,6 +316,7 @@ function restartSession(){
  get('pause')?.classList.remove('paused');
  renderPortraitRadioDrawer();
  globalThis.AirportAudio?.reset();
+ if(game?.freeMode){location.reload();return;}
  game=new AirportSession();
  game.setLang(atcLang);
  if(game.events[0]?.who==='ATIS')game.events[0].text=game.lastAtisText;
@@ -493,6 +494,7 @@ function initConsole(){
  get('start-shift')?.addEventListener('click',()=>{get('briefing-modal')?.classList.remove('show');game.paused=false;previous=null;globalThis.AirportAudio?.unlock();if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('start');else ping(660,.07);render()});
  get('res-again')?.addEventListener('click',restartSession);
  get('weather')?.addEventListener('change',e=>{game.setWeather(e.target.value);render()});
+ get('ultra-rain')?.addEventListener('change',e=>{game.rain=Number(e.target.value)||0;game.atisKey='';game.updateAtis();render()});
  get('atis-btn')?.addEventListener('click',()=>{
   if(!game.lastAtisText)return;
   showAtisBar(game.lastAtisText,Math.max(3,game.lastAtisText.length*.09));
@@ -692,8 +694,8 @@ function updateRadarTip(){
    (p.phase==='air'&&p.owner==='APP')||(p.phase==='vacated'&&p.owner==='GND'));
  }
  function stripSchedule(p,isDep){
-  if(isDep)return p.actualTime!=null?'起飛時間：'+simClock(p.actualTime):'預計起飛：'+simClock(p.sched??0);
-  return p.actualTime!=null?'抵達時間：'+simClock(p.actualTime):'預計抵達：'+simClock(p.sched??0);
+  if(isDep)return p.actualTime!=null?'起飛時間：'+wallClock(p.actualTime):'預計起飛：'+wallClock(p.sched??0);
+  return p.actualTime!=null?'抵達時間：'+wallClock(p.actualTime):'預計抵達：'+wallClock(p.sched??0);
  }
  const iataToIcao={TSA:'RCSS',KHH:'RCKH',RMQ:'RCMQ',CYI:'RCKU',TNN:'RCNN',TPE:'RCTP',KNH:'RCBS',MZG:'RCQC',HUN:'RCYU',TTT:'RCFN'};
  function stripRouteParts(p,isDep){
@@ -758,8 +760,14 @@ function updateRadarTip(){
   let visDep=0,visArr=0,beforeTops=null;
   const enteringStrips=[];
   game.planes.forEach((p,i)=>{
-   const b=get('strip-'+i);
-   if(!b)return;
+   let b=get('strip-'+i);
+   if(!b){
+    b=document.createElement('button');b.id='strip-'+i;b.onclick=()=>{
+     if(portraitSceneLayout.matches){portraitStripRevealKey=null;syncPortraitRadarToFlight(p);}
+     select(i);
+    };
+    (get(isDepFlight(p)?'roster-dep':'roster-arr')||get('roster'))?.append(b);
+   }
    if(p.spawnAt&&p.spawnAt>game.time){b.style.display='none';return;}
    const isDep=isDepFlight(p);
    const targetList=get(isDep?'roster-dep':'roster-arr');
@@ -806,7 +814,7 @@ function updateRadarTip(){
    const fixText=isDep
     ?(p.phase==='gate'?'待放行':(p.holdName?(p.rwy||'06')+'/'+p.holdName:(p.rwy?'RWY '+p.rwy:'CUBON 1A')))
     :(p.phase==='holding'?(p.holdFix||'SPICA'):p.phase==='approach'?(p.visualApproach?'VIS '+(p.rwy||'06'):(p.rwy==='24'?'ILS 24':'ILS 06')):p.exitName&&['roll','exit','vacated','parking','parked'].includes(p.phase)?(p.rwy||'06')+'/'+p.exitName:'CUBON 1C');
-   const fixTimeText=`${p.actualTime!==null?(isDep?'ATD':'ATA'):(isDep?'ETD':'ETA')} ${simClock(p.actualTime!==null?p.actualTime:(p.sched??0))}`;
+   const fixTimeText=`${p.actualTime!==null?(isDep?'ATD':'ATA'):(isDep?'ETD':'ETA')} ${wallClock(p.actualTime!==null?p.actualTime:(p.sched??0))}`;
    const alert=isUrgent(p);
    const bar=stripProgress(p);
    const ready=!tx&&!game.isChannelBusy(destinationFor(p),p)&&game.actions(p,destinationFor(p)).some(([key])=>requiredFlightActions.has(key));
@@ -846,14 +854,16 @@ function updateRadarTip(){
    if(delay)setTimeout(()=>playStripSlideSound('in'),delay);
    else playStripSlideSound('in');
   }
-  const inbound=game.planes.find(p=>p.phase==='approach')||game.planes[1], eta=inbound.phase==='approach'?Math.ceil(game.eta(inbound)):null;
+  const inbound=game.planes.find(p=>p.phase==='approach')||game.planes[1]||game.planes[0], eta=inbound?.phase==='approach'?Math.ceil(game.eta(inbound)):null;
   get('clock').textContent=wallClock(game.time);
+  if(get('weather')&&get('weather').value!==game.weather)get('weather').value=game.weather;
+  if(get('ultra-rain')&&Number(get('ultra-rain').value)!==(game.rain||0))get('ultra-rain').value=String(game.rain||0);
   const wind=game.wind||{dir:60,spd:12};
   if(get('wind-text'))get('wind-text').textContent=String(wind.dir).padStart(3,'0')+'° '+wind.spd+'KT';
   const rwyOk=hdg=>Math.cos((wind.dir-hdg)*Math.PI/180)*wind.spd>=-5;
   const r06=get('rwy-06'),r24=get('rwy-24');
-  if(r06)r06.className='status'+(rwyOk(63)?(game.runway?' rwy-busy':inbound.land?' rwy-app':' rwy-open'):'');
-  if(r24)r24.className='status'+(rwyOk(243)?(game.runway?' rwy-busy':inbound.land?' rwy-app':' rwy-open'):'');
+  if(r06)r06.className='status'+(rwyOk(63)?(game.runway?' rwy-busy':inbound?.land?' rwy-app':' rwy-open'):'');
+  if(r24)r24.className='status'+(rwyOk(243)?(game.runway?' rwy-busy':inbound?.land?' rwy-app':' rwy-open'):'');
   if(get('score-val'))get('score-val').textContent=game.score;
   const banner=get('alert-banner');
   if(banner){
@@ -885,7 +895,7 @@ function updateRadarTip(){
    if(get('res-rank'))get('res-rank').textContent=rank;
    if(get('res-comment'))get('res-comment').textContent=comments[rank];
    if(get('res-score'))get('res-score').textContent=game.score+' pts';
-   if(get('res-time'))get('res-time').textContent=simClock(game.time);
+   if(get('res-time'))get('res-time').textContent=simClock(game.time*(typeof GAME_CLOCK_SCALE==='number'?GAME_CLOCK_SCALE:4));
    if(get('res-misses'))get('res-misses').textContent=game.misses+' 次';
    get('result-modal')?.classList.add('show');
   }
@@ -1008,7 +1018,7 @@ function updateRadarTip(){
   const fixText=dep
    ?(f.phase==='gate'?'待放行':(f.holdName?(f.rwy||'06')+'/'+f.holdName:(f.rwy?'RWY '+f.rwy:'CUBON 1A')))
    :(f.phase==='holding'?(f.holdFix||'SPICA'):f.phase==='approach'?(f.visualApproach?'VIS '+(f.rwy||'06'):(f.rwy==='24'?'ILS 24':'ILS 06')):f.exitName&&['roll','exit','vacated','parking','parked'].includes(f.phase)?(f.rwy||'06')+'/'+f.exitName:'CUBON 1C');
-  const fixTimeText=`${f.actualTime!==null?(dep?'ATD':'ATA'):(dep?'ETD':'ETA')} ${simClock(f.actualTime!==null?f.actualTime:(f.sched??0))}`;
+  const fixTimeText=`${f.actualTime!==null?(dep?'ATD':'ATA'):(dep?'ETD':'ETA')} ${wallClock(f.actualTime!==null?f.actualTime:(f.sched??0))}`;
   const signature=[f.id,dep,shortModel,route.city,route.code,fixText,fixTimeText,phase,seatText,f.owner,tx].join('|');
   if(selected.dataset.signature!==signature){
    selected.dataset.signature=signature;

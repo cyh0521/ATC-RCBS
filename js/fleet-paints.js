@@ -9,9 +9,9 @@ const models={
     },
     {
       "id": "mandarin-ci",
-      "airlineId": "china-airlines",
-      "airline": "中華航空",
-      "name": "參考塗裝"
+      "airlineId": "mandarin",
+      "airline": "華信航空",
+      "name": "華航塗裝"
     }
   ],
   "A321-200": [

@@ -54,7 +54,13 @@ for(const dialog of [missions,tutorial]){
 }
 document.getElementById('choose-mission').onclick=()=>openPage(missions);
 document.getElementById('close-missions').onclick=()=>closePage(missions);
-document.getElementById('show-tutorial').onclick=()=>openPage(tutorial);
+const freeBtn=document.getElementById('free-mode');
+if(freeBtn)freeBtn.onclick=()=>{
+ const q=document.getElementById('scene-mode')?.value||'auto';
+ location.href='scene-v2.html?mission=free&quality='+encodeURIComponent(q);
+};
+const tutBtn=document.getElementById('show-tutorial');
+if(tutBtn)tutBtn.onclick=()=>openPage(tutorial);
 document.getElementById('close-tutorial').onclick=()=>closePage(tutorial);
 document.getElementById('tutorial-missions').onclick=()=>closePage(tutorial,missions);
 })();

@@ -2,8 +2,8 @@
 (() => {
  const el=id=>document.getElementById(id);
  const canvas=el('scene'), views=el('views'), query=new URLSearchParams(location.search);
- const names={eva:'長榮航空',uni:'立榮航空',mandarin:'華信航空', 'mandarin-ci':'中華航空（第二組參考塗裝）',fat:'遠東航空'};
- const paintName=f=>f.livery==='white'?'全白基礎版':f.model==='B737-800'?(f.livery==='mandarin'?'第一組 · 華信航空':'第二組 · 華航參考塗裝'):(FleetPaints.get(f.model,f.livery)?.airline||names[f.livery]);
+ const names={eva:'長榮航空',uni:'立榮航空',mandarin:'華信航空', 'mandarin-ci':'華信航空（華航塗裝）',fat:'遠東航空'};
+ const paintName=f=>f.livery==='white'?'全白基礎版':f.model==='B737-800'?(f.livery==='mandarin'?'華信航空 · 標準塗裝':'華信航空 · 華航塗裝'):(FleetPaints.get(f.model,f.livery)?.airline||names[f.livery]);
  const modelName=(name,version)=>name==='ATR 72-600'?name+(version==='legacy'?' 原版':' v2'):name;
  const presets={'斜前':[.82,.28],'正面':[Math.PI/2,0],'側面':[0,0],'俯視':[0,Math.PI/2],'機腹':[0,-Math.PI/2],'斜下':[1.15,-.3]};
  let selectionVersion=0, draw=null;
@@ -28,7 +28,7 @@
   if(!draw){draw=createAirportRenderer(canvas);if(!draw){el('error').hidden=false;return;}}
   aircraft=null;el('name').textContent=modelName(f.model,f.variant);el('airline').textContent=paint.value==='clay'?'素模':f.livery==='white'?'全白基礎版':names[f.livery];
   el('load-status').textContent='正在載入 '+modelName(f.model,f.variant)+'…';canvas.setAttribute('aria-busy','true');
-  try{await FleetLoader.ensure(f);if(version!==selectionVersion)return;aircraft=f;el('load-status').textContent='';canvas.setAttribute('aria-busy','false');}
+  try{await FleetLoader.ensure(f);if(version!==selectionVersion)return;if(f.tailArtwork)base.tailArtwork=f.tailArtwork;aircraft=f;el('load-status').textContent='';canvas.setAttribute('aria-busy','false');}
   catch(error){if(version!==selectionVersion)return;el('load-status').textContent=error.message+'；請重新選擇重試。';canvas.setAttribute('aria-busy','false');}
  }
  function selectModel(){

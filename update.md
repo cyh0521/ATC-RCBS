@@ -1,5 +1,36 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
-更新於 2026-12-25
+更新於 2026-12-26
+
+## 2026-12-26 上午：4x 遊戲時鐘、返航班號規則、任務 02、天氣重飛與自由模式
+
+本節記錄 `2026-12-26` 上午於 `js/airport-site.js`、`js/airport-session.js`、`js/airport-console.js`、`js/airport-3d.js`、`js/mission-loader.js`、`js/mission-editor.js`、`js/mission-catalog.js`、`js/start-screen.js`、`missions/introductory.js`、`missions/dusk-rush.js`、`MISSION_RULES.md`、`index.html`、`scene-v2.html` 與 `mission-editor.html` 的更新（已以 PowerShell 驗證 `missions/dusk-rush.js` JSON 格式與班號唯一性，本機未安裝 `node`，尚未執行瀏覽器實機驗收）。
+
+- **4x 遊戲時鐘與任務時間統一（`js/airport-site.js`、`js/airport-session.js`、`js/airport-console.js`、`js/mission-editor.js`、`missions/introductory.js`）**：
+  - 新增 `GAME_CLOCK_SCALE = 4`（遊戲 1 分鐘 ＝ 實際 15 秒）；`kinmenMinutes()` 同步支援自訂起始時間 `ATC_MISSION.startMinutes`，預設上午起始仍維持 `09:20`（`560` 分）。
+  - 任務檔與編輯器的 `enterAt`、`callAt`、`sched`、`events[].at` 與 `turnaroundSec` 全面改採遊戲時鐘秒數，載入任務時由 `toSimSec()` 除以 `4` 換算為底層模擬秒數，無線電通話與地面動畫節奏維持 1x 自然流速。
+  - 航班條與手機選取卡片之 `ETD / ETA / ATD / ATA` 統一改用 `wallClock(...)` 顯示當地時間，班後「執勤用時」改為遊戲經過時間；同步將 `missions/introductory.js` 改寫為 4x 遊戲時鐘時間軸。
+- **6 分鐘整備離場與原地返航班號自動加 1（`js/airport-session.js`）**：
+  - 進場班機停妥後預設整備時間改為 `defaultTurnaroundGameSec = 360`（遊戲時間 6 分鐘 ＝ 實際 90 秒）。
+  - 新增 `extractRouteCode()`（支援 ICAO 4 碼如 `RCSS`／`RCKH`／`RCMQ`／`RCKU`／`RCNN`／`RCQC` 並向下相容 3 碼）、`isSameReturnPlace()` 與 `incrementFlightId()`：返程目的地與原起飛地相同時自動將班號尾碼 `+1`（如 `AE1208` → `AE1209`），同時保留 `f.originalId` 供任務事件對應。
+- **強側風、濕滑跑道與濃霧重飛機制（`js/airport-session.js`、`js/airport-console.js`）**：
+  - 短五邊（≤ `250 ft`）依跑道側風分量判定重飛風險：乾跑道門檻 ATR `15 kt`／噴射機 `18 kt`（降雨或雨後濕滑跑道各降 `2 kt`），機率由 `8%` 起隨側風每 `1 kt` 增 `3.5%`（上限 `45%`）；濃霧（`fog`）天候亦有 `28%` 機率未見跑道重飛；同機再次進場機率減半，且天氣重飛不扣分、不計為玩家失誤。
+  - `game.rain` 與介面 `#ultra-rain` 雙向同步並寫入 ATIS；降雨或濕滑跑道時落地滾行時間延長 `35%`。
+- **任務 02「黃昏尖峰・西南氣流」（`missions/dusk-rush.js`、`js/mission-catalog.js`）**：
+  - 新增 20–25 實際分鐘（80–100 遊戲分鐘）標準長任務，起始 `17:33`、西南風 `230° / 13 kt`（RWY 24），涵蓋立榮（`B7`）、華信（`AE`）、遠東（`FE`）全機型共 10 架航班（15 次起降）與中段陣風增強事件（`250° / 19 kt`），並註冊至 `js/mission-catalog.js`。
+- **自由模式「無盡值班」（`index.html`、`js/start-screen.js`、`js/mission-loader.js`、`js/airport-session.js`、`js/airport-3d.js`、`js/airport-console.js`）**：
+  - 首頁次按鈕由「遊戲教學」改為「**自由模式**（`ENDLESS SHIFT ∞`）」，點擊進入 `scene-v2.html?mission=free`。
+  - 開局隨機產生 `07:00–20:30` 起始時間與對應初始天候；運作期間無結束時間限制，隨 4x 時鐘自然推進日夜與天候／降雨／風場變化，並依日尖峰／夜離峰曲線動態生成 ICAO 4 碼航線進場班機（支援 `ensureFlightEntry()` 動態建立 3D 機體與動態航班條，內建 6 機位防死鎖、整備時間微幅浮動、偶發 5 遊戲分鐘跑道巡檢／驅鳥與 `MEDEVAC` 醫療後送優先航班）。
+- **任務編輯規範文件與快取版本（`MISSION_RULES.md`、`scene-v2.html`、`mission-editor.html`）**：
+  - 建立 `MISSION_RULES.md`，完整記錄 4x 時鐘規則、6 分鐘整備、原地返航 `+1`、航空公司代碼（`B7`／`AE`／`FE`）與建議班號區間、ICAO 4 碼航點對照表、6 機位尺寸配置、20–25 分鐘標準任務準則與自由模式規則。
+  - 更新快取參數：`scene-v2.html`（`mission-loader.js?v=free-mode2`、`airport-site.js?v=free-mode1`、`airport-session.js?v=free-mode2`、`airport-console.js?v=free-mode2`、`airport-3d.js?v=free-mode1`）、`index.html`（`start-screen.js?v=free-mode1`）與 `mission-editor.html`（`mission-editor.js?v=clock4x-1`）。
+
+## 2026-12-26：滑行煞停平滑、EFSTS 深色介面統一與入門任務編組更新
+
+本節記錄 `2026-12-26` 凌晨於 `js/airport-session.js`、`js/airport-console.js`、`missions/introductory.js`、`scene-v2.html`、`index.html` 與各 CSS 樣式檔的更新（本次僅整理文件，未重跑自動化測試或瀏覽器驗收）。
+
+- **原地等待與繼續滑行加減速平滑（`js/airport-session.js`）**：`holdGround` 與 `resumeGround` 新增 `f.holdFactor`（`0..1`）與 `moveScale` 比例縮放；下達「原地等待」後於 `2.6` 模擬秒內平順煞停至 `0`，下達「繼續滑行」後於 `2.0` 模擬秒內平順加速回 `1`，消除滑行中急停／急衝現象（`scene-v2.html` 更新為 `airport-session.js?v=hold-brake2`）。
+- **EFSTS 深色主題介面統一（`index.html`、`scene-v2.html`、`css/*`、`js/airport-console.js`）**：統一任務選單（`css/mission-menu.css?v=efsts-dark2`）、畫質視窗（`css/quality.css?v=efsts-dark1`）、場景彈窗（`css/scene-modals.css?v=efsts-dark1`）、手機介面（`css/scene-mobile.css?v=efsts-dark23`）與控制台腳本（`js/airport-console.js?v=efsts-dark21`）之 EFSTS 深色風格與快取版本。
+- **入門任務編組更新（`missions/introductory.js`）**：入門關卡（`introductory`）五架航機更新為離場 `AE1262`（B737-800 中華航空 `mandarin-ci`，往 TSA）、進場 `B78911`（A321-200 立榮航空 `eva`，自 KHH）、離場 `B78806`（ATR 72-600 立榮航空 `uni`，往 TSA）、進場 `AE1285`（ATR 72-600 華信航空 `mandarin`，自 RMQ）與進場 `FE3081`（MD-82 遠東航空 `fat`，自 TSA）。
 
 ## 2026-12-25 午後：導演視角（視角 6）、跑道端追蹤與後推拖車連動
 

@@ -128,9 +128,12 @@ function runwayTurn(rwy){
 
 
 // Local scenario clock, shared by the instruments and the sun.
-function kinmenMinutes(seconds,weather){
- const start=weather==='dusk'?1053:weather==='night'?1260:560;
- return start+seconds/60;
+// 1 simulation second = 4 game-clock seconds (1 game minute = 15 real seconds at 1x).
+const GAME_CLOCK_SCALE=4;
+function kinmenMinutes(seconds,weather,startMin){
+ const custom=typeof startMin==='number'?startMin:(typeof globalThis.ATC_MISSION?.startMinutes==='number'?globalThis.ATC_MISSION.startMinutes:null);
+ const start=custom!==null?custom:(weather==='dusk'?1053:weather==='night'?1260:560);
+ return start+(seconds*GAME_CLOCK_SCALE)/60;
 }
 // Estimated sign legends, looking from taxiway N towards the runway.
 const runwaySigns=[['D',780,'24-06'],['C',1027,'24-06'],['B',1278,'24-06'],['A',1623,'24']];

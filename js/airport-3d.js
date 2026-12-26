@@ -446,6 +446,7 @@ function render(){
  game.planes.forEach((f,i)=>{
   if(startupDiagnostics?.disabled('aircraft'))return;
   if((f.spawnAt&&f.spawnAt>game.time)||Math.hypot(f.position[0]-836,f.position[1]-471)>75000)return;
+  ensureFlightEntry(f,i);
   ensureAirframe(flights[i]);
   const [x,baseY,z]=worldPoint(f.position);
   // Pitch and residual bank during touchdown can lower one main wheel.
@@ -552,7 +553,8 @@ function render(){
 
 
   const [wx,wy,wz]=worldPoint(f.position),ca=Math.cos(f.heading),sa=Math.sin(f.heading),cp2=Math.cos(f.pitch||0),sp2=Math.sin(f.pitch||0),cb=Math.cos(f.bank||0),sb=Math.sin(f.bank||0);
-  const af=flights[i],halfSpan=af.span*.5,halfLen=af.length*.45;
+  const af=flights[i];if(!af)continue;
+  const halfSpan=af.span*.5,halfLen=af.length*.45;
   const pt=(lx,ly,lz)=>{const ry=ly*cb-lz*sb,rz=ly*sb+lz*cb,px=lx*cp2-ry*sp2,py=lx*sp2+ry*cp2;return project([wx+px*ca-rz*sa,wy+py,wz+px*sa+rz*ca])};
   if(!af._beaconPos){
    let best=null;
@@ -850,8 +852,16 @@ if(radarCanvas)radarCanvas.onpointerup=e=>{const r=radarCanvas.getBoundingClient
 window.addEventListener('resize',()=>{drawRadar();render()});
 window.addEventListener('rcbsorientationchange',()=>{previous=null;cameraDirty=true;render()});
 let cameraDirty=false;
+function ensureFlightEntry(f,i){
+ if(!flights[i]&&typeof availableFleet!=='undefined'){
+  const selected=typeof FleetVariants!=='undefined'?FleetVariants.normalizeFlight(f):f;
+  const base=availableFleet.find(t=>t.model===selected.model&&t.livery===selected.livery)||availableFleet.find(t=>t.model===selected.model)||availableFleet[0];
+  if(base)flights[i]={...base,id:selected.id,variant:selected.variant};
+ }
+ return flights[i];
+}
 function ensureAirframe(flight){
- if(startupDiagnostics?.disabled('aircraft'))return;
+ if(!flight||startupDiagnostics?.disabled('aircraft'))return;
  if(!flight.mesh){
   const phase='airframe:'+flight.id+':'+flight.model;
   startupDiagnostics?.record(phase);
