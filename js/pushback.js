@@ -107,7 +107,7 @@ function createPushbackFleet(scene) {
  const vehicles = new Map();
  const column=new THREE.Vector3(Math.sin(.48),0,Math.cos(.48));
  const unit = 1/7.2;
- const mesh = groundCrewMeshes(tugModel);
+ let mesh = null;
  function place(truck,flight,time,inView) {
   const job = flight.tug;
   const released = job.release !== undefined;
@@ -195,6 +195,10 @@ function createPushbackFleet(scene) {
   bar.matrixWorldNeedsUpdate=true;
  }
  return (items,time,inView)=>{
+  if (!mesh) {
+   if (typeof tugModel === 'undefined') return;
+   mesh = groundCrewMeshes(tugModel);
+  }
   const active=new Set();
   for (const {flight} of items) {
    if (!flight?.tug) continue;

@@ -323,7 +323,7 @@ function viewPose(mode,w,h,followZoom){
   const towerEye=previewTowerEye();
   const dx=px-towerEye.x,dz=pz-towerEye.z;
   const yaw=camera.manualOrbit?camera.yaw:(Math.hypot(dx,dz)>.5?Math.atan2(dx,dz):camera.yaw);
-  const zoom=followZoom??(portraitSceneLayout.matches?(FleetVariants.size(subject.model,game.mission?.modelSettings)==='small'?36:30):22);
+  const zoom=followZoom??(portraitSceneLayout.matches?(FleetVariants.size(subject.model,game.mission?.modelSettings)==='small'?36:30):(FleetVariants.size(subject.model,game.mission?.modelSettings)==='small'?22:15));
   const offset=shiftPx/Math.max(1,baseScale*zoom);
   const pitch=.22;
   // Aim at the airframe center and compensate for the projection's 52% baseline.
@@ -860,25 +860,52 @@ function ensureFlightEntry(f,i){
  }
  return flights[i];
 }
+const airframeTemplateCache=new Map();
+function airframeTemplateKey(flight){
+ return [flight.model||'',flight.livery||'',flight.variant||'',flight.color||''].join('|');
+}
 function ensureAirframe(flight){
  if(!flight||startupDiagnostics?.disabled('aircraft'))return;
  if(!flight.mesh){
-  const phase='airframe:'+flight.id+':'+flight.model;
-  startupDiagnostics?.record(phase);
-  flight.mesh=aircraft(flight);
-  startupDiagnostics?.record(phase,'end');
+  const key=airframeTemplateKey(flight);
+  let tpl=airframeTemplateCache.get(key);
+  if(!tpl){
+   const phase='airframe:'+flight.id+':'+flight.model;
+   startupDiagnostics?.record(phase);
+   const built={...flight};
+   built.mesh=aircraft(built);
+   airframeTemplateCache.set(key,built);
+   tpl=built;
+   startupDiagnostics?.record(phase,'end');
+  }
+  for(const k of Object.keys(tpl)){
+   if(k==='id'||k==='callsign')continue;
+   if(flight[k]===undefined||k==='mesh'||k==='cleanMesh'||k==='stowedExterior'||k==='gears'||k==='rotors'||k==='surfaces'||k==='tailArtwork'||k==='length'||k==='maxFlapAngle'||k==='tailLamp')flight[k]=tpl[k];
+  }
  }
 }
 function warmAirframes(queue){
- // Phone browsers retain less memory per tab. Build future aircraft when they spawn.
- if(/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent))return;
  if(!queue.length)return;
+ const isPhone=/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent);
+ const seen=new Set(airframeTemplateCache.keys());
+ const unique=[];
+ for(const f of queue){
+  if(!f)continue;
+  const key=airframeTemplateKey(f);
+  if(seen.has(key))continue;
+  seen.add(key);
+  unique.push(f);
+ }
+ if(!unique.length)return;
  const prepare=()=>{
-  ensureAirframe(queue.shift());
-  warmAirframes(queue);
+  const next=unique.shift();
+  if(next)ensureAirframe(next);
+  if(!unique.length)return;
+  if(!isPhone&&window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:1500});
+  else setTimeout(prepare,isPhone?650:150);
  };
- if(window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:1500});
- else setTimeout(prepare,100);
+ if(!isPhone&&window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:1500});
+ else setTimeout(prepare,isPhone?650:150);
 }
 let sceneReady=false;
 async function startAirportScene(){
@@ -931,6 +958,10 @@ function finishLoading(){
   if(ldScreen)ldScreen.classList.add('done');
   setTimeout(()=>{
    ldScreen?.remove();
+   for(const src of ['js/marshaller-model.js?v=rig1','js/tug-model.js?v=rig1']){
+    if(document.querySelector(`script[src="${src}"]`))continue;
+    const s=document.createElement('script');s.async=true;s.src=src;document.body.append(s);
+   }
    warmAirframes(pending);
   },380);
  },80);

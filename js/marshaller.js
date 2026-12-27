@@ -24,7 +24,7 @@ function buildGroundMarshaller(scene,mesh,signal,scale) {
 }
 
 function createMarshallers(scene) {
- const mesh = groundCrewMeshes(marshallerModel);
+ let mesh = null;
  const guides = new Map();
  const signal = new THREE.MeshStandardMaterial({color:0xff4512,emissive:0xff2600,emissiveIntensity:.78});
  function pose(flight,time) {
@@ -47,6 +47,10 @@ function createMarshallers(scene) {
    forearm+stretch*(horizontal-(horizontal-.15)*raise-forearm),.8*THREE.MathUtils.smoothstep(t,.86,1)];
  }
  return (items,time,darkness=0,inView)=>{
+  if (!mesh) {
+   if (typeof marshallerModel === 'undefined') return;
+   mesh = groundCrewMeshes(marshallerModel);
+  }
   signal.emissiveIntensity=.58+darkness*1.6;
   const active = new Set();
   for (const {flight:f} of items) {
@@ -61,7 +65,9 @@ function createMarshallers(scene) {
    const axle = landingGearSpecs[f.model].nose.axle[0];
    const {facade,crossing,metresToMap}=KINMEN_TERMINAL_LAYOUT;
    const apronLine=siteZ(facade+crossing*metresToMap);
-   const guideZ=Math.min(apronLine-.9*siteScale/metresToMap,siteZ(z)-axle-1.1);
+   const clearance=z<=308?1.9:1.1;
+   const minZ=z<=308?siteZ(facade+3.5):-Infinity;
+   const guideZ=Math.max(minZ,Math.min(apronLine-.9*siteScale/metresToMap,siteZ(z)-axle-clearance));
    person.position.set(siteX(x),tyreContactHeight,guideZ);
    const lateral=siteX(f.position[0])-person.position.x;
    const distance=siteZ(f.position[1])-person.position.z;

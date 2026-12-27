@@ -170,7 +170,7 @@ function sandyHoldLegs(f,altFt=3000,startAltFt=altFt){
   [A,'hold']
  ]);
 }
-const phaseNames={gate:'機坪準備',cleared:'已獲放行',pushback:'後推中',ready:'請求滑行',taxi:'滑往 D',hold:'D 外等待',backtrack:'06 回滑',turn:'迴轉中',lined:'已對正 06',takeoff:'起飛滑跑',air:'離場爬升',departed:'離場完成',arrival:'CUBON 1C 到場',holding:'等待進場指示',approach:'ILS 06 進場',roll:'落地滑跑',exit:'脫離跑道',vacated:'已脫離跑道',parking:'滑往機位',parked:'已停妥',missed:'重飛爬升'};
+const phaseNames={gate:'機坪準備',cleared:'已放行',pushback:'後推中',ready:'請求滑行',taxi:'滑往 D',hold:'D 外等待',backtrack:'06 回滑',turn:'迴轉中',lined:'已對正 06',takeoff:'起飛滑跑',air:'離場爬升',departed:'離場完成',arrival:'CUBON 1C 到場',holding:'等待進場指示',approach:'ILS 06 進場',roll:'落地滑跑',exit:'脫離跑道',vacated:'已脫離跑道',parking:'滑往機位',parked:'已停妥',missed:'重飛爬升'};
 // During towing the nose trails the reference point. Intersect the axle
 // radius with the painted line behind it, first on the straight, then the bend.
 function towAngles(f,p,leg){

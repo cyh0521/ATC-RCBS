@@ -10,7 +10,7 @@
   get('tests').replaceChildren();
   for(const [label,options] of tests){
    const link=document.createElement('a');
-   link.href='scene-v2.html?'+new URLSearchParams({mission:'introductory',quality:get('quality').value,diagnostics:'1',...options});
+   link.href='scene.html?'+new URLSearchParams({mission:'introductory',quality:get('quality').value,diagnostics:'1',...options});
    link.textContent=label;get('tests').append(link);
   }
  }

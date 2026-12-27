@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const requested=new URLSearchParams(location.search).get('mission');
-if(requested){location.replace('scene-v2.html'+location.search+location.hash);return;}
+if(requested){location.replace('scene.html'+location.search+location.hash);return;}
 const dialog=document.getElementById('mission-dialog');
 // Integration point for the future opening screen; closing preserves the selected page.
 window.ATCMenuDialog=Object.freeze({
@@ -32,7 +32,7 @@ const mode=document.getElementById('scene-mode');
 function missionLink(id){
  const params=new URLSearchParams({mission:id});
  params.set('quality',mode.value||'auto');
- return 'scene-v2.html?'+params;
+ return 'scene.html?'+params;
 }
 mode.addEventListener('change',()=>{
  for(const link of document.querySelectorAll('a.mission-launch')){

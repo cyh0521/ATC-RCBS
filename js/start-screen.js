@@ -57,7 +57,7 @@ document.getElementById('close-missions').onclick=()=>closePage(missions);
 const freeBtn=document.getElementById('free-mode');
 if(freeBtn)freeBtn.onclick=()=>{
  const q=document.getElementById('scene-mode')?.value||'auto';
- location.href='scene-v2.html?mission=free&quality='+encodeURIComponent(q);
+ location.href='scene.html?mission=free&quality='+encodeURIComponent(q);
 };
 const tutBtn=document.getElementById('show-tutorial');
 if(tutBtn)tutBtn.onclick=()=>openPage(tutorial);

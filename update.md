@@ -1,5 +1,27 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
-更新於 2026-12-26
+更新於 2026-12-28
+
+## 2026-12-28 凌晨：卡頓修復、載入加速、入口整併與手機直式 EFSTS 調整
+
+本節記錄 `2026-12-28` 凌晨於 `scene.html`、`index.html`、`mission-editor.html`、`diagnostics.html`、`css/scene-mobile.css`、`js/scene-bootstrap.js`、`js/quality.js`、`js/airport-lighting.js`、`js/airport-3d.js`、`js/airport-session.js`、`js/airport-console.js`、`js/pushback.js`、`js/marshaller.js`、`js/mission-menu.js`、`js/start-screen.js`、`js/mission-editor.js` 與 `js/diagnostics-page.js` 的更新（已以無頭 Microsoft Edge 完成修改 JS 檔之 V8 語法檢查與 `scene.html?mission=introductory` 載入預載檢查，皆無執行期錯誤；實際 3D 渲染、夜間尾翼光影與手機直式實機手感待人工確認）。
+
+- **運行停頓／凍結修復（`js/airport-lighting.js`、`js/airport-3d.js`、`js/quality.js`）**：
+  - **固定夜間尾翼燈光池**：於 `airport-lighting.js` 建立常駐 4 盞關閉陰影的 `THREE.SpotLight`（`tailLightPool`），每影格動態配給距離鏡頭最近的 2 架可視班機（未使用槽位僅 `intensity = 0`），取代每架班機各自掛載／移除聚光燈，徹底消除黃昏／夜間班機進出時觸發 Three.js 全場景著色器重編譯的長時間停頓。
+  - **機體幾何與模板共用**：於 `airport-3d.js` 新增 `airframeTemplateCache`（同 `model|livery|variant|color` 共用機體資料，並將 `warmAirframes` 改為依唯一模板溫和分幀預熱，手機端同步適用）；於 `airport-lighting.js` 新增靜態 `BufferGeometry` 快取（`staticGeoCache`，排除起落架蓋板與艙門等動態變形頂點），並將 `meshCache` 改為依各班機 `definition` 獨立保存 `THREE.Group` 實例。
+  - **穩定自動畫質調節**：於 `quality.js` 將掉幀降階門檻由 `3` 秒放寬至 `6` 秒，並避免自動升降階於遊戲進行中翻轉 `shadow` 的開關狀態（`0 ↔ >0`），防止連鎖重編譯著色器。
+- **任務載入加速（`js/scene-bootstrap.js`、`js/pushback.js`、`js/marshaller.js`、`js/airport-lighting.js`、`js/airport-3d.js`、`scene.html`）**：
+  - `scene-bootstrap.js` 啟動時批次注入 `<link rel="preload">` 平行預載全部 35 支開局腳本與主衛星底圖（`region-sat-outer`、`kinmen-sat-hd`，自動對應 `-compact`），並將每支腳本後強制 `setTimeout(16)` 改為累積滿 `14ms` 才讓出主執行緒；`draw.prepare()` 同步改為 `12ms` 時間預算分幀。
+  - 將 `js/tug-model.js`（3.0 MB）與 `js/marshaller-model.js`（0.87 MB）移出開局必載清單，改於 `finishLoading()` 進入畫面後以 `<script async>` 背景延遲載入，並於 `pushback.js` 與 `marshaller.js` 補上安全延遲初始化。
+- **主場景入口整併為 `scene.html`**：
+  - 移除原本的轉址頁 `scene.html`，將 `scene-v2.html` 重新命名為 `scene.html`，並同步更新 `mission-menu.js`、`start-screen.js`、`mission-editor.js`、`diagnostics-page.js` 與各入口頁快取版本（全專案 `.html`／`.js` 已無殘留 `scene-v2.html` 引用）。
+- **狀態文字、機坪指揮員與大型機視角微調（`js/airport-session.js`、`js/airport-console.js`、`js/marshaller.js`、`js/airport-3d.js`）**：
+  - `phaseNames.cleared` 由「已獲放行」改為「已放行」，手機直式管制條狀態欄同步電腦版 `phaseText`（含 `由 X 脫離`、`SPICA 4000'`／`SANDY 3000'`）。
+  - 1、2 號機坪（`z <= 308`）指揮員鼻輪間距由 `1.1` 拉大至 `1.9` 並以 `siteZ(facade + 3.5)` 限位，站位更靠航站、避免貼近機鼻最終停妥位置。
+  - 電腦版第一視角（`mode === 1`）依機型大小調整預設 `zoom`：小型機維持 `22`，非小型機拉遠至 `15`，避免近距跟拍時裁切 B737-800 尾翼。
+- **手機直式 EFSTS 版面與標籤配色（`css/scene-mobile.css`、`scene.html`）**：
+  - 透過 flex `order` 將直式下方控制台調整為：**管制條（`order: 1`）→ 航班標籤（`order: 2`）→ 指令按鈕（`order: 3`）**。
+  - 航班標籤改為未選取時深底搭配離／進場同色系外框（DEP 青綠、ARR 琥珀黃），選取時（`aria-pressed=true`）改為同色系塗滿搭配高對比深色字體與狀態提示圖示。
+  - 快取版本更新：`scene.html`（`scene-mobile.css?v=efsts-dark27`、`quality.js?v=quality-labels3`、`pushback.js?v=perf24`、`marshaller.js?v=perf24`、`airport-lighting.js?v=runway-track6`、`airport-session.js?v=free-mode3`、`airport-console.js?v=efsts-dark24`、`airport-3d.js?v=free-mode4`、`scene-bootstrap.js?v=parallel1`）、`index.html`（`quality.js?v=quality-labels3`、`mission-menu.js?v=ultra-entry2`、`start-screen.js?v=free-mode2`）、`mission-editor.html`（`mission-editor.js?v=clock4x-2`）、`diagnostics.html`（`diagnostics-page.js?v=startup2`）。
 
 ## 2026-12-26 上午：4x 遊戲時鐘、返航班號規則、任務 02、天氣重飛與自由模式
 

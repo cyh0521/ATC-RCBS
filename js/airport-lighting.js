@@ -883,6 +883,17 @@ function createAirportRenderer(surface) {
   fill.position.set(siteX(x),4.8,siteZ(311-(x-1340)*.046));
   scene.add(fill);apronLights.push(fill);
  }
+ // Fixed pool of 4 tail-logo spotlights (nearest 2 aircraft x 2 sides) so aircraft spawns/departures never change NUM_SPOT_LIGHTS and trigger shader recompilation.
+ const tailLightPool=Array.from({length:4},()=>{
+  const light=new THREE.SpotLight(0xfff2df,0,5,.75,.88,1.6);
+  const target=new THREE.Object3D();
+  light.castShadow=false;
+  scene.add(target);
+  light.target=target;
+  scene.add(light);
+  return {light,target};
+ });
+ const tailLightPos=new THREE.Vector3(),tailLightAim=new THREE.Vector3(),camWorldPos=new THREE.Vector3();
  // One depth-tested draw call for all optical cores and their soft halos.
  const optics=new THREE.BufferGeometry();
  optics.setAttribute('position',new THREE.Float32BufferAttribute(lamps.flatMap(l=>[siteX(l.x),l.y,siteZ(l.z)]),3));
@@ -1491,7 +1502,8 @@ function createAirportRenderer(surface) {
  const b738Glass=new THREE.MeshPhysicalMaterial({color:0x142028,roughness:.24,metalness:.08,clearcoat:.65,clearcoatRoughness:.16,emissive:0x000000,emissiveIntensity:0,side:THREE.DoubleSide});
  const satinCabins=new WeakMap();
  const viewerGeometryCache=new WeakMap();
- function buildGeometry(polys, smooth, matId = 0) {
+ const staticGeoCache=new WeakMap();
+ function buildGeometry(polys, smooth, matId = 0, shareable = true) {
   const first=globalThis.ATC_FLEET_VIEWER&&polys[0]?.vertices;
   const entries=first?viewerGeometryCache.get(first)||[]:[];
   const cached=entries.find(e=>e.smooth===smooth&&e.matId===matId&&e.polys.length===polys.length&&e.polys.every((p,i)=>p.vertices===polys[i].vertices&&p.uvs===polys[i].uvs&&p.normalHints===polys[i].normalHints&&p.normalHintsOriented===polys[i].normalHintsOriented&&p.layer===polys[i].layer));
@@ -1499,6 +1511,13 @@ function createAirportRenderer(surface) {
    const geo=new THREE.BufferGeometry();for(const name of ['position','normal','uv'])if(cached.geo.attributes[name])geo.setAttribute(name,cached.geo.attributes[name]);
    const colours=[],colour=new THREE.Color();for(const p of polys){colour.set(p.color).convertSRGBToLinear();for(let k=1;k<p.vertices.length-1;k++)for(let j=0;j<3;j++)colours.push(colour.r,colour.g,colour.b);}
    geo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));return geo;
+  }
+  const shareKey=shareable&&!first&&polys.length?polys[0]:null;
+  const shareBucket=shareKey?staticGeoCache.get(shareKey):null;
+  if(shareBucket){
+   const last=polys[polys.length-1];
+   const hit=shareBucket.find(e=>e.smooth===smooth&&e.matId===matId&&e.len===polys.length&&e.last===last);
+   if(hit)return hit.geo;
   }
   const pos = [], nrm = [], col = [], uvs = [];
   const hasUV = polys.some(p => p.uvs);
@@ -1558,6 +1577,11 @@ function createAirportRenderer(surface) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   if (hasUV) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   if(first){entries.push({smooth,matId,polys:polys.slice(),geo});viewerGeometryCache.set(first,entries);}
+  else if(shareKey){
+   const bucket=shareBucket||[];
+   bucket.push({smooth,matId,len:polys.length,last:polys[polys.length-1],geo});
+   if(!shareBucket)staticGeoCache.set(shareKey,bucket);
+  }
   return geo;
  }
 
@@ -1710,7 +1734,10 @@ function createAirportRenderer(surface) {
   return root;
  }
  function getMeshGroup(mesh, gears, rotors, surfaces, definition) {
-  if (meshCache.has(mesh)) return meshCache.get(mesh);
+  const cacheOwner = definition || mesh;
+  let ownerCache = meshCache.get(cacheOwner);
+  if (!ownerCache) { ownerCache = new WeakMap(); meshCache.set(cacheOwner, ownerCache); }
+  if (ownerCache.has(mesh)) return ownerCache.get(mesh);
   const group = new THREE.Group();
   const splitSkin=definition?.model==='ATR 72-600'&&definition.stowedExterior;
   let satinKey;
@@ -1739,9 +1766,12 @@ function createAirportRenderer(surface) {
     mat=satinCabins.get(mat);
    }
    if(polys.some(p=>['v2Fin','v2Rudder','v2FinRootClosure'].includes(p.airframePart))){
-    const n=geo.attributes.normal,pos=geo.attributes.position;
-    for(let i=0;i<n.count;i++)if(n.getZ(i)*pos.getZ(i)<0)n.setXYZ(i,-n.getX(i),-n.getY(i),-n.getZ(i));
-    n.needsUpdate=true;
+    if(!geo.userData.finNormalsFixed){
+     const n=geo.attributes.normal,pos=geo.attributes.position;
+     for(let i=0;i<n.count;i++)if(n.getZ(i)*pos.getZ(i)<0)n.setXYZ(i,-n.getX(i),-n.getY(i),-n.getZ(i));
+     n.needsUpdate=true;
+     geo.userData.finNormalsFixed=true;
+    }
     mat=mat.clone();mat.side=THREE.DoubleSide;mat.shadowSide=THREE.DoubleSide;
     if(mat.emissiveMap&&!b738NightMaterials.includes(mat))b738NightMaterials.push(mat);
    }
@@ -1779,8 +1809,8 @@ function createAirportRenderer(surface) {
     let seatCover;
     if(covers.length){
      const local=covers.map(p=>({...p,vertices:p.vertices.map(v=>v.map((x,k)=>x-g.pivot[k]))}));
-     const geo=buildGeometry(local,false),pos=geo.attributes.position,base=pos.array.slice();
-     const target=buildGeometry(covers.map(p=>({...p,vertices:p.seat})),false).attributes.position.array;
+     const geo=buildGeometry(local,false,0,false),pos=geo.attributes.position,base=pos.array.slice();
+     const target=buildGeometry(covers.map(p=>({...p,vertices:p.seat})),false,0,false).attributes.position.array;
      const obj=new THREE.Mesh(geo,materials[3]);obj.userData.origMat=obj.material;
      obj.castShadow=true;obj.receiveShadow=true;pivotGrp.add(obj);
      let last=0;
@@ -1796,9 +1826,9 @@ function createAirportRenderer(surface) {
     const doors=(g.doors||[]).map(d=>{
      const pg=new THREE.Group();pg.position.set(...d.pivot);const buckets=new Map();
      for(const p of d.mesh){const key=p.texKey||'';if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push({...p,vertices:p.vertices.map(v=>v.map((x,k)=>x-d.pivot[k]))});}
-     for(const [key,polys] of buckets){const mat=key?getAircraftLiveryMat(key):materials[3],geo=buildGeometry(polys,false);
+     for(const [key,polys] of buckets){const mat=key?getAircraftLiveryMat(key):materials[3],geo=buildGeometry(polys,false,0,!polys[0].downVertices);
       if(polys[0].downVertices){
-       const down=buildGeometry(polys.map(p=>({...p,vertices:p.downVertices.map(v=>v.map((x,k)=>x-d.pivot[k]))})),false);
+       const down=buildGeometry(polys.map(p=>({...p,vertices:p.downVertices.map(v=>v.map((x,k)=>x-d.pivot[k]))})),false,0,false);
        geo.userData.doorFit={base:geo.attributes.position.array.slice(),target:down.attributes.position.array,amount:0};
        geo.boundingSphere=null;
       }
@@ -1897,7 +1927,7 @@ function createAirportRenderer(surface) {
     return { group: pivotGrp, trackSleeve, type: s.type, side: s.side || 0, axis: s.axis || 'z', hingeAxis: s.hingeAxis ? new THREE.Vector3(...s.hingeAxis) : null };
    });
   }
-  meshCache.set(mesh, group);
+  ownerCache.set(mesh, group);
   return group;
  }
 
@@ -2199,6 +2229,8 @@ function createAirportRenderer(surface) {
   const nextGroups = new Set();
   viewVolume.setFromProjectionMatrix(viewProjection.multiplyMatrices(projM,viewM));
   let visibleCount=0,totalCount=0;
+  const tailLightCandidates=[];
+  camWorldPos.setFromMatrixPosition(threeCam.matrixWorld);
   for (const item of items) {
    const definition=item.airframe||flights.find(f=>f.cleanMesh===item.mesh||f.mesh===item.mesh);
    const splitSkin=definition?.model==='ATR 72-600'&&definition.stowedExterior;
@@ -2212,33 +2244,19 @@ function createAirportRenderer(surface) {
    if(['B737-800','A321-200','MD-82','ATR 72-600'].includes(item.airframe?.model)){
     const a321=item.airframe.model==='A321-200',md82=item.airframe.model==='MD-82',atr=item.airframe.model==='ATR 72-600';
     if(!grp.userData.nightLights){
-     const lamps=[];
-     for(const side of [-1,1]){
-      const light=new THREE.SpotLight(0xfff2df,0,md82?5:3,md82?.25:atr?.65:.75,md82?.98:.88,1.6);
-      // ATR 72-600: flush-mounted on underside of horizontal stabilizer leading edge; jets: upper stabilizer.
-      light.position.set(atr?-1.52:md82?-.838:a321?-2.58:-2.43,atr?1.03:md82?.374:a321?.759:.84,side*(atr?.26:md82?2.265:.60));
-      light.castShadow=!isPhone;
-      light.shadow.mapSize.set(512,512);
-      light.shadow.camera.near=.025;light.shadow.camera.far=5;
-      light.shadow.bias=-.00038;light.shadow.normalBias=.03;
-      const aim=new THREE.Object3D();aim.position.set(atr?-1.57:md82?-2.36:a321?-2.49:-2.12,atr?.69:md82?1.04:a321?1.25:1.40,side*.035);
-      grp.add(aim);light.target=aim;grp.add(light);lamps.push(light);
-     }
      const lamp=atr&&item.airframe.tailLamp;
      const tail=new THREE.Mesh(new THREE.SphereGeometry(lamp?lamp.radius:.025,12,8),new THREE.MeshBasicMaterial({color:0xfff4df,toneMapped:false}));
      if(lamp)tail.position.set(...lamp.centre);
      else tail.position.set(md82?-.848:a321?-3.078:-2.74,md82?.370:a321?.73:.57,md82?-2.274:0);
      grp.add(tail);
      if(md82){const right=tail.clone();right.material=tail.material.clone();right.position.z=2.274;grp.add(right);grp.userData.md82Right=right;}
-     grp.userData.nightLights={lamps,tail};
-    }
-    for(const light of grp.userData.nightLights.lamps){
-     // Daytime spawns should not change the shader light count or add shadow passes.
-     light.visible=darkness>0;
-     if(q)light.castShadow=!isPhone&&q.shadow>=2048;
-     light.intensity=darkness*(md82?3.8:atr?1.8:1.2);
+     grp.userData.nightLights={tail};
     }
     grp.userData.nightLights.tail.visible=darkness>.1;
+    if(darkness>0&&inView(item.x,item.y,item.z,5)){
+     const dx=item.x-camWorldPos.x,dy=item.y-camWorldPos.y,dz=item.z-camWorldPos.z;
+     tailLightCandidates.push({grp,model:item.airframe.model,distSq:dx*dx+dy*dy+dz*dz});
+    }
    }
    if(compact&&!item.airframe){
     compactAssets.register(grp,item.name);
@@ -2402,6 +2420,24 @@ function createAirportRenderer(surface) {
     parts.clay=clay;
    }
   }
+  tailLightCandidates.sort((a,b)=>a.distSq-b.distSq);
+  let poolIdx=0;
+  for(let ci=0;ci<tailLightCandidates.length&&poolIdx+1<tailLightPool.length;ci++){
+   const {grp,model}=tailLightCandidates[ci];
+   const a321=model==='A321-200',md82=model==='MD-82',atr=model==='ATR 72-600';
+   const dist=md82?5:3,angle=md82?.25:atr?.65:.75,penumbra=md82?.98:.88,intensity=darkness*(md82?3.8:atr?1.8:1.2);
+   for(const side of [-1,1]){
+    const slot=tailLightPool[poolIdx++];
+    tailLightPos.set(atr?-1.52:md82?-.838:a321?-2.58:-2.43,atr?1.03:md82?.374:a321?.759:.84,side*(atr?.26:md82?2.265:.60)).applyMatrix4(grp.matrix);
+    tailLightAim.set(atr?-1.57:md82?-2.36:a321?-2.49:-2.12,atr?.69:md82?1.04:a321?1.25:1.40,side*.035).applyMatrix4(grp.matrix);
+    slot.light.position.copy(tailLightPos);
+    slot.target.position.copy(tailLightAim);
+    slot.target.updateMatrixWorld();
+    slot.light.distance=dist;slot.light.angle=angle;slot.light.penumbra=penumbra;
+    slot.light.intensity=intensity;
+   }
+  }
+  for(;poolIdx<tailLightPool.length;poolIdx++)tailLightPool[poolIdx].light.intensity=0;
   compactAssets?.update(!!compact&&!cam.clay,cam.zoom<4,daylight);
   const batchEnabled=!!compact&&!cam.clay&&cam.zoom<4;
   if(batchEnabled&&!compactBatches)compactBatches=createCompactBatches(THREE,scene,terminal,westApron,signMeshes,structures);
@@ -2460,6 +2496,7 @@ function createAirportRenderer(surface) {
    compactAssets=globalThis.RCBSCompact.install(THREE,terminal,items,materials);
    diagnostics?.record('compact-assets','end');
   }
+  let lastYield=performance.now();
   for(const item of items){
    await globalThis.RCBSOrientation?.waitForLandscape();
    const definition=item.airframe||flights.find(f=>f.cleanMesh===item.mesh||f.mesh===item.mesh);
@@ -2470,7 +2507,10 @@ function createAirportRenderer(surface) {
    getMeshGroup(splitSkin?definition.cleanMesh:exterior||item.mesh,
     !splitSkin&&exterior?[]:item.gears,item.rotors,item.surfaces,definition);
    diagnostics?.record(phase,'end');
-   await new Promise(resolve=>setTimeout(resolve,16));
+   if(performance.now()-lastYield>=12){
+    await new Promise(resolve=>setTimeout(resolve,0));
+    lastYield=performance.now();
+   }
   }
   diagnostics?.record('mesh-preparation','end');
  };

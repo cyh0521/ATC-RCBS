@@ -322,10 +322,6 @@
  #portrait-fab-stack .portrait-fab[aria-expanded=true] {
   background:rgba(24, 82, 74, .78); border-color:#4af1c6; color:#5ef5ce;
  }
- #portrait-fab-stack #portrait-radio-fab.has-live {
-  border-color:rgba(74, 241, 198, .55);
-  box-shadow:0 0 0 2px rgba(74, 241, 198, .16), 0 4px 12px rgba(0, 0, 0, .28);
- }
  #portrait-fab-stack .portrait-fab:active,
  #portrait-fab-stack .mobile-camera:active {transform:scale(.94)}
 
@@ -353,7 +349,7 @@
   box-shadow:0 3px 12px rgba(0, 0, 0, .24);
   opacity:1; transform:translateY(0);
   transition:opacity .42s ease, transform .42s ease;
-  pointer-events:auto; cursor:pointer;
+  pointer-events:none;
  }
  #comms-panel .ch-row.portrait-live {
   display:flex;
@@ -383,49 +379,6 @@
   color:#f5f9fc; text-shadow:0 1px 2px rgba(0, 0, 0, .35);
   white-space:nowrap; will-change:transform;
  }
-
- /* Radio history drawer */
- #portrait-radio-drawer {
-  display:none;
-  position:fixed;
-  left:12px; right:12px;
-  bottom:calc(var(--portrait-bottom) + 10px);
-  max-height:46dvh;
-  z-index:55;
-  flex-direction:column;
-  border-radius:12px;
-  background:rgba(22, 32, 42, .92);
-  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-  border:1px solid rgba(160, 200, 215, .28);
-  box-shadow:0 12px 32px rgba(0, 0, 0, .55);
-  overflow:hidden; pointer-events:auto;
- }
- #portrait-radio-drawer.open {display:flex}
- .portrait-radio-drawer-head {
-  display:flex; align-items:center; justify-content:space-between;
-  padding:9px 10px 9px 13px;
-  border-bottom:1px solid rgba(255, 255, 255, .12);
-  background:rgba(32, 44, 56, .85);
- }
- .portrait-radio-drawer-head strong {font:700 13px/1 system-ui, "Microsoft JhengHei", sans-serif; color:#eef6fa}
- #portrait-radio-close {
-  width:28px; height:28px; min-width:28px; min-height:28px;
-  border:0; border-radius:6px; background:rgba(255, 255, 255, .1); color:#dbeaf2;
- }
- .portrait-radio-list {
-  display:flex; flex-direction:column; gap:7px;
-  padding:10px; overflow-y:auto; overscroll-behavior:contain;
- }
- .portrait-radio-item {
-  display:flex; align-items:flex-start; gap:8px;
-  padding:7px 9px; border-radius:8px;
-  background:rgba(16, 23, 31, .75); border:1px solid rgba(255, 255, 255, .09);
- }
- .portrait-radio-item .ch {height:20px; min-width:36px; font-size:11px; margin-top:1px}
- .portrait-radio-body {flex:1; min-width:0}
- .portrait-radio-meta {font:600 10.5px/1 Consolas, monospace; color:#92aab8; margin-bottom:2px}
- .portrait-radio-text {font:500 12.5px/1.4 system-ui, "Microsoft JhengHei", sans-serif; color:#eef5fa; overflow-wrap:anywhere}
- .portrait-radio-empty {padding:16px 8px; text-align:center; color:#8ba3b0; font-size:12.5px}
 
  /* Conflict alert banner */
  .alert-banner {
@@ -496,6 +449,7 @@
 
  /* Tier 1: Deeply recessed dark flight slot (contrasts clearly against #27303a gunmetal casing) */
  .strip-rosters {
+  order:2;
   display:flex; flex-direction:column; justify-content:center; gap:5px;
   height:var(--portrait-roster-h); flex:none;
   padding:7px 9px;
@@ -541,7 +495,7 @@
  .strip-col-list::-webkit-scrollbar {display:none}
  #strip-rosters .strip {
   position:relative;
-  display:grid; grid-template-columns:minmax(0, 1fr) max-content minmax(0, 1fr); align-items:center;
+  display:grid; grid-template-columns:6px max-content 1fr; align-items:center;
   flex:none; width:72px; min-width:72px; max-width:72px; height:28px; min-height:28px;
   padding:0 2px;
   border-radius:7px;
@@ -557,28 +511,38 @@
  #strip-rosters .efsts-fix, #strip-rosters .efsts-stat, #strip-rosters .strip-track {display:none}
  #strip-rosters .strip-id {
   grid-column:2; grid-row:1;
-  display:inline-flex; align-items:center; justify-content:center; height:100%;
+  display:inline-flex; align-items:center; justify-content:flex-start; height:100%;
   font:700 11.5px/1 Consolas, system-ui; color:inherit; letter-spacing:0; white-space:nowrap;
  }
+ #strip-rosters .strip.dep {
+  background:rgba(19, 41, 45, .58);
+  border-color:rgba(54, 226, 180, .62);
+  color:#cff7ec;
+ }
+ #strip-rosters .strip.arr {
+  background:rgba(46, 35, 18, .58);
+  border-color:rgba(245, 176, 56, .62);
+  color:#fce8c0;
+ }
  #strip-rosters .strip.dep[data-flight-status=ready] {
-  background:linear-gradient(180deg, #1b3a3a 0%, #152d2f 100%);
-  border-color:#34e4b8; color:#e6fff8;
-  box-shadow:0 0 8px rgba(52, 228, 184, .32);
+  background:rgba(24, 60, 58, .75);
+  border-color:#4af1c6; color:#ebfff9;
+  box-shadow:0 0 8px rgba(52, 228, 184, .34);
  }
  #strip-rosters .strip.arr[data-flight-status=ready] {
-  background:linear-gradient(180deg, #3c2f16 0%, #2d2310 100%);
-  border-color:#f0a830; color:#fff5db;
-  box-shadow:0 0 8px rgba(240, 168, 48, .28);
+  background:rgba(66, 48, 18, .75);
+  border-color:#f7ba46; color:#fff6de;
+  box-shadow:0 0 8px rgba(245, 176, 56, .32);
  }
  #strip-rosters .strip.dep[aria-pressed=true] {
-  background:linear-gradient(180deg, #1f4668 0%, #183652 100%);
-  border-color:#449de8; color:#ffffff;
-  box-shadow:0 0 0 1px rgba(68, 157, 232, .35), 0 2px 6px rgba(0, 0, 0, .35);
+  background:linear-gradient(180deg, #42e8be 0%, #26c9a0 100%);
+  border-color:#88f8da; color:#07221c;
+  box-shadow:0 0 0 1px rgba(74, 241, 198, .42), 0 2px 8px rgba(38, 201, 160, .36);
  }
  #strip-rosters .strip.arr[aria-pressed=true] {
-  background:linear-gradient(180deg, #523b13 0%, #3d2c0d 100%);
-  border-color:#f7b93c; color:#fff9eb;
-  box-shadow:0 0 0 1px rgba(247, 185, 60, .35), 0 2px 6px rgba(0, 0, 0, .35);
+  background:linear-gradient(180deg, #f8be4c 0%, #e0961e 100%);
+  border-color:#ffe099; color:#241604;
+  box-shadow:0 0 0 1px rgba(247, 186, 70, .42), 0 2px 8px rgba(224, 150, 30, .36);
  }
  #strip-rosters .flight-status-indicator {
   grid-column:3; grid-row:1; justify-self:center; align-self:center;
@@ -591,14 +555,20 @@
   background:#ff4a4a; box-shadow:0 0 6px rgba(255, 74, 74, .85);
   animation:flight-ready 1.4s ease-in-out infinite;
  }
+ #strip-rosters .strip[aria-pressed=true][data-flight-status=ready] .flight-status-indicator::after {
+  background:#d92626; box-shadow:0 0 0 1.5px rgba(255, 255, 255, .8), 0 0 6px rgba(217, 38, 38, .65);
+ }
  #strip-rosters [data-flight-status=talking] .flight-status-indicator svg {
   display:block; width:11px; height:12px; fill:none; stroke:#58e6c8; stroke-width:1.9; stroke-linecap:round;
   animation:flight-speaking 1.2s ease-in-out infinite;
  }
  #strip-rosters .strip.arr[data-flight-status=talking] .flight-status-indicator svg {stroke:#fcd34d}
+ #strip-rosters .strip.dep[aria-pressed=true][data-flight-status=talking] .flight-status-indicator svg {stroke:#07221c}
+ #strip-rosters .strip.arr[aria-pressed=true][data-flight-status=talking] .flight-status-indicator svg {stroke:#241604}
 
  /* Tier 2: Authentic Rounded Pale-Blue / Pale-Amber EFSTS Card with inset pill accent bar */
  #portrait-selected.efsts-card {
+  order:1;
   position:relative;
   display:grid;
   grid-template-columns:minmax(0, 1.18fr) minmax(0, .82fr) minmax(0, .84fr);
@@ -645,6 +615,7 @@
 
  /* Tier 3: Fixed-height (68px) Tactile Elevated Hardware Command Keys (zero 3D jump!) */
  .strip-dock #actions {
+  order:3;
   position:static !important;
   display:grid;
   grid-template-columns:repeat(auto-fit, minmax(0, 1fr));

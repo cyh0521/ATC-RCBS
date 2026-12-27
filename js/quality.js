@@ -114,10 +114,15 @@
    const path=active==='auto'?ladder:tiers;
    const index=path.indexOf(level);
    let next=index;
-   if(slow>=3&&index>0)next--;
+   if(slow>=6&&index>0)next--;
    if(fast>=20&&index<path.indexOf(ceiling))next++;
    if(index!==next){
+     const prevShadow=current?.shadow;
      choose(path[next]);
+     // Avoid flipping shadowMap on/off mid-game, which triggers a full WebGL shader recompile stall.
+     if(typeof prevShadow==='number'&&Boolean(current.shadow)!==Boolean(prevShadow)){
+       current=Object.freeze({...current,shadow:prevShadow});
+     }
      if(active==='auto')detected=level;
      restart();
      sync();

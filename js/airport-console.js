@@ -23,7 +23,6 @@ const portraitMessageTiming={TWR:null,GND:null,APP:null};
 const portraitRadioVisibleUntil={TWR:0,GND:0,APP:0};
 const portraitRadioTimers={TWR:null,GND:null,APP:null};
 const portraitRadioFadeTimers={TWR:null,GND:null,APP:null};
-const portraitRadioHistory=[];
 const portraitAnimations=new WeakMap();
 const requiredFlightActions=new Set([
  'clearance','push06','push24','taxiA','taxiB','taxiC','taxiD',
@@ -53,22 +52,6 @@ function scrollPortraitMessage(el,text,timing){
  const state=portraitAnimations.get(el);
  if(state)state.animation.currentTime=Math.min(state.duration,Math.max(0,(game.time-state.start)*1000));
 }
-function renderPortraitRadioDrawer(){
- const list=get('portrait-radio-list');
- if(!list)return;
- if(!portraitRadioHistory.length){
-  list.innerHTML='<div class="portrait-radio-empty">尚無無線電通話紀錄</div>';
-  return;
- }
- const names={TWR:'塔臺',GND:'地面',APP:'近場'};
- list.replaceChildren(...portraitRadioHistory.slice().reverse().map(item=>{
-  const row=document.createElement('div');
-  row.className='portrait-radio-item';
-  row.innerHTML=`<span class="ch ch-${item.ch}">${names[item.ch]||item.ch}</span><div class="portrait-radio-body"><div class="portrait-radio-meta">${item.time}</div><div class="portrait-radio-text"></div></div>`;
-  row.querySelector('.portrait-radio-text').textContent=item.text;
-  return row;
- }));
-}
 function restorePortraitMessages(){
  for(const ch of ['TWR','GND','APP']){const label=get('ch-msg-'+ch)?.closest('.ch-row')?.querySelector('.ch');const title=portraitSceneLayout.matches?({TWR:'塔臺',GND:'地面',APP:'近場'}[ch]):ch;if(label&&label.textContent!==title)label.textContent=title;}
  if(!portraitSceneLayout.matches){
@@ -83,7 +66,6 @@ function restorePortraitMessages(){
   return;
  }
  const now=performance.now();
- let anyLive=false;
  for(const ch of Object.keys(persistentMessages)){
   const el=get('ch-msg-'+ch);
   const row=el?.closest('.ch-row');
@@ -92,13 +74,8 @@ function restorePortraitMessages(){
   const live=!!text&&(now<portraitRadioVisibleUntil[ch]||row.classList.contains('portrait-fading'));
   row.classList.toggle('portrait-live',live);
   row.classList.toggle('active',live);
-  if(live){
-   if(now<portraitRadioVisibleUntil[ch])anyLive=true;
-   scrollPortraitMessage(el,text,portraitMessageTiming[ch]);
-  }
+  if(live)scrollPortraitMessage(el,text,portraitMessageTiming[ch]);
  }
- get('portrait-radio-fab')?.classList.toggle('has-live',anyLive);
- if(get('portrait-radio-drawer')?.classList.contains('open'))renderPortraitRadioDrawer();
 }
 
 function revealSelectedPortraitFlight(){
@@ -291,7 +268,6 @@ function restartSession(){
  pendingPortraitTaxi=null;previewRoute=null;
  portraitStripRevealKey=null;lastRadarAutoSelected=null;
  commandFeedback=null;clearTimeout(commandFeedbackTimer);commandFeedbackTimer=null;
- portraitRadioHistory.length=0;
  for(const ch of Object.keys(persistentMessages)){
   persistentMessages[ch]='';
   portraitMessageTiming[ch]=null;
@@ -302,9 +278,6 @@ function restartSession(){
   el?.closest('.ch-row')?.classList.remove('portrait-live','portrait-fading');
   if(el){el.textContent='—';delete el.dataset.portraitMarquee;el.getAnimations().forEach(a=>a.cancel());}
  }
- get('portrait-radio-drawer')?.classList.remove('open');
- get('portrait-radio-fab')?.setAttribute('aria-expanded','false');
- get('portrait-radio-fab')?.classList.remove('has-live');
  get('radar-panel')?.classList.remove('mobile-open');
  document.querySelectorAll('button[data-portrait-radar],button[data-radar]').forEach(b=>b.setAttribute('aria-expanded','false'));
  get('actions')?.classList.remove('taxi-confirm-page','taxi-options');
@@ -314,7 +287,6 @@ function restartSession(){
  if(get('mobile-rate')){get('mobile-rate').classList.remove('active');const sp=get('mobile-rate').querySelector('span');if(sp)sp.textContent='1x';}
  if(get('mobile-view'))get('mobile-view').value='5';
  get('pause')?.classList.remove('paused');
- renderPortraitRadioDrawer();
  globalThis.AirportAudio?.reset();
  if(game?.freeMode){location.reload();return;}
  game=new AirportSession();
@@ -388,15 +360,6 @@ function setupPortraitRail(toolbar){
  smrFab.setAttribute('aria-label','地面雷達');smrFab.setAttribute('aria-controls','radar-panel');smrFab.setAttribute('aria-expanded','false');
  smrFab.innerHTML='<svg class="portrait-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M7.5 3.5h9l3.5 17H4Z"/><path d="M12 6.5v2.2m0 3v2.2m0 3v2.2M7.5 7h2m5 0h2"/></svg>';
 
- const radioFab=document.createElement('button');
- radioFab.id='portrait-radio-fab';radioFab.type='button';radioFab.className='icon-btn portrait-fab';
- radioFab.setAttribute('aria-label','無線電通話紀錄');radioFab.setAttribute('aria-controls','portrait-radio-drawer');radioFab.setAttribute('aria-expanded','false');
- radioFab.innerHTML='<svg class="portrait-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H9l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5Z"/><path d="M8 8.5h8M8 12h5.5"/></svg>';
-
- const drawer=document.createElement('aside');
- drawer.id='portrait-radio-drawer';drawer.className='portrait-only';drawer.setAttribute('aria-label','無線電通話紀錄');
- drawer.innerHTML='<div class="portrait-radio-drawer-head"><strong>無線電通話紀錄</strong><button type="button" id="portrait-radio-close" class="icon-btn" aria-label="關閉通話紀錄"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div><div id="portrait-radio-list" class="portrait-radio-list"></div>';
-
  const chips=document.createElement('div');
  chips.id='portrait-radar-chips';chips.className='portrait-only';chips.setAttribute('role','group');chips.setAttribute('aria-label','雷達圖層開關');
  for(const [srcId,label] of [['big-show-routes','航路'],['big-show-fixes','航點']]){
@@ -420,18 +383,6 @@ function setupPortraitRail(toolbar){
   return {element,anchor};
  });
 
- const toggleDrawer=force=>{
-  const next=typeof force==='boolean'?force:!drawer.classList.contains('open');
-  drawer.classList.toggle('open',next);
-  radioFab.setAttribute('aria-expanded',String(next));
-  if(next)renderPortraitRadioDrawer();
- };
- radioFab.onclick=()=>toggleDrawer();
- drawer.querySelector('#portrait-radio-close').onclick=()=>toggleDrawer(false);
- get('comms-panel')?.addEventListener('click',e=>{
-  if(portraitSceneLayout.matches&&e.target.closest('.ch-row.portrait-live'))toggleDrawer(true);
- });
-
  function layout(){
   if(portraitSceneLayout.matches){
    toolbar.prepend(envPill,capsule);
@@ -441,15 +392,14 @@ function setupPortraitRail(toolbar){
    if(pauseEl)capsule.append(pauseEl);
    if(rateEl)capsule.append(rateEl);
    if(settingsEl)capsule.append(settingsEl);
-   if(hudLayer&&!fabStack.isConnected)hudLayer.append(fabStack,drawer,chips);
+   if(hudLayer&&!fabStack.isConnected)hudLayer.append(fabStack,chips);
    if(camera)fabStack.prepend(camera);
-   if(!tmaFab.isConnected)fabStack.append(tmaFab,smrFab,radioFab);
+   if(!tmaFab.isConnected)fabStack.append(tmaFab,smrFab);
   }else if(envPill.isConnected||capsule.isConnected||fabStack.isConnected){
-   toggleDrawer(false);
    for(const {element,anchor} of anchored)anchor.after(element);
    const comms=get('comms-panel');
    if(comms){for(const ch of ['TWR','GND','APP']){const r=get('ch-msg-'+ch)?.closest('.ch-row');if(r)comms.append(r);}}
-   envPill.remove();capsule.remove();fabStack.remove();drawer.remove();chips.remove();
+   envPill.remove();capsule.remove();fabStack.remove();chips.remove();
   }
  }
  portraitSceneLayout.addEventListener('change',layout);
@@ -1011,7 +961,7 @@ function updateRadarTip(){
  }
  const selected=get('portrait-selected');
  if(selected&&f){
-  const dep=isDepFlight(f),route=stripRouteParts(f,dep),phase=f.held?'原地等待':phaseLabel(f);
+  const dep=isDepFlight(f),route=stripRouteParts(f,dep),phase=f.held?'原地等待':f.phase==='exit'?'由 '+f.exitName+' 脫離':f.phase==='holding'?(f.holdFix||'SPICA')+' '+(f.holdAltFt||(f.holdFix==='SANDY'?3000:4000))+'\'':phaseLabel(f);
   const tx=f.busy>game.time;
   const seatText=tx?'通話':f.handoff?(f.owner+'→'+f.handoff.to):f.owner;
   const shortModel=f.model.replace('B737-800','B738').replace('A321-200','A321').replace('ATR 72-600','AT72').replace('MD-82','MD82');
@@ -1074,8 +1024,6 @@ function updateRadarTip(){
      restorePortraitMessages();
     },440);
    },visMs);
-   portraitRadioHistory.push({ch,text:e.text,time:wallClock(e.simTime??e.time??game.time)});
-   if(portraitRadioHistory.length>18)portraitRadioHistory.shift();
    marqueeQueue[ch].push({text:e.text,dur:e.dur});
    playNextMarquee(ch);
   }
@@ -1201,6 +1149,10 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
   rCtx.restore();
  }
  for(const [label,x,z] of [['N',1000,365],['D',780,453],['C',1027,453],['B',1278,453],['A',1623,453]])sLabel(label,[x,z],'#f4ce77','#0f232c');
+ if(!compact){
+  rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
+  rCtx.fillText('RCBS SMR · 機場地面監視雷達',10,h-10);
+ }
  hitsOut.length=0;
  if(showPlanes){
   const smrPlanes=[];
@@ -1243,10 +1195,6 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
    rCtx.fillStyle=sel?'#fff8e1':col;rCtx.fillText(label,bx,by);
    rCtx.restore();
   }
- }
- if(!compact){
-  rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
-  rCtx.fillText('RCBS SMR · 機場地面監視雷達',10,h-10);
  }
 }
 let radarSession,radarTracks=[],nextRadarSample=0,radarDisplayState;
@@ -1479,6 +1427,23 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,c
   rCtx.strokeStyle='#5eead4';rCtx.lineWidth=1.5;rCtx.beginPath();rCtx.arc(ex,ey,5,0,2*Math.PI);rCtx.stroke();
   rCtx.restore();
  }
+ if(!compact){
+  rCtx.save();rCtx.font='10px Consolas,monospace';rCtx.textAlign='left';
+  rCtx.lineWidth=3;rCtx.strokeStyle='#122a32';rCtx.fillStyle='#8bbfc2';
+  for(let radius=10;radius<=40;radius+=10){
+   const candidates=fullWindow
+    ?[-Math.PI/4,Math.PI/4,Math.PI/2,0,-Math.PI/2,Math.PI,3*Math.PI/4].map(angle=>[ox+Math.cos(angle)*k*radius+3,oy+Math.sin(angle)*k*radius])
+    :[[ox+k*radius*.71+3,oy-k*radius*.71]];
+   const point=candidates.find(([x,y])=>x>=5&&x+32<=w-5&&y>=12&&y<=h-8);
+   if(!point)continue;
+   rCtx.strokeText(radius+'NM',...point);rCtx.fillText(radius+'NM',...point);
+  }
+  rCtx.restore();
+ }
+ if(!compact&&showDescription){
+  rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
+  rCtx.fillText('N ↑　KINMEN TMA · SMAC (ft) · 10 NM',10,h-10);
+ }
  hitsOut.length=0;
  if(showPlanes){
   const tmaPlanes=[];
@@ -1528,22 +1493,5 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,c
    rCtx.fillStyle='rgba(195,218,228,.85)';rCtx.fillText(line2,tx,ty+11);
    rCtx.restore();
   }
- }
- if(!compact){
-  rCtx.save();rCtx.font='10px Consolas,monospace';rCtx.textAlign='left';
-  rCtx.lineWidth=3;rCtx.strokeStyle='#122a32';rCtx.fillStyle='#8bbfc2';
-  for(let radius=10;radius<=40;radius+=10){
-   const candidates=fullWindow
-    ?[-Math.PI/4,Math.PI/4,Math.PI/2,0,-Math.PI/2,Math.PI,3*Math.PI/4].map(angle=>[ox+Math.cos(angle)*k*radius+3,oy+Math.sin(angle)*k*radius])
-    :[[ox+k*radius*.71+3,oy-k*radius*.71]];
-   const point=candidates.find(([x,y])=>x>=5&&x+32<=w-5&&y>=12&&y<=h-8);
-   if(!point)continue;
-   rCtx.strokeText(radius+'NM',...point);rCtx.fillText(radius+'NM',...point);
-  }
-  rCtx.restore();
- }
- if(!compact&&showDescription){
-  rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
-  rCtx.fillText('N ↑　KINMEN TMA · SMAC (ft) · 10 NM',10,h-10);
  }
 }
