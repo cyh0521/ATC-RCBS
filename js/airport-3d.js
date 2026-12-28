@@ -676,17 +676,15 @@ function render(){
   drawPath3D(previewRoute.origin,previewRoute.legs,'#6ef2b8',true,camera.plan?2.4:3);
  }
  // Floating 3D aircraft callsign labels (Option B: frosted glass bubble + DEP/ARR badge, no leader line).
- const subjectAirborne=!camera.plan&&subject&&subject.position[2]*sceneFeet>=50;
- const subjectGround=!camera.plan&&subject&&subject.position[2]*sceneFeet<50;
+ const focusSelectedOnly=camera.viewMode===1||camera.viewMode===2||camera.viewMode===6;
  const labelRect=(x,y,rw,rh,r)=>{
   ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+rw,y,x+rw,y+rh,r);ctx.arcTo(x+rw,y+rh,x,y+rh,r);ctx.arcTo(x,y+rh,x,y,r);ctx.arcTo(x,y,x+rw,y,r);ctx.closePath();
  };
- for(const h0 of hits){
-  if(portraitSceneLayout.matches&&h0.i!==game.selected){delete h0.lw;continue;}
-  const f=game.planes[h0.i];
-  if(subjectAirborne&&h0.i!==game.selected)continue;
-  if(subjectGround&&f.position[2]*sceneFeet>=50)continue;
+ const orderedHits=[...hits].sort((a,b)=>(a.i===game.selected?1:0)-(b.i===game.selected?1:0));
+ for(const h0 of orderedHits){
   const sel=h0.i===game.selected;
+  if(focusSelectedOnly&&!sel){delete h0.lw;continue;}
+  const f=game.planes[h0.i];
   const isDep=isDepFlight(f);
   const urgent=typeof isUrgent==='function'&&isUrgent(f);
   const talking=f.busy>game.time;
@@ -695,6 +693,7 @@ function render(){
   const clearY=Math.max(20,Math.min(44,scale*1.75));
   const lx=h0.x,ly=h0.y-clearY;
   ctx.save();
+  if(!sel)ctx.globalAlpha=0.76;
   ctx.font='bold 11.5px Consolas,monospace';
   const idW=ctx.measureText(f.id).width;
   ctx.font='600 10.5px Consolas,monospace';
