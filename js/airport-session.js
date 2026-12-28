@@ -297,6 +297,7 @@ class AirportSession {
   m=FleetVariants.normalizeMission(m);
   this.mission=JSON.parse(JSON.stringify(m));this.missionEvents=this.mission.events.map(e=>({...e,at:typeof e.at==='number'?toSimSec(e.at):e.at,fired:false}));
   this.freeMode=!!m.freeMode;this.startMinutes=typeof m.startMinutes==='number'?m.startMinutes:null;
+  this.divertOnGoAround=!!m.divertOnGoAround;
   this.weather=m.weather.preset;this.wind={dir:m.weather.dir,spd:m.weather.spd};
   this.rain=typeof m.weather.rain==='number'?m.weather.rain:0;this.runwayClosedUntil=0;
   this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};
@@ -325,7 +326,7 @@ class AirportSession {
    const f=this.planes.find(p=>p.id===e.flight||p.originalId===e.flight);
    if(e.trigger==='phase' ? !f||f.phase!==e.phase||f.spawnAt>this.time : this.time<e.at)continue;
    e.fired=true;
-   if(e.action==='weather'){this.setWeather(e.preset);this.wind={dir:e.dir,spd:e.spd};this.atisKey='';this.updateAtis();}
+   if(e.action==='weather'){this.setWeather(e.preset);this.wind={dir:e.dir,spd:e.spd};if(typeof e.rain==='number')this.rain=e.rain;this.atisKey='';this.updateAtis();}
    if(e.action==='message')this.note('TWR','任務',e.message,e.message);
    if(e.action==='goAround'&&f&&['approach','holding','arrival'].includes(f.phase))this.goAround(f);
   }
@@ -520,6 +521,7 @@ class AirportSession {
      out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
      if(this.canVisualApproach(f))out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
      out.push(['menuSpica','SPICA 盤旋'],['menuSandy','SANDY 盤旋']);
+     if(this.divertOnGoAround)out.push(['divert','指示折返本島']);
     }
     break;
    case 'holding':{
@@ -527,6 +529,7 @@ class AirportSession {
     const alts=fix==='SANDY'?[3000,4000,5000]:[4000,5000,6000];
     out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
     if(this.canVisualApproach(f))out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
+    if(this.divertOnGoAround)out.push(['divert','指示折返本島']);
     for(const a of alts){
      if(a!==cur)out.push(['alt'+fix+a,(a<cur?'降至 ':'升至 ')+a+' 呎']);
     }
@@ -846,6 +849,7 @@ class AirportSession {
   else if(id==='climb3000'){this.say(f,['保持高度 3000 呎，注意交通間隔。','maintain 3000 feet, traffic.'],['保持 3000 呎。','Maintain 3000.']);(f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{f.maxAltFt=3000;f._altManaged=true;}});}
   else if(id==='climb6000'){this.say(f,['許可爬升至 6000 呎。','climb and maintain 6000 feet.'],['爬升 6000 呎。','Climbing 6000.']);(f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{f.maxAltFt=6000;f._altManaged=true;}});}
   else if(id==='release'){this.say(f,['接續 CUBON 1A 離場。','resume CUBON 1A departure.'],['繼續 CUBON 1A。','Resume CUBON 1A.']);(f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{f.maxAltFt=null;f.phase='departed';f.completedAt=this.time;}});this.addScore(150,f.id+' 離場交接完成')}
+  else if(id==='divert'){this.say(f,['因颱風天候惡劣，指示折返原起飛機場。','weather below minimums, divert back to origin airport.'],['收到，執行折返本島。','Roger, diverting back to Taiwan mainland.']);(f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{this.divertFlight(f,true);}});}
   else if(id.startsWith('stand')){
    const stand=Math.max(1,Math.min(6,Number(id.slice(5))||3)),ePh=twyPhonetic[f.exitName]||f.exitName;
    this.say(f,
@@ -881,7 +885,22 @@ class AirportSession {
   if(f.rwy==='24'){const tx=Math.min(100,f.position[0]-900);this.route(f,'missed',buildAirLegs(f,f.position,[[[tx,rx(tx),Math.max(f.position[2]+14,700/sceneFeet)],'missed',null,'toga'],[mapFix(fixes.SANDY,3000/sceneFeet),'missed',[-2800,rx(-2800),1800/sceneFeet]]]));}
   else{const tx=Math.max(1500,f.position[0]+900);this.route(f,'missed',buildAirLegs(f,f.position,[[[tx,rx(tx),Math.max(f.position[2]+14,700/sceneFeet)],'missed',null,'toga'],[mapFix(fixes.SANDY,3000/sceneFeet),'missed',[4600,rx(4600),1800/sceneFeet]]]));}
  }
- restartApproach(f){const rwy=f.rwy||'06';this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.SPICA,spicaAltitude),'arrival']]));f.last='重新排序至 SPICA';this.note('APP',f.id,'重新加入，請求 ILS '+rwy+'。','Re-established, request ILS Runway '+rwy+' approach, '+f.id+'.')}
+ divertFlight(f,byAtc=false){
+  f.land=false;f.visualApproach=false;f.pendingActs=[];f.returnRoute='';f.diverted=true;
+  f.owner='APP';f.radio='APP';f.handoff=null;f.maxAltFt=null;
+  f.last='因風雨折返本島';
+  this.route(f,'departed',buildAirLegs(f,f.position,[[mapFix(fixes.CUBON,7500/sceneFeet),'depart'],[mapFix([44,-39],9500/sceneFeet),'depart']]));
+  f.completedAt=this.time;
+  if(!byAtc){
+   this.raiseConflict(this.t('⚠ '+f.id+' 因風雨過大被迫折返本島','⚠ '+f.id+' diverting back to Taiwan due to typhoon'),5);
+   this.note('APP',f.id,'風雨過大無法再次進場，執行折返原起飛機場。','Weather below minimums, diverting back to origin airport, '+f.id+'.');
+  }
+  this.addScore(100,f.id+' 安全折返本島');
+ }
+ restartApproach(f){
+  if(this.divertOnGoAround){this.divertFlight(f,false);return;}
+  const rwy=f.rwy||'06';this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.SPICA,spicaAltitude),'arrival']]));f.last='重新排序至 SPICA';this.note('APP',f.id,'重新加入，請求 ILS '+rwy+'。','Re-established, request ILS Runway '+rwy+' approach, '+f.id+'.');
+ }
  arrived(f){
   f.idleWait=0;
   switch(f.phase){
@@ -946,7 +965,7 @@ class AirportSession {
      this.note('GND',f.id,'已停妥。','Parked at bay, '+f.id+'.');
     }
     break;
-   case 'missed':if(f.owner==='APP'&&!f.handoff)this.restartApproach(f);break;
+   case 'missed':if(this.divertOnGoAround){this.divertFlight(f,false);}else if(f.owner==='APP'&&!f.handoff)this.restartApproach(f);break;
   }
  }
  tick(dt){

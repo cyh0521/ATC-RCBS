@@ -89,19 +89,9 @@ function buildAirportDetails(){
   for(const [x,label,sign] of [[342,'06',1],[1583,'24',-1]])for(let d=0;d<2;d++)for(const s of strokes[label[d]]){
    ribbon(s.pts.map(([u,v])=>[x+sign*(17-v),center(x)+sign*(u+d*11-9)]),1.9,.11,white,s.closed);
   }
-  // Displaced 06 threshold. Weathered panels, separate from white paint.
+  // Displaced 06 threshold on full asphalt pavement with standard white arrows and threshold bar.
   const slab=(x,d)=>[x,center(x)+d];
-  for(let i=0;i<40;i++){
-   const a=30+i*4,b=a+4;
-   for(let j=0;j<6;j++){
-    const d=-24+j*8;
-    quad([slab(a,d),slab(b,d),slab(b,d+8),slab(a,d+8)],.083,
-     ['#b6ac93','#bfb399','#b3a994','#c2b9a0','#bcb099'][(i*13+j*7+i*j)%5],12);
-   }
-   strip(slab(a,-24),slab(a,24),.24,.089,'#d6cdb5');
-  }
-  for(let d=-24;d<=24;d+=8)strip(slab(30,d),slab(190,d),.3,.089,'#ddd4bb');
-  strip(slab(190,-25),slab(190,25),.85,.092,'#393c3a',12);
+  strip([30,center(30)-25],[30,center(30)+25],1.6,.105,white);
   strip([284,center(284)-25],[284,center(284)+25],2.2,.106,white);
   for(let x=59;x<280;x+=32){
    strip([x-26,center(x)],[x-1,center(x)],1.1,.105,white);

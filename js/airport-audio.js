@@ -1,6 +1,6 @@
-// Procedural Web Audio engine synthesizer for RCBS.
-// Physically-inspired synthesis for B737-800 (CFM56-7B), A321-200 (V2500/CFM56-5B),
-// MD-82 (JT8D-217 low-bypass), and ATR 72-600 (PW127M 6-blade turboprop).
+// Procedural Web Audio engine, landing-gear & radio synthesizer for RCBS.
+// Physically-inspired profiles for B737-800 (CFM56-7B), A321-200 (V2500/CFM56-5B + PTU),
+// MD-82 (JT8D-217 low-bypass), ATR 72-600 (PW127M 6-blade + Beta Range), and C-130 (4x T56).
 (() => {
  'use strict';
  let ctx = null, masterGain = null, sfxGain = null, compressor = null, noiseBuffer = null;
@@ -15,6 +15,7 @@
 
  function resolveProfileKey(model) {
   const m = String(model || '');
+  if (/C-?130/i.test(m)) return 'c130';
   if (/ATR|DH8|Q400|SF34/i.test(m)) return 'atr72';
   if (/MD-?82/i.test(m)) return 'md82';
   if (/A321/i.test(m)) return 'a321';
@@ -22,7 +23,7 @@
  }
 
  // Asymmetric soft-clipping curve creates authentic high-SPL jet exhaust crackle
- // instead of a flat, linear filtered-noise hiss.
+ // and turboprop Beta-range blade grit.
  function getExhaustCurve(drive) {
   const key = drive.toFixed(2);
   if (shaperCurves.has(key)) return shaperCurves.get(key);
@@ -38,53 +39,68 @@
  const PROFILES = {
   // B737-800 (CFM56-7B): moderate exhaust roar + rough N1 fan buzzsaw at high thrust
   b738: {
-   kind: 'jet',
+   kind: 'jet', gearScale: 1.0,
    drive: 1.85,
    fanType1: 'sawtooth', fanType2: 'triangle',
    fanDetune: 1.008, fanBase: 220, fanSpan: 720, fanQ: 3.4, fanFmDepth: 42,
-   fanThreshold: 0.36, fanGainSpan: 0.14,
+   fanThreshold: 0.34, fanGainSpan: 0.14,
    jetCutoffBase: 180, jetCutoffSpan: 1500, jetQ: 1.3, jetGainBase: 0.25, jetGainSpan: 0.46,
    subCutoffBase: 75, subCutoffSpan: 95, subGainBase: 0.18, subGainSpan: 0.30,
    bypassFreq: 950, bypassGain: 0.08,
    revCutoffBoost: 900, revGainBoost: 0.38,
    voiceBase: 0.34, voiceSpan: 0.56, revVoiceBoost: 0.26
   },
-  // A321-200 (V2500 / CFM56-5B): cleaner, airier high-bypass + higher turbofan whistle
+  // A321-200 (V2500 / CFM56-5B): cleaner, airier high-bypass + earlier whistle + PTU bark
   a321: {
-   kind: 'jet',
+   kind: 'jet', gearScale: 1.08, hasPtu: true,
    drive: 1.15,
    fanType1: 'triangle', fanType2: 'sine',
-   fanDetune: 1.004, fanBase: 480, fanSpan: 1180, fanQ: 5.5, fanFmDepth: 22,
-   fanThreshold: 0.22, fanGainSpan: 0.11,
-   jetCutoffBase: 150, jetCutoffSpan: 1200, jetQ: 1.05, jetGainBase: 0.19, jetGainSpan: 0.36,
-   subCutoffBase: 65, subCutoffSpan: 75, subGainBase: 0.14, subGainSpan: 0.22,
-   bypassFreq: 1350, bypassGain: 0.14,
+   fanDetune: 1.004, fanBase: 510, fanSpan: 1180, fanQ: 5.8, fanFmDepth: 18,
+   fanThreshold: 0.12, fanGainSpan: 0.12,
+   jetCutoffBase: 145, jetCutoffSpan: 1180, jetQ: 1.05, jetGainBase: 0.19, jetGainSpan: 0.35,
+   subCutoffBase: 64, subCutoffSpan: 74, subGainBase: 0.14, subGainSpan: 0.22,
+   bypassFreq: 1380, bypassGain: 0.15,
    revCutoffBoost: 780, revGainBoost: 0.30,
    voiceBase: 0.30, voiceSpan: 0.48, revVoiceBoost: 0.22
   },
-  // MD-82 (JT8D-217 low-bypass): raw, thunderous low-mid exhaust crackle & deep chest punch
+  // MD-82 (JT8D-217 low-bypass): raw, thunderous low-mid exhaust crackle, balanced with fleet mix
   md82: {
-   kind: 'jet',
-   drive: 3.85,
+   kind: 'jet', gearScale: 1.05,
+   drive: 3.10,
    fanType1: 'sawtooth', fanType2: 'sawtooth',
    fanDetune: 1.015, fanBase: 165, fanSpan: 340, fanQ: 2.0, fanFmDepth: 55,
-   fanThreshold: 0.45, fanGainSpan: 0.055,
-   jetCutoffBase: 260, jetCutoffSpan: 2250, jetQ: 1.85, jetGainBase: 0.38, jetGainSpan: 0.68,
-   subCutoffBase: 92, subCutoffSpan: 145, subGainBase: 0.32, subGainSpan: 0.52,
+   fanThreshold: 0.45, fanGainSpan: 0.05,
+   jetCutoffBase: 245, jetCutoffSpan: 2050, jetQ: 1.75, jetGainBase: 0.27, jetGainSpan: 0.48,
+   subCutoffBase: 88, subCutoffSpan: 135, subGainBase: 0.22, subGainSpan: 0.36,
    bypassFreq: 520, bypassGain: 0.04,
-   revCutoffBoost: 1350, revGainBoost: 0.62,
-   voiceBase: 0.44, voiceSpan: 0.72, revVoiceBoost: 0.40
+   revCutoffBoost: 1250, revGainBoost: 0.46,
+   voiceBase: 0.36, voiceSpan: 0.58, revVoiceBoost: 0.30
   },
-  // ATR 72-600 (PW127M 6-blade): 850..1220 RPM -> ~85..122 Hz BPF + twin-prop beat
+  // ATR 72-600 (PW127M 6-blade): 850..1220 RPM -> ~68..122 Hz BPF + staggered twin start + Beta range
   atr72: {
-   kind: 'prop',
+   kind: 'prop', gearScale: 0.72,
+   staggerStart: 2.8, staggerStop: 0.9,
    bpfBase: 68, bpfSpan: 54, bpfDetune: 1.013,
    propCutoffBase: 190, propCutoffSpan: 480,
-   propGainBase: 0.18, propGainSpan: 0.28,
+   propGainBase: 0.17, propGainSpan: 0.27,
    lfoBase: 8.5, lfoSpan: 8.5,
    turbCutoffBase: 680, turbCutoffSpan: 950,
    turbGainBase: 0.07, turbGainSpan: 0.15,
-   voiceBase: 0.32, voiceSpan: 0.48, revVoiceBoost: 0.22
+   betaBpfDip: -9, betaCutoffBoost: 290, betaGainBoost: 0.24,
+   voiceBase: 0.32, voiceSpan: 0.48, revVoiceBoost: 0.26
+  },
+  // C-130 (4x Allison T56-A-15): deep heavy 4-engine turboprop roar & wide beat
+  c130: {
+   kind: 'prop', gearScale: 1.22,
+   staggerStart: 3.2, staggerStop: 1.1,
+   bpfBase: 52, bpfSpan: 38, bpfDetune: 1.019,
+   propCutoffBase: 155, propCutoffSpan: 410,
+   propGainBase: 0.24, propGainSpan: 0.34,
+   lfoBase: 6.5, lfoSpan: 7.0,
+   turbCutoffBase: 540, turbCutoffSpan: 780,
+   turbGainBase: 0.09, turbGainSpan: 0.18,
+   betaBpfDip: -7, betaCutoffBoost: 320, betaGainBoost: 0.30,
+   voiceBase: 0.39, voiceSpan: 0.58, revVoiceBoost: 0.32
   }
  };
 
@@ -132,7 +148,7 @@
 
   compressor.connect(ctx.destination);
   ctx.addEventListener('statechange', () => {
-   globalThis.ATCDiagnostics?.record('audio-context','event',ctx.state);
+   globalThis.ATCDiagnostics?.record('audio-context', 'event', ctx.state);
    if (ctx.state === 'running') syncMaster();
   });
   ensureNoiseBuffer(ctx);
@@ -141,11 +157,11 @@
 
  function unlock() {
   const ac = ensureContext();
-  if (ac && enabled && !hidden && (!resumePending || performance.now()-lastResumeAttempt>1000) && (ac.state === 'suspended' || ac.state === 'interrupted')) {
+  if (ac && enabled && !hidden && (!resumePending || performance.now() - lastResumeAttempt > 1000) && (ac.state === 'suspended' || ac.state === 'interrupted')) {
    resumePending = true;
    lastResumeAttempt = performance.now();
    ac.resume().then(() => { if (ac === ctx) syncMaster(); }).catch(error => {
-    globalThis.ATCDiagnostics?.record('audio-resume','unavailable',error.name);
+    globalThis.ATCDiagnostics?.record('audio-resume', 'unavailable', error.name);
    }).finally(() => { resumePending = false; });
   }
   if (musicEnabled) {
@@ -172,7 +188,7 @@
    airFilter.connect(voiceGain);
   }
   voiceGain.connect(masterGain);
-  return { voiceGain, airFilter, panner, smoothedRpm: 0, lastAudioTime: ac.currentTime };
+  return { voiceGain, airFilter, panner, lastAudioTime: ac.currentTime, idleSince: null };
  }
 
  function createRollLayer(ac, noiseSrc, airFilter) {
@@ -283,18 +299,105 @@
  function triggerGearClunk(ac, v, kind, now) {
   if (!v || !v.airFilter) return;
   const dest = v.airFilter;
+  const p = PROFILES[v.profileKey] || PROFILES.b738;
+  const gs = p.gearScale || 1.0;
+  // Smaller aircraft (ATR 72) sound lighter/crisper; larger aircraft sound deeper/heavier.
+  const fMul = clamp(1 / Math.pow(gs, 0.55), 0.78, 1.32);
+  const vMul = clamp(gs, 0.72, 1.25);
+
   if (kind === 'start') {
-   // Door unlatch click + light bay-door open thump
-   scheduleImpact(ac, dest, now, 165, 68, 0.065, 0.42, 760, 0.14, 460, 0.75);
+   scheduleImpact(ac, dest, now, 165 * fMul, 68 * fMul, 0.065, 0.42 * vMul, 760 * fMul, 0.14 * vMul, 460 * fMul, 0.75 * vMul);
   } else if (kind === 'downlock') {
-   // Staggered heavy strut down-and-locked "KER-THUNK" (main gear + nose gear)
-   scheduleImpact(ac, dest, now, 128, 36, 0.155, 1.15, 1180, 0.28, 320, 1.6);
-   scheduleImpact(ac, dest, now + 0.058, 112, 32, 0.17, 1.30, 960, 0.24, 260, 1.4);
+   scheduleImpact(ac, dest, now, 128 * fMul, 36 * fMul, 0.155, 1.10 * vMul, 1180 * fMul, 0.26 * vMul, 320 * fMul, 1.50 * vMul);
+   scheduleImpact(ac, dest, now + 0.058, 112 * fMul, 32 * fMul, 0.17, 1.25 * vMul, 960 * fMul, 0.22 * vMul, 260 * fMul, 1.35 * vMul);
   } else {
-   // Retract uplock snap, followed 80ms later by hollow bay-door slam shut
-   scheduleImpact(ac, dest, now, 195, 76, 0.075, 0.65, 1280, 0.30, 540, 0.9);
-   scheduleImpact(ac, dest, now + 0.08, 235, 82, 0.105, 0.95, 620, 0.20, 440, 1.5);
+   scheduleImpact(ac, dest, now, 195 * fMul, 76 * fMul, 0.075, 0.62 * vMul, 1280 * fMul, 0.28 * vMul, 540 * fMul, 0.85 * vMul);
+   scheduleImpact(ac, dest, now + 0.08, 235 * fMul, 82 * fMul, 0.105, 0.90 * vMul, 620 * fMul, 0.18 * vMul, 440 * fMul, 1.40 * vMul);
   }
+ }
+
+ // Jet pneumatic starter whine + fuel ignition "woomph" light-off.
+ function triggerJetStart(ac, v, now) {
+  if (!v || !v.airFilter) return;
+  const dest = v.airFilter;
+  // 1) Rising pneumatic starter turbine whine
+  const st = ac.createOscillator();
+  st.type = 'triangle';
+  st.frequency.setValueAtTime(290, now);
+  st.frequency.exponentialRampToValueAtTime(1080, now + 2.4);
+  st.frequency.exponentialRampToValueAtTime(620, now + 3.2);
+  const stFlt = ac.createBiquadFilter();
+  stFlt.type = 'bandpass';
+  stFlt.frequency.setValueAtTime(360, now);
+  stFlt.frequency.exponentialRampToValueAtTime(1180, now + 2.4);
+  stFlt.Q.value = 4.0;
+  const stG = ac.createGain();
+  stG.gain.setValueAtTime(0.0001, now);
+  stG.gain.linearRampToValueAtTime(0.11, now + 0.7);
+  stG.gain.setValueAtTime(0.10, now + 2.2);
+  stG.gain.exponentialRampToValueAtTime(0.0001, now + 3.3);
+  st.connect(stFlt); stFlt.connect(stG); stG.connect(dest);
+  st.start(now); st.stop(now + 3.4);
+  st.onended = () => { try { st.disconnect(); stFlt.disconnect(); stG.disconnect(); } catch {} };
+
+  // 2) Fuel ignition light-off low rumble swell (~1.3s in)
+  if (noiseBuffer) {
+   const ign = ac.createBufferSource();
+   ign.buffer = noiseBuffer;
+   const ignFlt = ac.createBiquadFilter();
+   ignFlt.type = 'lowpass';
+   ignFlt.frequency.setValueAtTime(85, now + 1.25);
+   ignFlt.frequency.linearRampToValueAtTime(165, now + 1.75);
+   ignFlt.Q.value = 2.4;
+   const ignG = ac.createGain();
+   ignG.gain.setValueAtTime(0.0001, now + 1.25);
+   ignG.gain.linearRampToValueAtTime(0.42, now + 1.55);
+   ignG.gain.exponentialRampToValueAtTime(0.0001, now + 2.45);
+   ign.connect(ignFlt); ignFlt.connect(ignG); ignG.connect(dest);
+   ign.start(now + 1.25, Math.random() * 1.5, 1.3);
+   ign.onended = () => { try { ign.disconnect(); ignFlt.disconnect(); ignG.disconnect(); } catch {} };
+  }
+ }
+
+ // Iconic A320/A321 hydraulic PTU ("barking dog") self-test during engine start.
+ function triggerA321Ptu(ac, v, now) {
+  if (!v || !v.airFilter) return;
+  const dest = v.airFilter;
+  for (let b = 0; b < 4; b++) {
+   const t = now + b * 0.27;
+   const o = ac.createOscillator();
+   o.type = 'sawtooth';
+   o.frequency.setValueAtTime(255, t);
+   o.frequency.exponentialRampToValueAtTime(162, t + 0.14);
+   const flt = ac.createBiquadFilter();
+   flt.type = 'bandpass';
+   flt.frequency.setValueAtTime(340, t);
+   flt.Q.value = 3.2;
+   const g = ac.createGain();
+   g.gain.setValueAtTime(0.0001, t);
+   g.gain.linearRampToValueAtTime(0.16, t + 0.018);
+   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+   o.connect(flt); flt.connect(g); g.connect(dest);
+   o.start(t); o.stop(t + 0.19);
+   o.onended = () => { try { o.disconnect(); flt.disconnect(); g.disconnect(); } catch {} };
+  }
+ }
+
+ // Turboprop gas-generator starter whine before each propeller side unfeathers.
+ function triggerPropStarter(ac, v, at) {
+  if (!v || !v.airFilter) return;
+  const dest = v.airFilter;
+  const o = ac.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(420, at);
+  o.frequency.exponentialRampToValueAtTime(1320, at + 1.8);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(0.055, at + 0.45);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 2.1);
+  o.connect(g); g.connect(dest);
+  o.start(at); o.stop(at + 2.2);
+  o.onended = () => { try { o.disconnect(); g.disconnect(); } catch {} };
  }
 
  function createJetVoice(ac, profileKey, idx) {
@@ -323,7 +426,7 @@
   exhaustShaper.connect(jetGain);
   jetGain.connect(airFilter);
 
-  // 2) Turbulent sub-bass combustion rumble (replaces pure sine hum)
+  // 2) Turbulent sub-bass combustion rumble
   const subFilter = ac.createBiquadFilter();
   subFilter.type = 'lowpass';
   subFilter.frequency.value = p.subCutoffBase;
@@ -347,7 +450,7 @@
   bypassFilter.connect(bypassGain);
   bypassGain.connect(airFilter);
 
-  // 4) Noise-FM modulated fan buzzsaw/whine (gated by thrust threshold)
+  // 4) Noise-FM modulated fan buzzsaw/whine
   const fmFilter = ac.createBiquadFilter();
   fmFilter.type = 'lowpass';
   fmFilter.frequency.value = 160;
@@ -389,7 +492,8 @@
    profileKey,
    kind: 'jet',
    voiceGain, airFilter, panner,
-   smoothedRpm: 0, lastAudioTime: ac.currentTime,
+   smoothedRpm: 0, lastTargetRpm: 0, startTriggeredAt: -1, ptuPlayed: false,
+   lastAudioTime: t0, idleSince: null,
    jetFilter, jetGain,
    subFilter, subGain,
    bypassFilter, bypassGain,
@@ -418,39 +522,63 @@
   noiseSrc.connect(fmFilter);
   fmFilter.connect(fmGain);
 
+  // Independent Left (#1) and Right (#2) propeller paths for realistic staggered start & wind-down!
   const propOsc1 = ac.createOscillator();
-  const propOsc2 = ac.createOscillator();
-  const propSub = ac.createOscillator();
+  const propSub1 = ac.createOscillator();
   propOsc1.type = 'sawtooth';
-  propOsc2.type = 'sawtooth';
-  propSub.type = 'triangle';
+  propSub1.type = 'triangle';
   propOsc1.frequency.value = p.bpfBase;
-  propOsc2.frequency.value = p.bpfBase * p.bpfDetune;
-  propSub.frequency.value = p.bpfBase * 0.5;
+  propSub1.frequency.value = p.bpfBase * 0.5;
   fmGain.connect(propOsc1.frequency);
+
+  const propFilter1 = ac.createBiquadFilter();
+  propFilter1.type = 'lowpass';
+  propFilter1.frequency.value = p.propCutoffBase;
+  propFilter1.Q.value = 1.8;
+
+  const propGain1 = ac.createGain();
+  propGain1.gain.value = 0;
+
+  const propOsc2 = ac.createOscillator();
+  const propSub2 = ac.createOscillator();
+  propOsc2.type = 'sawtooth';
+  propSub2.type = 'triangle';
+  propOsc2.frequency.value = p.bpfBase * p.bpfDetune;
+  propSub2.frequency.value = p.bpfBase * p.bpfDetune * 0.5;
   fmGain.connect(propOsc2.frequency);
 
-  const propFilter = ac.createBiquadFilter();
-  propFilter.type = 'lowpass';
-  propFilter.frequency.value = p.propCutoffBase;
-  propFilter.Q.value = 1.8;
+  const propFilter2 = ac.createBiquadFilter();
+  propFilter2.type = 'lowpass';
+  propFilter2.frequency.value = p.propCutoffBase;
+  propFilter2.Q.value = 1.8;
 
-  const propGain = ac.createGain();
-  propGain.gain.value = p.propGainBase;
+  const propGain2 = ac.createGain();
+  propGain2.gain.value = 0;
+
+  // Shared Beta-range soft-grit shaper on summed prop output
+  const propShaper = ac.createWaveShaper();
+  propShaper.curve = getExhaustCurve(1.35);
 
   const lfo = ac.createOscillator();
   lfo.type = 'sine';
   lfo.frequency.value = p.lfoBase + (idx % 3) * 0.6;
   const lfoDepth = ac.createGain();
-  lfoDepth.gain.value = 0.045;
+  lfoDepth.gain.value = 0.032;
   lfo.connect(lfoDepth);
-  lfoDepth.connect(propGain.gain);
+  lfoDepth.connect(propGain1.gain);
+  lfoDepth.connect(propGain2.gain);
 
-  propOsc1.connect(propFilter);
-  propOsc2.connect(propFilter);
-  propSub.connect(propFilter);
-  propFilter.connect(propGain);
-  propGain.connect(airFilter);
+  propOsc1.connect(propFilter1);
+  propSub1.connect(propFilter1);
+  propFilter1.connect(propGain1);
+  propGain1.connect(propShaper);
+
+  propOsc2.connect(propFilter2);
+  propSub2.connect(propFilter2);
+  propFilter2.connect(propGain2);
+  propGain2.connect(propShaper);
+
+  propShaper.connect(airFilter);
 
   const turbFilter = ac.createBiquadFilter();
   turbFilter.type = 'bandpass';
@@ -467,8 +595,9 @@
   const t0 = ac.currentTime;
   const gearLayer = createGearLayer(ac, noiseSrc, airFilter, t0);
   propOsc1.start(t0);
+  propSub1.start(t0);
   propOsc2.start(t0);
-  propSub.start(t0);
+  propSub2.start(t0);
   lfo.start(t0);
   noiseSrc.start(t0);
 
@@ -476,12 +605,15 @@
    profileKey,
    kind: 'prop',
    voiceGain, airFilter, panner,
-   smoothedRpm: 0, lastAudioTime: ac.currentTime,
-   propOsc1, propOsc2, propSub, propFilter, propGain,
+   rpm1: 0, rpm2: 0, lastTargetRpm: 0,
+   startTime: -1, stopTime: -1, leftStarterFired: false,
+   lastAudioTime: t0, idleSince: null,
+   propOsc1, propSub1, propFilter1, propGain1,
+   propOsc2, propSub2, propFilter2, propGain2,
    lfo, turbFilter, turbGain,
    rollFilter, rollGain,
    ...gearLayer,
-   nodes: [propOsc1, propOsc2, propSub, lfo, noiseSrc, gearLayer.gearHydOsc]
+   nodes: [propOsc1, propSub1, propOsc2, propSub2, lfo, noiseSrc, gearLayer.gearHydOsc]
   };
  }
 
@@ -580,36 +712,55 @@
    const att = 1 / (1 + Math.pow(dist / 24, 1.55));
    if (att < 0.004) continue;
 
+   const isFreshStart = s.phase === 'pushback';
    if (!v) {
     v = p.kind === 'prop' ? createPropVoice(ac, profileKey, i) : createJetVoice(ac, profileKey, i);
-    v.smoothedRpm = s.phase === 'pushback' ? 0 : s.rpm;
+    if (p.kind === 'prop') {
+     v.rpm1 = isFreshStart ? 0 : s.rpm;
+     v.rpm2 = isFreshStart ? 0 : s.rpm;
+     if (isFreshStart) {
+      v.startTime = now;
+      v.leftStarterFired = false;
+      triggerPropStarter(ac, v, now);
+     }
+    } else {
+     v.smoothedRpm = isFreshStart ? 0 : s.rpm;
+     if (isFreshStart) {
+      v.startTriggeredAt = now;
+      v.ptuPlayed = false;
+      triggerJetStart(ac, v, now);
+     }
+    }
+    v.lastTargetRpm = s.rpm || 0;
     voices.set(key, v);
    }
 
    const dtAudio = clamp(now - v.lastAudioTime, 0, 0.25);
    v.lastAudioTime = now;
    const targetRpm = Math.max(0, s.rpm || 0);
-   const tau = targetRpm <= 0.1 ? 1.25 : (v.smoothedRpm < 5.0 && targetRpm > v.smoothedRpm ? 0.75 : 0.18);
-   v.smoothedRpm += (targetRpm - v.smoothedRpm) * (1 - Math.exp(-dtAudio / tau));
-   if (targetRpm <= 0.1 && v.smoothedRpm <= 0.12) {
-    v.smoothedRpm = 0;
-    v.voiceGain.gain.setTargetAtTime(0, now, 0.06);
-    continue;
+
+   // Detect fresh start / shutdown transitions on an already-allocated voice
+   if (targetRpm > 0.1 && v.lastTargetRpm <= 0.1) {
+    if (v.kind === 'prop') {
+     v.startTime = now;
+     v.stopTime = -1;
+     v.leftStarterFired = false;
+     triggerPropStarter(ac, v, now);
+    } else {
+     v.startTriggeredAt = now;
+     v.ptuPlayed = false;
+     triggerJetStart(ac, v, now);
+    }
+   } else if (targetRpm <= 0.1 && v.lastTargetRpm > 0.1) {
+    if (v.kind === 'prop') v.stopTime = now;
    }
+   v.lastTargetRpm = targetRpm;
 
    const ex = eyeX - s.x, ey = eyeY - s.y, ez = eyeZ - s.z;
    const eLen = Math.max(1e-3, Math.hypot(ex, ey, ez));
    const vRadial = (vel.vx * ex + vel.vy * ey + vel.vz * ez) / eLen;
    const doppler = clamp(1 / (1 - clamp(vRadial / 42, -0.35, 0.35)), 0.78, 1.28);
 
-   seen.add(key);
-
-   const rpm = v.smoothedRpm;
-   const spool = clamp(rpm / 5.5, 0, 1);
-   const spoolPitch = 0.32 + 0.68 * spool;
-   const thrust = clamp((rpm - 5.5) / 8.0, 0, 1.15);
-   const togaBoost = s.phase === 'missed' ? clamp((rpm - 11.5) / 2.6, 0, 1) * 0.25 : 0;
-   const reverse = s.phase === 'roll' && (s.legT || 0) < 0.72 ? (1 - (s.legT || 0) / 0.72) : 0;
    const speedNorm = clamp(vel.speed / 18, 0, 1.2);
    const pan = clamp(right / Math.max(16, dist * 0.68), -0.85, 0.85);
    const airCutoff = clamp(15000 / (1 + dist * 0.09), 380, 15000);
@@ -617,65 +768,167 @@
    v.airFilter.frequency.setTargetAtTime(airCutoff, now, 0.08);
    if (v.panner) v.panner.pan.setTargetAtTime(pan, now, 0.06);
 
-   if (s.groundContact) {
-    v.rollFilter.frequency.setTargetAtTime(75 + speedNorm * 115, now, 0.08);
-    v.rollGain.gain.setTargetAtTime(clamp((vel.speed - 0.8) / 10, 0, 1) * 0.13 * spool, now, 0.08);
-   } else {
-    v.rollFilter.frequency.setTargetAtTime((620 + speedNorm * 1200) * doppler, now, 0.08);
-    v.rollGain.gain.setTargetAtTime(speedNorm * 0.11 * spool, now, 0.08);
-   }
-
    if (vel.gearStarted) triggerGearClunk(ac, v, 'start', now);
    if (vel.gearEnded) triggerGearClunk(ac, v, (s.gear ?? 1) >= 0.999 ? 'downlock' : 'uplock', now);
+   const gs = p.gearScale || 1.0;
    if (vel.gearMoving) {
     const isRetract = vel.gearDir < 0;
-    const hydFreq = (isRetract ? 840 : 620) * doppler;
+    const hydBase = (isRetract ? 840 : 620) / Math.pow(gs, 0.35);
+    const hydFreq = hydBase * doppler;
     v.gearHydOsc.frequency.setTargetAtTime(hydFreq, now, 0.06);
     v.gearHydFilter.frequency.setTargetAtTime(hydFreq * 1.1, now, 0.06);
-    v.gearHydGain.gain.setTargetAtTime(isRetract ? 0.21 : 0.16, now, 0.05);
-    v.gearMechFilter.frequency.setTargetAtTime((240 + speedNorm * 180) * doppler, now, 0.06);
-    v.gearMechGain.gain.setTargetAtTime(0.55 + speedNorm * 0.25, now, 0.05);
+    v.gearHydGain.gain.setTargetAtTime((isRetract ? 0.20 : 0.15) * clamp(gs, 0.75, 1.2), now, 0.05);
+    v.gearMechFilter.frequency.setTargetAtTime((240 + speedNorm * 180) * doppler / Math.pow(gs, 0.25), now, 0.06);
+    v.gearMechGain.gain.setTargetAtTime((0.52 + speedNorm * 0.24) * clamp(gs, 0.75, 1.2), now, 0.05);
    } else {
     v.gearHydGain.gain.setTargetAtTime(0, now, 0.05);
     v.gearMechGain.gain.setTargetAtTime(0, now, 0.05);
    }
 
    if (v.kind === 'jet') {
+    // Realistic jet spool-up (slower from cold start) & long inertial spool-down on shutdown
+    const isShutdown = targetRpm <= 0.1;
+    const tau = isShutdown ? 2.15 : (v.smoothedRpm < 5.0 && targetRpm > v.smoothedRpm ? 1.35 : 0.18);
+    v.smoothedRpm += (targetRpm - v.smoothedRpm) * (1 - Math.exp(-dtAudio / tau));
+
+    // A321 PTU bark ~2.6s into engine start
+    if (p.hasPtu && !v.ptuPlayed && v.startTriggeredAt > 0 && now - v.startTriggeredAt >= 2.6 && targetRpm > 0.1) {
+     v.ptuPlayed = true;
+     triggerA321Ptu(ac, v, now);
+    }
+
+    if (isShutdown && v.smoothedRpm <= 0.08) {
+     v.smoothedRpm = 0;
+     v.voiceGain.gain.setTargetAtTime(0, now, 0.08);
+     continue;
+    }
+
+    seen.add(key);
+    v.idleSince = null;
+
+    const rpm = v.smoothedRpm;
+    const spool = clamp(rpm / 5.5, 0, 1);
+    const spoolPitch = 0.16 + 0.84 * spool;
+    // Combustion roar drops quicker on fuel cut, while fan/core inertia winds down longer
+    const combFade = isShutdown ? Math.pow(spool, 1.8) : spool;
+    const thrust = clamp((rpm - 5.5) / 8.0, 0, 1.15);
+    const togaBoost = s.phase === 'missed' ? clamp((rpm - 11.5) / 2.6, 0, 1) * 0.25 : 0;
+    const reverse = s.phase === 'roll' && (s.legT || 0) < 0.72 ? (1 - (s.legT || 0) / 0.72) : 0;
+
+    if (s.groundContact) {
+     v.rollFilter.frequency.setTargetAtTime(75 + speedNorm * 115, now, 0.08);
+     v.rollGain.gain.setTargetAtTime(clamp((vel.speed - 0.8) / 10, 0, 1) * 0.13 * spool, now, 0.08);
+    } else {
+     v.rollFilter.frequency.setTargetAtTime((620 + speedNorm * 1200) * doppler, now, 0.08);
+     v.rollGain.gain.setTargetAtTime(speedNorm * 0.11 * spool, now, 0.08);
+    }
+
     const jetCutoff = (p.jetCutoffBase + thrust * p.jetCutoffSpan + reverse * p.revCutoffBoost) * spoolPitch * (0.9 + 0.1 * doppler);
     v.jetFilter.frequency.setTargetAtTime(jetCutoff, now, 0.08);
-    v.jetGain.gain.setTargetAtTime((p.jetGainBase + thrust * p.jetGainSpan + reverse * p.revGainBoost + togaBoost * 0.40) * spool, now, 0.08);
+    v.jetGain.gain.setTargetAtTime((p.jetGainBase + thrust * p.jetGainSpan + reverse * p.revGainBoost + togaBoost * 0.40) * combFade, now, 0.08);
 
     v.subFilter.frequency.setTargetAtTime((p.subCutoffBase + thrust * p.subCutoffSpan + reverse * 55) * spoolPitch, now, 0.08);
-    v.subGain.gain.setTargetAtTime((p.subGainBase + thrust * p.subGainSpan + reverse * 0.28 + togaBoost * 0.24) * spool, now, 0.08);
+    v.subGain.gain.setTargetAtTime((p.subGainBase + thrust * p.subGainSpan + reverse * 0.28 + togaBoost * 0.24) * combFade, now, 0.08);
 
-    v.bypassFilter.frequency.setTargetAtTime(p.bypassFreq * (0.85 + 0.3 * thrust) * spoolPitch * doppler, now, 0.08);
-    v.bypassGain.gain.setTargetAtTime(p.bypassGain * (0.4 + 0.8 * thrust) * spool, now, 0.08);
+    // Subtle A321 approach whistle clarity
+    const appBoost = (profileKey === 'a321' && s.phase === 'approach') ? 0.06 : 0;
+    v.bypassFilter.frequency.setTargetAtTime((appBoost ? 640 : p.bypassFreq * (0.85 + 0.3 * thrust)) * spoolPitch * doppler, now, 0.08);
+    v.bypassGain.gain.setTargetAtTime((p.bypassGain * (0.4 + 0.8 * thrust) + appBoost) * spool, now, 0.08);
 
     const fanBase = (p.fanBase + thrust * p.fanSpan + reverse * 110) * spoolPitch * doppler;
     const fanActive = clamp((thrust - p.fanThreshold) / (1 - p.fanThreshold), 0, 1.2);
+    const windDownWhine = isShutdown ? 0.035 * spool : 0;
     v.fanOsc1.frequency.setTargetAtTime(fanBase, now, 0.08);
     v.fanOsc2.frequency.setTargetAtTime(fanBase * p.fanDetune, now, 0.08);
     v.fanFilter.frequency.setTargetAtTime(fanBase * 1.25, now, 0.08);
-    v.fanGain.gain.setTargetAtTime((Math.pow(fanActive, 1.25) * p.fanGainSpan + reverse * 0.02 + togaBoost * 0.07) * spool, now, 0.08);
+    v.fanGain.gain.setTargetAtTime((Math.pow(fanActive, 1.25) * p.fanGainSpan + reverse * 0.02 + togaBoost * 0.07) * spool + windDownWhine, now, 0.08);
 
     v.voiceGain.gain.setTargetAtTime(att * spool * (p.voiceBase + thrust * p.voiceSpan + reverse * p.revVoiceBoost + togaBoost), now, 0.07);
    } else {
-    const bpf = (p.bpfBase + thrust * p.bpfSpan + reverse * 12) * spoolPitch * doppler;
-    v.propOsc1.frequency.setTargetAtTime(bpf, now, 0.08);
-    v.propOsc2.frequency.setTargetAtTime(bpf * p.bpfDetune, now, 0.08);
-    v.propSub.frequency.setTargetAtTime(bpf * 0.5, now, 0.08);
-    v.propFilter.frequency.setTargetAtTime((p.propCutoffBase + thrust * p.propCutoffSpan + reverse * 220) * spoolPitch * (0.9 + 0.1 * doppler), now, 0.08);
-    v.propGain.gain.setTargetAtTime((p.propGainBase + thrust * p.propGainSpan + reverse * 0.16 + togaBoost * 0.22) * spool, now, 0.08);
-    v.lfo.frequency.setTargetAtTime((p.lfoBase + thrust * p.lfoSpan + togaBoost * 3.5) * spoolPitch, now, 0.08);
-    v.turbFilter.frequency.setTargetAtTime((p.turbCutoffBase + thrust * p.turbCutoffSpan) * spoolPitch * doppler, now, 0.08);
-    v.turbGain.gain.setTargetAtTime((p.turbGainBase + thrust * p.turbGainSpan + reverse * 0.12 + togaBoost * 0.10) * spool, now, 0.08);
-    v.voiceGain.gain.setTargetAtTime(att * spool * (p.voiceBase + thrust * p.voiceSpan + reverse * p.revVoiceBoost + togaBoost), now, 0.07);
+    // Turboprop: follow explicit Left/Right targets from 3D sim (or staggered fallback) + long inertial wind-down!
+    const hasPair = Array.isArray(s.rpms) && s.rpms.length >= 2;
+    const baseShutdown = targetRpm <= 0.1;
+    const target1 = hasPair ? Math.max(0, s.rpms[0] || 0) : ((!baseShutdown && v.startTime > 0 && now - v.startTime < (p.staggerStart || 2.8)) ? 0 : targetRpm);
+    const target2 = hasPair ? Math.max(0, s.rpms[1] || 0) : targetRpm;
+    const isShutdown = target1 <= 0.1 && target2 <= 0.1;
+
+    if (target1 > 0.1 && !v.leftStarterFired && v.rpm1 < 1.0) {
+     v.leftStarterFired = true;
+     triggerPropStarter(ac, v, now);
+    }
+
+    const tau2 = target2 <= 0.1 ? 2.65 : (v.rpm2 < 5.0 && target2 > v.rpm2 ? 1.55 : 0.20);
+    const tau1 = target1 <= 0.1 ? 2.65 : (v.rpm1 < 5.0 && target1 > v.rpm1 ? 1.55 : 0.20);
+    v.rpm2 += (target2 - v.rpm2) * (1 - Math.exp(-dtAudio / tau2));
+    v.rpm1 += (target1 - v.rpm1) * (1 - Math.exp(-dtAudio / tau1));
+
+    const maxRpm = Math.max(v.rpm1, v.rpm2);
+    if (isShutdown && maxRpm <= 0.08) {
+     v.rpm1 = 0; v.rpm2 = 0;
+     v.voiceGain.gain.setTargetAtTime(0, now, 0.08);
+     continue;
+    }
+
+    seen.add(key);
+    v.idleSince = null;
+
+    const spool1 = clamp(v.rpm1 / 5.5, 0, 1);
+    const spool2 = clamp(v.rpm2 / 5.5, 0, 1);
+    const spoolMax = Math.max(spool1, spool2);
+    const avgRpm = (v.rpm1 + v.rpm2) * 0.5;
+    const thrust = clamp((avgRpm - 5.5) / 8.0, 0, 1.15);
+    const togaBoost = s.phase === 'missed' ? clamp((avgRpm - 11.5) / 2.6, 0, 1) * 0.25 : 0;
+    const reverse = s.phase === 'roll' && (s.legT || 0) < 0.72 ? (1 - (s.legT || 0) / 0.72) : 0;
+
+    if (s.groundContact) {
+     v.rollFilter.frequency.setTargetAtTime(75 + speedNorm * 115, now, 0.08);
+     v.rollGain.gain.setTargetAtTime(clamp((vel.speed - 0.8) / 10, 0, 1) * 0.13 * spoolMax, now, 0.08);
+    } else {
+     v.rollFilter.frequency.setTargetAtTime((620 + speedNorm * 1200) * doppler, now, 0.08);
+     v.rollGain.gain.setTargetAtTime(speedNorm * 0.11 * spoolMax, now, 0.08);
+    }
+
+    // Blade-passing frequency drops all the way to slow ~10 Hz "whump... whump..." during start/stop
+    const pitch1 = 0.15 + 0.85 * spool1;
+    const pitch2 = 0.15 + 0.85 * spool2;
+    const t1 = clamp((v.rpm1 - 5.5) / 8.0, 0, 1.15);
+    const t2 = clamp((v.rpm2 - 5.5) / 8.0, 0, 1.15);
+
+    // Beta Range (reverse pitch on landing roll): deeper gravelly BPF dip + resonant mid-low roar
+    const betaDip = reverse * (p.betaBpfDip || -8);
+    const bpf1 = Math.max(8, (p.bpfBase + t1 * p.bpfSpan + betaDip) * pitch1 * doppler);
+    const bpf2 = Math.max(8, (p.bpfBase + t2 * p.bpfSpan + betaDip) * p.bpfDetune * pitch2 * doppler);
+
+    v.propOsc1.frequency.setTargetAtTime(bpf1, now, 0.08);
+    v.propSub1.frequency.setTargetAtTime(bpf1 * 0.5, now, 0.08);
+    v.propFilter1.frequency.setTargetAtTime((p.propCutoffBase + t1 * p.propCutoffSpan + reverse * (p.betaCutoffBoost || 260)) * pitch1 * (0.9 + 0.1 * doppler), now, 0.08);
+    v.propFilter1.Q.setTargetAtTime(1.8 + reverse * 1.1, now, 0.08);
+    v.propGain1.gain.setTargetAtTime((p.propGainBase + t1 * p.propGainSpan + reverse * (p.betaGainBoost || 0.22) + togaBoost * 0.18) * 0.55 * spool1, now, 0.08);
+
+    v.propOsc2.frequency.setTargetAtTime(bpf2, now, 0.08);
+    v.propSub2.frequency.setTargetAtTime(bpf2 * 0.5, now, 0.08);
+    v.propFilter2.frequency.setTargetAtTime((p.propCutoffBase + t2 * p.propCutoffSpan + reverse * (p.betaCutoffBoost || 260)) * pitch2 * (0.9 + 0.1 * doppler), now, 0.08);
+    v.propFilter2.Q.setTargetAtTime(1.8 + reverse * 1.1, now, 0.08);
+    v.propGain2.gain.setTargetAtTime((p.propGainBase + t2 * p.propGainSpan + reverse * (p.betaGainBoost || 0.22) + togaBoost * 0.18) * 0.55 * spool2, now, 0.08);
+
+    // Blade-chop LFO slows smoothly with prop wind-down
+    v.lfo.frequency.setTargetAtTime(Math.max(1.5, (p.lfoBase + thrust * p.lfoSpan + togaBoost * 3.5) * (0.18 + 0.82 * spoolMax)), now, 0.08);
+
+    // Gas-generator hiss drops faster on fuel cutoff than inertial prop wind-down
+    const turbFade = isShutdown ? Math.pow(spoolMax, 2.0) : spoolMax;
+    v.turbFilter.frequency.setTargetAtTime((p.turbCutoffBase + thrust * p.turbCutoffSpan) * (0.3 + 0.7 * spoolMax) * doppler, now, 0.08);
+    v.turbGain.gain.setTargetAtTime((p.turbGainBase + thrust * p.turbGainSpan + reverse * 0.14 + togaBoost * 0.10) * turbFade, now, 0.08);
+
+    v.voiceGain.gain.setTargetAtTime(att * spoolMax * (p.voiceBase + thrust * p.voiceSpan + reverse * p.revVoiceBoost + togaBoost), now, 0.07);
    }
   }
 
+  // Fade out unseen/idle voices and auto-dispose after 3.5s to keep CPU lean in large missions.
   for (const [key, v] of voices.entries()) {
    if (!seen.has(key)) {
     v.voiceGain.gain.setTargetAtTime(0, now, 0.06);
+    if (v.idleSince === null) v.idleSince = now;
+    else if (now - v.idleSince > 3.5) disposeVoice(key);
    }
   }
  }
@@ -852,7 +1105,7 @@
 
  function setEnabled(on) {
   enabled = !!on;
-  if (enabled) { resumePending = false; unlock(); }
+  if (enabled) unlock();
   syncMaster();
  }
 
@@ -864,23 +1117,13 @@
 
  document.addEventListener('visibilitychange', () => {
   hidden = document.hidden;
-  if (!hidden && enabled && ctx) unlock();
   syncMaster();
  });
 
- window.addEventListener('pageshow', () => {
-  hidden = document.hidden;
-  if (!hidden && enabled && ctx) unlock();
-  syncMaster();
- });
- ['pointerdown', 'touchend', 'keydown'].forEach(ev => {
-  window.addEventListener(ev, event => {
-   hidden = document.hidden;
-   if (enabled && !document.hidden) {
-    if (event.isTrusted) resumePending = false;
-    unlock();
-   }
-  }, { passive: true, capture: true });
+ ['pointerdown', 'keydown'].forEach(ev => {
+  window.addEventListener(ev, () => {
+   if (enabled) unlock();
+  }, { passive: true });
  });
 
  const api = {

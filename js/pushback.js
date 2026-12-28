@@ -181,13 +181,13 @@ function createPushbackFleet(scene) {
   let z=hitchZ+Math.sin(yaw)*1.94*unit;
   const returning=released&&age>=6;
   if (returning) {
-   // With the towbar on the rear hitch, drive nose-first towards the apron.
+   // Reverse outward away from the aircraft nose & engine ingestion zone, then clear into the apron.
    const sign=dx>0 ? 1 : -1;
    const turn=ease((age-6)/6)*Math.PI/2;
-   const radius=.92;
-   x-=sign*radius*Math.sin(turn);
+   const radius=.95;
+   x+=sign*radius*Math.sin(turn);
    z-=radius*(1-Math.cos(turn));
-   yaw+=sign*turn;
+   yaw-=sign*turn;
    const home=ease((age-12)/16);
    z+=(siteZ(job.stand[1]+9)-z)*home;
   }
@@ -215,8 +215,8 @@ function createPushbackFleet(scene) {
   flight._tugPos={x,z,yaw};
   // Adjust the fork height about the hitch, keeping the pin on the axle.
   bar.matrixAutoUpdate=false;
-  bar.matrix.makeRotationZ(returning?Math.PI:yaw-barHeading)
-   .setPosition(returning?1.94:-1.94,0,.35);
+  bar.matrix.makeRotationZ(returning?0:yaw-barHeading)
+   .setPosition(-1.94,0,.35);
   if (!released) {
    bar.matrix.elements[2]=(.35-ay/unit)*(1-approach)/2.815;
   } else if (!returning) {

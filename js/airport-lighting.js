@@ -2443,19 +2443,25 @@ function createAirportRenderer(surface) {
    grp.userData.lastExtension=item.gear??1;
    grp.userData.lastContact=item.groundContact;
    if (grp.userData.rotors) {
-    const targetRpm = item.engineRpm || 0;
-    if (grp.userData.currentRpm === undefined) grp.userData.currentRpm = targetRpm;
-    if (grp.userData.rotorAngle === undefined) grp.userData.rotorAngle = 0;
-    const spoolRate = targetRpm > grp.userData.currentRpm ? 2.2 : 1.5;
-    grp.userData.currentRpm += (targetRpm - grp.userData.currentRpm) * Math.min(1, dt * spoolRate);
-    if (targetRpm === 0 && grp.userData.currentRpm < 0.05) grp.userData.currentRpm = 0;
-    grp.userData.rotorAngle = (grp.userData.rotorAngle + dt * grp.userData.currentRpm) % (Math.PI * 2);
-    const blurAlpha = Math.max(0, Math.min(1, (grp.userData.currentRpm - 10) / 16));
-    if(detailed)for (const r of grp.userData.rotors) {
-     r.group.rotation.x = grp.userData.rotorAngle * r.dir;
-     if (r.blurMat) r.blurMat.opacity = blurAlpha * 0.24;
-     if (r.tipBlurMat) r.tipBlurMat.opacity = blurAlpha * 0.22;
+    const fallbackRpm = item.engineRpm || 0;
+    let maxRpm = 0;
+    for (const r of grp.userData.rotors) {
+     const rTarget = item.engineRpms ? (r.group.position.z < 0 ? item.engineRpms[0] : item.engineRpms[1]) : fallbackRpm;
+     if (r.currentRpm === undefined) r.currentRpm = rTarget;
+     if (r.rotorAngle === undefined) r.rotorAngle = 0;
+     const spoolRate = rTarget > r.currentRpm ? (r.currentRpm < 5 ? 1.1 : 2.2) : (rTarget <= 0.1 ? 0.42 : 1.5);
+     r.currentRpm += (rTarget - r.currentRpm) * Math.min(1, dt * spoolRate);
+     if (rTarget === 0 && r.currentRpm < 0.04) r.currentRpm = 0;
+     r.rotorAngle = (r.rotorAngle + dt * r.currentRpm) % (Math.PI * 2);
+     if (r.currentRpm > maxRpm) maxRpm = r.currentRpm;
+     const blurAlpha = Math.max(0, Math.min(1, (r.currentRpm - 10) / 16));
+     if (detailed) {
+      r.group.rotation.x = r.rotorAngle * r.dir;
+      if (r.blurMat) r.blurMat.opacity = blurAlpha * 0.24;
+      if (r.tipBlurMat) r.tipBlurMat.opacity = blurAlpha * 0.22;
+     }
     }
+    grp.userData.currentRpm = maxRpm;
    }
    if (grp.userData.surfaces && item.surfaceAngles) {
     const tgt = item.surfaceAngles;

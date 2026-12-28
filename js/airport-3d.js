@@ -462,17 +462,40 @@ function render(){
   const leg=f.path&&f.path[0],legT=leg&&leg.duration?clamp(leg.elapsed/leg.duration,0,1):0;
   const altFt=f.position[2]*sceneFeet;
   let engineRpm=0;
-  if(f.phase==='pushback')engineRpm=legT>.35?6.5:0;
-  else if(['ready','hold','lined','vacated'].includes(f.phase))engineRpm=7.5;
-  else if(['taxi','backtrack','turn','exit','parking'].includes(f.phase))engineRpm=(f.path?.length&&!f.held)?9.5:7.5;
-  else if(f.phase==='takeoff')engineRpm=7.5+5.9*clamp(legT/.15,0,1);
-  else if(f.phase==='roll')engineRpm=12.5-3.0*legT;
-  else if(f.phase==='missed')engineRpm=11.5+2.6*clamp(legT/.28,0,1);
-  else if(['air','departed'].includes(f.phase))engineRpm=altFt<1500?13.4:13.4-.5*clamp((altFt-1500)/2500,0,1);
-  else if(['approach','arrival','holding'].includes(f.phase))engineRpm=11.5;
+  if(f.phase==='gate'||f.phase==='cleared'){f._engineStartedAt=null;f._engineStoppedAt=null;engineRpm=0;}
+  else if(f.phase==='parked'){
+   if(f._engineStartedAt!=null&&f._engineStoppedAt==null)f._engineStoppedAt=game.time;
+   engineRpm=0;
+  }else if(f.phase==='pushback'){
+   f._engineStoppedAt=null;
+   if(f._engineStartedAt==null&&(legT>.35||!f.path||f.path.length<=1))f._engineStartedAt=game.time;
+   engineRpm=f._engineStartedAt!=null?6.5:0;
+  }else{
+   f._engineStoppedAt=null;
+   if(f._engineStartedAt==null)f._engineStartedAt=game.time-10;
+   if(['ready','hold','lined','vacated'].includes(f.phase))engineRpm=7.5;
+   else if(['taxi','backtrack','turn','exit','parking'].includes(f.phase))engineRpm=(f.path?.length&&!f.held)?9.5:7.5;
+   else if(f.phase==='takeoff')engineRpm=7.5+5.9*clamp(legT/.15,0,1);
+   else if(f.phase==='roll')engineRpm=12.5-3.0*legT;
+   else if(f.phase==='missed')engineRpm=11.5+2.6*clamp(legT/.28,0,1);
+   else if(['air','departed'].includes(f.phase))engineRpm=altFt<1500?13.4:13.4-.5*clamp((altFt-1500)/2500,0,1);
+   else if(['approach','arrival','holding'].includes(f.phase))engineRpm=11.5;
+  }
+  let engineRpms=null;
+  if(isProp(f)){
+   if(f.phase==='parked'&&f._engineStoppedAt!=null){
+    const stopAge=game.time-f._engineStoppedAt;
+    engineRpms=[stopAge>=1.0?0:5.5,0];
+   }else if(engineRpm>0&&f._engineStartedAt!=null){
+    const startAge=game.time-f._engineStartedAt;
+    engineRpms=[startAge>=3.2?engineRpm:0,engineRpm];
+   }else{
+    engineRpms=[0,0];
+   }
+  }
   const gear=f.gear??(f.position[2]>4?0:1);
   const groundContact=f.position[2]<.3&&gear>.98;
-  audioSources.push({id:f.id,model:f.model,x,y,z,rpm:engineRpm,phase:f.phase,legT,groundContact,gear});
+  audioSources.push({id:f.id,model:f.model,x,y,z,rpm:engineRpm,rpms:engineRpms,phase:f.phase,legT,groundContact,gear});
   // Compute physically accurate control surface deflections (flaps, elevators, rudder, ailerons).
   let flap=0;
   if(['taxi','hold','backtrack','turn','lined','takeoff'].includes(f.phase))flap=.42;
@@ -489,7 +512,7 @@ function render(){
   const elevator=clamp(-(f.pitch||0)*1.6-(f.phase==='takeoff'&&legT>.45?.18:0)-(f.phase==='approach'&&altFt<120?.22:0),-.38,.38);
   const rudder=clamp(yawRate*.42+(f.bank||0)*.55,-.42,.42);
   const aileron=clamp((f.bank||0)*1.35,-.38,.38);
-  items.push({flight:f,airframe:flights[i],mesh:drawLitScene?flights[i].cleanMesh:[...flights[i].cleanMesh,...flights[i].rotors.flatMap(r=>r.mesh),...flights[i].surfaces.flatMap(s=>s.mesh),...landingGearMesh(flights[i],f.gear??1)],gears:flights[i].gears,rotors:flights[i].rotors,surfaces:flights[i].surfaces,surfaceAngles:{flap,elevator,rudder,aileron},engineRpm,groundContact,motionTime:game.time,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
+  items.push({flight:f,airframe:flights[i],mesh:drawLitScene?flights[i].cleanMesh:[...flights[i].cleanMesh,...flights[i].rotors.flatMap(r=>r.mesh),...flights[i].surfaces.flatMap(s=>s.mesh),...landingGearMesh(flights[i],f.gear??1)],gears:flights[i].gears,rotors:flights[i].rotors,surfaces:flights[i].surfaces,surfaceAngles:{flap,elevator,rudder,aileron},engineRpm,engineRpms,groundContact,motionTime:game.time,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
   const [sx,sy,,lens]=project([x,y+1,z]);
   if(lens>.03&&sx>0&&sx<w&&sy>0&&sy<h)hits.push({x:sx,y:sy,i});
  });

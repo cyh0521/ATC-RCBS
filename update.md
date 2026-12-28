@@ -1,5 +1,40 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
-更新於 2026-12-28
+更新於 2026-12-29
+
+## 2026-12-29 凌晨：手機橫／直版暗色航電 EFSTS 管制條、全版本機型全稱與 WebGL 降級重試
+
+本節記錄 `2026-12-28` 晚間至 `2026-12-29` 凌晨於 `css/scene-mobile.css`、`js/airport-console.js`、`js/airport-lighting.js` 與 `scene.html` 的更新（已透過無頭 Microsoft Edge 確認 `js/airport-console.js` V8 語法檢查為 `OK`，實際手機直／橫版與電腦版畫面由使用者即時檢視回饋微調）。
+
+- **全版本機型顯示全稱與三版排版統一（`js/airport-console.js`、`scene.html`、`css/scene-mobile.css`）**：
+  - 移除 `js/airport-console.js` 中桌面／手機橫版與手機直版的 `shortModel` 縮寫轉換，所有版本統一顯示機型全稱（`B737-800`、`A321-200`、`ATR 72-600`、`MD-82`）。
+  - **電腦版（`scene.html`）**：調整 `.strip` 欄寬為 `1.28fr / 0.68fr / 1.04fr`、右欄改為「上行狀態、下行席位徽章」；統一程序文字（`.efsts-fix-main`）與狀態文字（`.strip-phase`）為 `700 11.5px/1.15 Consolas, "Microsoft JhengHei", system-ui`，壓薄 `.strip-seat`（`8.5px`、`padding: 1.5px 6px`）以與時刻等高對齊。
+  - **手機橫版（`css/scene-mobile.css`）**：維持緊湊左欄 `--side-width: clamp(210px, 32vw, 278px)`，選中管制條改為精簡上下兩區（第二列橫跨顯示程序／跑道與時刻，底部內距 `6px` 避開進度條）；下方手風琴管制選項改為等寬 CSS Grid（1／2／3／4 欄依按鈕數自適應並與管制條左右切齊）。
+  - **手機直版（`js/airport-console.js`、`css/scene-mobile.css`）**：補齊中／右欄垂直分隔線與航點 ICAO 徽章（`.strip-icao`），並統一中／右欄字體堆疊與字重（`700 clamp(12px, 3.3vw, 13.5px)/1.1`）。
+- **離進場色系統一與手機橫／直版暗色航電 EFSTS 風格（`css/scene-mobile.css`、`js/airport-console.js`）**：
+  - 確立全介面色彩分工：**離場（DEP）＝藍色系**、**進場（ARR）＝琥珀橘黃系**、**指令按鈕亮條／GND／開放跑道＝綠與琥珀語意色**；SMR／TMA 雷達離場目標亦同步由青綠改為天空藍 `#38bdf8`。
+  - **手機直／橫版管制條轉為暗色航電模式**：離場採深海夜藍面板（`#16293d → #0f1d2c`）＋發光藍柱＋亮藍程序文字與半透明 `RCSS` 徽章；進場採深琥珀暗棕面板（`#2e2213 → #20170c`）＋發光橘柱＋亮金程序文字與半透明 `RCKH` 徽章；手機直版選中航班標籤連動改為深藍／深琥珀發光亮框＋純白字，操作提醒紅點移除白邊。
+- **WebGL Renderer 建立失敗自動降級重試（`js/airport-lighting.js`）**：
+  - `createAirportRenderer()` 新增三段式建立重試：依序嘗試完整參數（`antialias: !isPhone, powerPreference: 'high-performance'`）→ 關閉反鋸齒（`antialias: false`）→ 放寬 `failIfMajorPerformanceCaveat: false`，失敗時於 Console 輸出詳細錯誤以利排障。
+- **快取版本更新（`scene.html`）**：`css/scene-mobile.css?v=landscape-glass17`、`js/airport-console.js?v=landscape-glass7`、`js/airport-lighting.js?v=runway-track7`。
+
+## 2026-12-29 凌晨：音效最佳化、雙發螺旋槳先後啟閉、牽引車撤離修正與 06 跑道頭鋪面統一
+
+本節記錄 `2026-12-29` 凌晨於 `js/airport-audio.js`、`js/airport-3d.js`、`js/airport-lighting.js`、`js/pushback.js` 與 `js/airport-details.js` 的更新（已以無頭 Microsoft Edge V8 完成各修改 JS 檔語法檢查及 `airport-audio.js` 5 機型與雙發啟閉流程測試；實際 3D 畫面表現與瀏覽器實聽平衡待使用者確認）。
+
+- **機型音效全面最佳化與真實啟閉流程（`js/airport-audio.js`、`js/airport-3d.js`、`js/airport-lighting.js`）**：
+  - **A321-200 與 MD-82 平衡調整**：於 `airport-audio.js` 為 A321-200（`a321`）新增發動機啟動約 2.6 秒後觸發的經典 **PTU 液壓「汪汪」測試聲**（`triggerA321Ptu()`），並微調進場氣流哨音與低推力風扇門檻；同時下修 MD-82（`md82`）的 `drive`（`3.10`）與 `jetGain`／`subGain`／`voiceBase`，保留 JT8D 低旁通比厚重粗獷感但與其他噴射機取得音量平衡。
+  - **預留 `C-130` 聲道與起落架分化**：`resolveProfileKey()` 新增 `C-130`（`c130` 四發重型渦槳聲道）；`triggerGearClunk()` 與液壓收放聲改依各機型 `gearScale` 調整音高與撞擊厚度（ATR 72 較輕脆，噴射機與 C-130 較低沉厚重）。
+  - **修復後推多段重啟與進場單發 Bug**：於 `airport-3d.js` 改以 `f._engineStartedAt` 與 `f._engineStoppedAt`（使用 `== null`／`!= null` 同時涵蓋初始 `undefined` 狀態）鎖定後推開車與停妥關車狀態，解決後推進入轉彎段時 `legT` 歸零導致發動機重複熄火重啟的問題，以及進場來機僅單邊螺旋槳轉動的問題。
+  - **螺旋槳機先後啟動與慢速慣性滑轉關車**：`airport-3d.js` 為渦槳機提供獨立雙發目標轉速 `engineRpms = [左發, 右發]`（後推先起動右側，間隔 3.2 模擬秒再起動左側；停妥右側先切油、1 秒後左側切油）；`airport-lighting.js` 改為每具螺旋槳獨立維護轉速與旋轉角度並將關車減速率調慢至 `0.42`，`airport-audio.js` 同步改為獨立左右聲道（`rpm1`／`rpm2`）、氣體產生器起動馬達音（`triggerPropStarter()`）、落地 **Beta Range 負槳距反推**粗啞氣流聲，以及長慣性降轉關車（`tau = 2.65s`）。
+  - **閒置聲道自動回收**：航機離場遠離或完全關車靜止超過 `3.5` 秒後，自動呼叫 `disposeVoice()` 釋放 Web Audio 節點。
+- **牽引車後推撤離路徑修正（`js/pushback.js`）**：
+  - 將解開拖桿後（`age >= 6` 秒）的撤離轉向改為 `x += sign * radius * Math.sin(turn)`、`yaw -= sign * turn`，使牽引車朝**遠離機鼻與發動機進氣危險區的外側**轉向機坪再駛回待命區，不再往機身方向回切；同步對齊撤離時拖桿旋轉方向與偏移位置。
+- **RWY 06 跑道頭鋪面統一為完整瀝青跑道（`js/airport-details.js`）**：
+  - 移除 RWY 06 西側（`x = 30–190`）原本覆蓋的沙色舊混凝土區塊與接縫格線，改以底下完整連貫的深色瀝青跑道面（`runwayMat`）呈現，並於最西端（`x = 30`）補上跑道端白色橫線，保留標準白色邊線、內移跑道頭箭頭與 `06` 跑道頭橫線。
+- **手機版介面與雙步滑行確認調整（`css/scene-mobile.css`、`js/airport-console.js`、`scene.html`）**：
+  - 於 `css/scene-mobile.css` 新增直式指令區 `data-count="4".."9"` 之 3 欄 × 2 列緊湊格線配置（`grid-auto-rows: 31px`），確保 4–9 個選項可完整容納於固定高度（`68px`）操作區內而不擠壓 3D 視野。
+  - 配合 `js/airport-console.js` 的滑行／預覽雙步確認流程（`.taxi-options`、`.taxi-confirm-page`、`確認…` 與返回鍵），於手機版點擊滑行指令先顯示預覽路徑，再按下「確認」執行，降低誤觸風險。
+  - 同步更新 `scene.html` 快取版本（含 `airport-audio.js?v=mobile-resume39`、`airport-console.js?v=landscape-glass7`、`airport-3d.js?v=label-glass5`、`airport-lighting.js?v=runway-track8` 等）。
 
 ## 2026-12-28 下午：3D 航機標籤毛玻璃改版、視角分流顯示與手機橫版 Glass HUD 升級
 
