@@ -98,6 +98,10 @@ globalThis.RCBSVegetation=(()=>{
          float phase=dot(root,vec2(.68,.32))+windTime;
          transformed.x+=${amount}*uv.y*uv.y*(sin(phase)+.42*sin(phase*2.3));
        `);
+       s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',`
+         #include <alphatest_fragment>
+         diffuseColor.a=1.;
+       `);
      };
      return mat;
    }
@@ -257,12 +261,21 @@ globalThis.RCBSVegetation=(()=>{
    brush.arc(64,64,51,0,Math.PI*2);
    brush.fill();
    brush.drawImage(atlas,0,0,128,128);
-   const card=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(stampMap),alphaTest:.43});
+   const card=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(stampMap),alphaTest:.43});
    card.onBeforeCompile=shader=>{
-     shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+     shader.vertexShader=shader.vertexShader
+       .replace('#include <defaultnormal_vertex>',`
+       #include <defaultnormal_vertex>
+       transformedNormal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
+     `)
+       .replace('#include <project_vertex>',`
        vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
        mvPosition.xy+=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
        gl_Position=projectionMatrix*mvPosition;
+     `);
+     shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
+       #include <alphatest_fragment>
+       diffuseColor.a=1.;
      `);
    };
    for(const mesh of stands){

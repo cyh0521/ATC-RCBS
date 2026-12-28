@@ -24,12 +24,26 @@ function createAirportRenderer(surface) {
   }
   return new THREE.CanvasTexture(target);
  }
- let renderer;
+ let renderer, lastError;
  try {
   diagnostics?.record('webgl-create');
-  renderer = new THREE.WebGLRenderer({ canvas: surface, antialias: !isPhone, alpha: true, powerPreference: 'high-performance' });
+  const attempts = [
+   { canvas: surface, antialias: !isPhone, alpha: true, powerPreference: 'high-performance' },
+   { canvas: surface, antialias: false, alpha: true },
+   { canvas: surface, antialias: false, alpha: true, failIfMajorPerformanceCaveat: false }
+  ];
+  for (const opts of attempts) {
+   try {
+    renderer = new THREE.WebGLRenderer(opts);
+    if (renderer) break;
+   } catch (err) {
+    lastError = err;
+   }
+  }
+  if (!renderer) throw lastError || new Error('WebGL context creation returned null');
   diagnostics?.record('webgl-create','end');
  } catch (e) {
+  console.error('WebGLRenderer creation failed:', e);
   diagnostics?.record('webgl-create','error',e.message);
   return null;
  }
@@ -932,10 +946,14 @@ function createAirportRenderer(surface) {
    const nearBoost=1+.75*Math.max(0,1-dist/90);
    const obsFade=l.kind==='obstacle'?Math.exp(-dist*.0018)*.65:1;
    const taxiFade=l.kind==='taxi'?.32*Math.exp(-dist*.0014):1;
-   const intensity=strength*fieldLightGain(l,time)*taxiFade*nearBoost*obsFade;
-   const size=cam.plan?Math.min(11,5+Math.sqrt(cam.zoom||1)*2):Math.min(26,2.6+260/(dist+12));
-   flux.setXYZW(i,(rgb>>16)*intensity/255,((rgb>>8)&255)*intensity/255,(rgb&255)*intensity/255,
-    dpr*size*(l.kind==='mast'?2.4:l.kind==='taxi'?1.35:flash?2.2:l.kind==='guard'?1.65:l.kind==='obstacle'?.75:1));
+   const farFade=cam.plan?1:(l.kind==='mast'||l.kind==='guard'?1/(1+Math.pow(dist/360,1.8)):1/(1+Math.pow(dist/520,1.55)));
+   const cosRwy=Math.abs(dx)/(Math.hypot(dx,dz)||1);
+   const dirFade=!cam.plan&&(l.kind==='approach'||flash||l.kind==='papi')?(.28+.72*cosRwy*cosRwy):1;
+   const intensity=strength*fieldLightGain(l,time)*taxiFade*nearBoost*obsFade*farFade*dirFade;
+   const size=cam.plan?Math.min(11,5+Math.sqrt(cam.zoom||1)*2):Math.min(26,1.35+260/(dist+12));
+   const farScale=cam.plan?0:Math.min(1,dist/600);
+   const kindScale=l.kind==='mast'?2.4-1.25*farScale:l.kind==='taxi'?1.35-.35*farScale:flash?2.2-.95*farScale:l.kind==='guard'?1.65-.65*farScale:l.kind==='obstacle'?.75:1;
+   flux.setXYZW(i,(rgb>>16)*intensity/255,((rgb>>8)&255)*intensity/255,(rgb&255)*intensity/255,dpr*size*kindScale);
   });
   flux.needsUpdate=true;
  }

@@ -527,8 +527,9 @@ function render(){
   const ptHalo=(px,py,pz,r,col,a)=>{
    const p=project([siteX(px),py,siteZ(pz)]);
    if(p[3]<=.03||p[0]<-20||p[0]>w+20||p[1]<-20||p[1]>h+20)return;
-   const rad=clamp(r*scale*.12*clamp(p[3],.15,1),1.2,r*2.0);
-   const fade=a*clamp(p[3]*1.35,.06,1);
+   const inv=1/Math.max(.25,p[3]);
+   const rad=clamp(r*scale*.12*clamp(inv,.08,1),1.0,r*2.0);
+   const fade=a*clamp(inv*1.35,.04,1);
    const g=ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],rad);
    g.addColorStop(0,`rgba(${col},${fade*lMul})`);g.addColorStop(1,`rgba(${col},0)`);
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p[0],p[1],rad,0,Math.PI*2);ctx.fill();
@@ -539,7 +540,7 @@ function render(){
    const c=sy>0?lamp.b:lamp.a;
    if(c)ptHalo(lamp.x,lamp.y,lamp.z,3*Math.sqrt(gain),[(c>>16),(c>>8)&255,c&255].join(','),.9);
   }
-  if(Math.sin(game.time*4)>.2){
+  if(!drawLitScene&&Math.sin(game.time*4)>.2){
    if(true){
     const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
     ptHalo(1425+x*k,.055+(h+3.3)*k*siteScale,facade+z*k,2.4,'255,70,60',.58);
@@ -568,9 +569,11 @@ function render(){
   }
   const glow=(p,r,col,alpha)=>{
    if(p[3]<=.03||p[0]<-20||p[0]>w+20||p[1]<-20||p[1]>h+20)return;
-   const pr=Math.max(.8,r*clamp(p[3],.2,1));
+   const inv=1/Math.max(.25,p[3]);
+   const pr=Math.max(.6,r*clamp(inv,.12,1));
+   const fade=alpha*clamp(inv*1.4,.06,1);
    const g=ctx.createRadialGradient(p[0],p[1],0,p[0],p[1],pr);
-   g.addColorStop(0,`rgba(${col},${alpha})`);g.addColorStop(1,`rgba(${col},0)`);
+   g.addColorStop(0,`rgba(${col},${fade})`);g.addColorStop(1,`rgba(${col},0)`);
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p[0],p[1],pr,0,Math.PI*2);ctx.fill();
   };
   const nightOrFog=game.weather==='night'||game.weather==='fog';
@@ -591,11 +594,13 @@ function render(){
    }
   }
   const [navX,navY,navZ]=af._navPos;
-  glow(pt(navX,navY,-navZ),rScale,'255,90,80',navAlpha);
-  glow(pt(navX,navY,navZ),rScale,'90,245,150',navAlpha);
-  if(!['gate','parked'].includes(f.phase)&&Math.sin(game.time*7+i*2.1)>.62)glow(pt(...af._beaconPos),rScale*1.15,'255,95,70',nightOrFog?.68:.35);
-  if(['takeoff','approach','roll','backtrack','taxi'].includes(f.phase)){
-   glow(pt(halfLen,.18,0),rScale*1.3,'255,244,205',['approach','takeoff'].includes(f.phase)?(nightOrFog?.80:.42):(nightOrFog?.42:.22));
+  if(!(globalThis.RCBSAircraft&&drawLitScene)){
+   glow(pt(navX,navY,-navZ),rScale,'255,90,80',navAlpha);
+   glow(pt(navX,navY,navZ),rScale,'90,245,150',navAlpha);
+   if(!['gate','parked'].includes(f.phase)&&Math.sin(game.time*7+i*2.1)>.62)glow(pt(...af._beaconPos),rScale*1.15,'255,95,70',nightOrFog?.68:.35);
+   if(['takeoff','approach','roll','backtrack','taxi'].includes(f.phase)){
+    glow(pt(halfLen,.18,0),rScale*1.3,'255,244,205',['approach','takeoff'].includes(f.phase)?(nightOrFog?.80:.42):(nightOrFog?.42:.22));
+   }
   }
   if(!(globalThis.RCBSAircraft&&drawLitScene)&&f.phase==='roll'&&f.path[0]&&f.path[0].elapsed<3.2){
    const k=f.path[0].elapsed/3.2;
@@ -676,6 +681,7 @@ function render(){
   drawPath3D(previewRoute.origin,previewRoute.legs,'#6ef2b8',true,camera.plan?2.4:3);
  }
  // Floating 3D aircraft callsign labels (Option B: frosted glass bubble + DEP/ARR badge, no leader line).
+ const hideLabels=camera.viewMode===5;
  const focusSelectedOnly=camera.viewMode===1||camera.viewMode===2||camera.viewMode===6;
  const labelRect=(x,y,rw,rh,r)=>{
   ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+rw,y,x+rw,y+rh,r);ctx.arcTo(x+rw,y+rh,x,y+rh,r);ctx.arcTo(x,y+rh,x,y,r);ctx.arcTo(x,y,x+rw,y,r);ctx.closePath();
@@ -683,7 +689,7 @@ function render(){
  const orderedHits=[...hits].sort((a,b)=>(a.i===game.selected?1:0)-(b.i===game.selected?1:0));
  for(const h0 of orderedHits){
   const sel=h0.i===game.selected;
-  if(focusSelectedOnly&&!sel){delete h0.lw;continue;}
+  if(hideLabels||(focusSelectedOnly&&!sel)){delete h0.lw;continue;}
   const f=game.planes[h0.i];
   const isDep=isDepFlight(f);
   const urgent=typeof isUrgent==='function'&&isUrgent(f);

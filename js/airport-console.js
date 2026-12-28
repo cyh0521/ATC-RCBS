@@ -779,7 +779,7 @@ function updateRadarTip(){
    const phaseText=p.held?'原地等待':p.phase==='exit'?'由 '+p.exitName+' 脫離':p.phase==='holding'?(p.holdFix||'SPICA')+' '+(p.holdAltFt||(p.holdFix==='SANDY'?3000:4000))+'\'':phaseLabel(p);
    const tx=p.busy>game.time;
    const seatText=tx?'通話':p.handoff?(p.owner+'→'+p.handoff.to):p.owner;
-   const shortModel=p.model.replace('B737-800','B738').replace('A321-200','A321').replace('ATR 72-600','AT72').replace('MD-82','MD82');
+   const modelText=p.model;
    const route=stripRouteParts(p,isDep);
    const fixText=isDep
     ?(p.phase==='gate'?'待放行':(p.holdName?(p.rwy||'06')+'/'+p.holdName:(p.rwy?'RWY '+p.rwy:'CUBON 1A')))
@@ -790,12 +790,12 @@ function updateRadarTip(){
    const ready=!tx&&!game.isChannelBusy(destinationFor(p),p)&&game.actions(p,destinationFor(p)).some(([key])=>requiredFlightActions.has(key));
    b.dataset.flightStatus=tx?'talking':ready?'ready':'';
 
-   const sig=[isDep,phaseText,seatText,shortModel,route.dir,route.city,route.code,fixText,fixTimeText,alert,tx,game.selected===i].join('|');
+   const sig=[isDep,phaseText,seatText,modelText,route.dir,route.city,route.code,fixText,fixTimeText,alert,tx,game.selected===i].join('|');
    if(changed('strip-'+i,sig)){
     b.className='strip '+(isDep?'dep':'arr')+(alert?' alert':'')+(tx?' talking':'');
     b.setAttribute('aria-pressed',game.selected===i);
     b.setAttribute('aria-label',p.id+' '+route.code);
-    b.innerHTML=`<span class="efsts-cell efsts-call"><span class="efsts-id-row"><span class="strip-id">${p.id}</span><span class="strip-model">${shortModel}</span></span><span class="strip-route"><span class="strip-dir">${route.dir}</span><span class="strip-city">${route.city}</span><span class="strip-icao">${route.code}</span></span></span><span class="efsts-cell efsts-fix"><span class="efsts-fix-main">${fixText}</span><span class="efsts-fix-time">${fixTimeText}</span></span><span class="efsts-cell efsts-stat"><span class="efsts-stat-top"><span class="strip-phase">${phaseText}</span><span class="strip-seat s-${p.owner}">${seatText}</span></span></span><span class="strip-track"><span class="strip-fill ${bar.cls}" style="width:${bar.pct}%"></span></span>`;
+    b.innerHTML=`<span class="efsts-cell efsts-call"><span class="efsts-id-row"><span class="strip-id">${p.id}</span><span class="strip-model">${modelText}</span></span><span class="strip-route"><span class="strip-dir">${route.dir}</span><span class="strip-city">${route.city}</span><span class="strip-icao">${route.code}</span></span></span><span class="efsts-cell efsts-fix"><span class="efsts-fix-main">${fixText}</span><span class="efsts-fix-time">${fixTimeText}</span></span><span class="efsts-cell efsts-stat"><span class="efsts-stat-top"><span class="strip-phase">${phaseText}</span><span class="strip-seat s-${p.owner}">${seatText}</span></span></span><span class="strip-track"><span class="strip-fill ${bar.cls}" style="width:${bar.pct}%"></span></span>`;
    }else{
     const fill=b.querySelector('.strip-fill');
     if(fill){fill.className='strip-fill '+bar.cls;fill.style.width=bar.pct+'%'}
@@ -984,16 +984,16 @@ function updateRadarTip(){
   const dep=isDepFlight(f),route=stripRouteParts(f,dep),phase=f.held?'原地等待':f.phase==='exit'?'由 '+f.exitName+' 脫離':f.phase==='holding'?(f.holdFix||'SPICA')+' '+(f.holdAltFt||(f.holdFix==='SANDY'?3000:4000))+'\'':phaseLabel(f);
   const tx=f.busy>game.time;
   const seatText=tx?'通話':f.handoff?(f.owner+'→'+f.handoff.to):f.owner;
-  const shortModel=f.model.replace('B737-800','B738').replace('A321-200','A321').replace('ATR 72-600','AT72').replace('MD-82','MD82');
+  const modelText=f.model;
   const fixText=dep
    ?(f.phase==='gate'?'待放行':(f.holdName?(f.rwy||'06')+'/'+f.holdName:(f.rwy?'RWY '+f.rwy:'CUBON 1A')))
    :(f.phase==='holding'?(f.holdFix||'SPICA'):f.phase==='approach'?(f.visualApproach?'VIS '+(f.rwy||'06'):(f.rwy==='24'?'ILS 24':'ILS 06')):f.exitName&&['roll','exit','vacated','parking','parked'].includes(f.phase)?(f.rwy||'06')+'/'+f.exitName:'CUBON 1C');
   const fixTimeText=`${f.actualTime!==null?(dep?'ATD':'ATA'):(dep?'ETD':'ETA')} ${wallClock(f.actualTime!==null?f.actualTime:(f.sched??0))}`;
-  const signature=[f.id,dep,shortModel,route.city,route.code,fixText,fixTimeText,phase,seatText,f.owner,tx].join('|');
+  const signature=[f.id,dep,modelText,route.city,route.code,fixText,fixTimeText,phase,seatText,f.owner,tx].join('|');
   if(selected.dataset.signature!==signature){
    selected.dataset.signature=signature;
    selected.className='portrait-only efsts-card '+(dep?'dep':'arr')+(tx?' talking':'');
-   selected.innerHTML=`<div class="efsts-cell efsts-call"><div class="efsts-id-row"><strong class="strip-id">${f.id}</strong><span class="strip-model">${shortModel}</span></div><div class="strip-route">${dep?'往':'自'} ${route.city} ${route.code}</div></div><div class="efsts-cell efsts-fix"><div class="efsts-fix-main">${fixText}</div><div class="efsts-fix-time">${fixTimeText}</div></div><div class="efsts-cell efsts-stat"><div class="strip-phase">${phase}</div><span class="strip-seat s-${f.owner}">${seatText}</span></div>`;
+   selected.innerHTML=`<div class="efsts-cell efsts-call"><div class="efsts-id-row"><strong class="strip-id">${f.id}</strong><span class="strip-model">${modelText}</span></div><div class="strip-route"><span class="strip-dir">${dep?'往':'自'}</span><span class="strip-city">${route.city}</span><span class="strip-icao">${route.code}</span></div></div><div class="efsts-cell efsts-fix"><div class="efsts-fix-main">${fixText}</div><div class="efsts-fix-time">${fixTimeText}</div></div><div class="efsts-cell efsts-stat"><div class="strip-phase">${phase}</div><span class="strip-seat s-${f.owner}">${seatText}</span></div>`;
   }
  }
  const badge=get('portrait-camera-label');
@@ -1186,7 +1186,7 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
    const code=String(Math.max(0,Math.round(pz0*sceneFeet/100))).padStart(3,'0');
    hitsOut.push({x,y,i,altFt,code});
    const dep=isDepFlight(p);
-   const col=dep?'#4af1c6':'#f7ba46';
+   const col=dep?'#38bdf8':'#f7ba46';
    const suffix=p.holdName?(' · '+p.holdName):(p.exitName&&['roll','exit','vacated','parking'].includes(p.phase)?(' · '+p.exitName):'');
    smrPlanes.push({p,i,x,y,col,label:p.id+suffix,vx:portrait?-Math.sin(heading):Math.cos(heading),vy:portrait?Math.cos(heading):Math.sin(heading)});
   });
@@ -1477,7 +1477,7 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,c
    const code=String(Math.max(0,Math.round(position[2]*sceneFeet/100))).padStart(3,'0');
    hitsOut.push({x,y,i,altFt,code});
    const dep=isDepFlight(p);
-   const col=dep?'#4af1c6':'#f7ba46';
+   const col=dep?'#38bdf8':'#f7ba46';
    let vx=0,vy=0,trend='';
    if(p.path.length){
     const next=radarPoint(...p.path[0].to),dx=next[0]-pos[0],dy=next[1]-pos[1],d=Math.hypot(dx,dy);

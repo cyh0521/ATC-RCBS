@@ -348,9 +348,10 @@
   animation:flight-ready 1.4s ease-in-out infinite;
  }
  .strip-dock .strip[aria-pressed="false"][data-flight-status=talking] .flight-status-indicator svg {
-  display:block; width:10px; height:11px; fill:none; stroke:#58e6c8; stroke-width:1.9; stroke-linecap:round;
+  display:block; width:10px; height:11px; fill:none; stroke:#38bdf8; stroke-width:1.9; stroke-linecap:round;
   animation:flight-speaking 1.2s ease-in-out infinite;
  }
+ .strip-dock .strip.arr[aria-pressed="false"][data-flight-status=talking] .flight-status-indicator svg {stroke:#fcd34d}
  .strip-dock .strip[aria-pressed="false"] .strip-phase {
   order:3; flex:1; min-width:0; font:600 10px/1 "Microsoft JhengHei", system-ui; color:#b8cdd9;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -365,56 +366,85 @@
  .strip-dock .strip .strip-seat.s-APP {background:#5b3ba8}
  .strip-dock .strip.talking .strip-seat {background:#1d74c6}
 
- /* Selected: expanded pale-blue / pale-amber EFSTS detail card */
+ /* Selected: compact 2-row dark avionics EFSTS detail card (preserves 3D width & tight height) */
  .strip-dock .strip[aria-pressed="true"] {
-  display:grid; grid-template-columns:minmax(0, 1.25fr) auto; align-items:center; gap:4px;
-  height:auto; min-height:44px; padding:6px 8px 7px 13px; border-radius:9px;
-  background:linear-gradient(180deg, rgba(235, 244, 252, .95), rgba(220, 234, 248, .93));
-  border-color:#7dd3fc; color:#0f172a;
-  box-shadow:inset 0 1px 0 rgba(255, 255, 255, .9), 0 4px 12px rgba(0, 0, 0, .32);
+  display:grid; grid-template-columns:minmax(0, 1.25fr) auto; align-items:center; row-gap:3px; column-gap:4px;
+  height:auto; min-height:52px; padding:4px 7px 6px 12px; border-radius:9px;
+  background:linear-gradient(180deg, rgba(22, 41, 61, .94) 0%, rgba(15, 29, 44, .94) 100%);
+  border-color:rgba(77, 168, 232, .52); color:#f1f6fb;
+  box-shadow:inset 0 1px 0 rgba(147, 210, 255, .18), 0 4px 12px rgba(0, 0, 0, .42);
  }
  .strip-dock .strip.arr[aria-pressed="true"] {
-  background:linear-gradient(180deg, rgba(255, 248, 220, .95), rgba(254, 238, 188, .93));
-  border-color:#fcd34d; color:#1e1b18;
+  background:linear-gradient(180deg, rgba(46, 34, 19, .94) 0%, rgba(32, 23, 12, .94) 100%);
+  border-color:rgba(240, 177, 62, .52); color:#fff8eb;
+  box-shadow:inset 0 1px 0 rgba(255, 220, 150, .16), 0 4px 12px rgba(0, 0, 0, .42);
  }
- .strip-dock .strip[aria-pressed="true"]::before {left:5px; top:7px; bottom:7px; width:4px}
- .strip-dock .strip[aria-pressed="true"] .efsts-fix,
+ .strip-dock .strip[aria-pressed="true"]::before {left:5px; top:5px; bottom:5px; width:3.5px; background:#38bdf8; box-shadow:0 0 8px rgba(56, 189, 248, .65)}
+ .strip-dock .strip.arr[aria-pressed="true"]::before {background:#f59e0b; box-shadow:0 0 8px rgba(245, 158, 11, .65)}
  .strip-dock .strip[aria-pressed="true"] .flight-status-indicator {display:none}
  .strip-dock .strip[aria-pressed="true"] .efsts-cell {padding:0; border-right:0}
- .strip-dock .strip[aria-pressed="true"] .strip-id {font:800 13px/1.1 Consolas, system-ui; color:#0f172a}
- .strip-dock .strip[aria-pressed="true"] .strip-model {font:700 9.5px/1 Consolas, system-ui; color:#526173}
- .strip-dock .strip[aria-pressed="true"] .strip-route {font:600 10px/1.2 "Microsoft JhengHei", system-ui; color:#425264; margin-top:2px}
- .strip-dock .strip[aria-pressed="true"] .strip-city {font-size:10.5px}
- .strip-dock .strip[aria-pressed="true"] .efsts-stat-top {flex-direction:column; align-items:flex-end; gap:3px}
- .strip-dock .strip[aria-pressed="true"] .strip-phase {font:800 10px/1 "Microsoft JhengHei", system-ui; color:#0f172a; white-space:nowrap}
+ .strip-dock .strip[aria-pressed="true"] .efsts-call {grid-column:1; grid-row:1}
+ .strip-dock .strip[aria-pressed="true"] .efsts-stat {grid-column:2; grid-row:1}
+ .strip-dock .strip[aria-pressed="true"] .efsts-fix {
+  grid-column:1 / -1; grid-row:2;
+  display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:6px;
+  padding-top:3px; border-top:1px solid rgba(255, 255, 255, .12);
+  text-align:left;
+ }
+ .strip-dock .strip[aria-pressed="true"] .efsts-fix-main {font:700 10.5px/1.1 Consolas, "Microsoft JhengHei", system-ui; color:#60c2ff; white-space:nowrap}
+ .strip-dock .strip.arr[aria-pressed="true"] .efsts-fix-main {color:#fbbf24}
+ .strip-dock .strip[aria-pressed="true"] .efsts-fix-time {font:600 9.5px/1 Consolas, system-ui; color:#93a8be; font-variant-numeric:tabular-nums; white-space:nowrap; margin-top:0}
+ .strip-dock .strip.arr[aria-pressed="true"] .efsts-fix-time {color:#bda788}
+ .strip-dock .strip[aria-pressed="true"] .efsts-id-row {display:flex; align-items:baseline; flex-wrap:nowrap; gap:4px; min-width:0}
+ .strip-dock .strip[aria-pressed="true"] .strip-id {font:800 12px/1.05 Consolas, system-ui; color:#f1f6fb; white-space:nowrap}
+ .strip-dock .strip[aria-pressed="true"] .strip-model {font:600 8.5px/1 Consolas, system-ui; color:#8fa6bd; white-space:nowrap}
+ .strip-dock .strip.arr[aria-pressed="true"] .strip-model {color:#bfa888}
+ .strip-dock .strip[aria-pressed="true"] .strip-route {font:600 9.5px/1.1 "Microsoft JhengHei", system-ui; color:#e6eff7; margin-top:1px}
+ .strip-dock .strip[aria-pressed="true"] .strip-dir {color:#60c2ff}
+ .strip-dock .strip.arr[aria-pressed="true"] .strip-dir {color:#fbbf24}
+ .strip-dock .strip[aria-pressed="true"] .strip-city {font-size:10px; color:#e6eff7}
+ .strip-dock .strip[aria-pressed="true"] .strip-icao {background:rgba(56, 189, 248, .18); border:1px solid rgba(56, 189, 248, .42); color:#8cd7ff}
+ .strip-dock .strip.arr[aria-pressed="true"] .strip-icao {background:rgba(245, 158, 11, .18); border:1px solid rgba(245, 158, 11, .42); color:#fcd34d}
+ .strip-dock .strip[aria-pressed="true"] .efsts-stat-top {flex-direction:column; align-items:flex-end; gap:2px}
+ .strip-dock .strip[aria-pressed="true"] .strip-phase {font:700 10.5px/1.1 Consolas, "Microsoft JhengHei", system-ui; color:#f1f6fb; white-space:nowrap}
  .strip-dock .strip[aria-pressed="true"] .strip-seat {
   display:inline-flex; align-items:center; justify-content:center;
-  height:16px; min-width:32px; padding:0 6px; border-radius:4px;
-  font:800 9px/1 Consolas, system-ui; color:#fff;
+  height:14px; min-width:28px; padding:0 5px; border-radius:3px;
+  font:800 8.5px/1 Consolas, system-ui; color:#fff;
  }
 
- /* Inline compact tactile hardware command keys tucked below selected strip (flush-left, natural button width) */
+ /* Inline compact tactile hardware command keys tucked below selected strip (equal-width grid matching strip width) */
  .strip-dock #actions:not(:empty),
  .strip-dock .action-list:not(:empty):not(.outside-roster) {
   position:static !important;
   left:auto !important; top:auto !important; right:auto !important;
-  display:flex !important; flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:flex-start;
-  align-self:stretch;
+  display:grid !important; grid-template-columns:repeat(2, minmax(0, 1fr));
+  align-items:stretch; align-self:stretch;
   width:100%; max-width:none;
   margin:0; padding:2px 0 3px 0;
   gap:5px;
   background:transparent; overflow:visible;
  }
+ .strip-dock .action-list:not(:empty):not(.outside-roster):has(> button:only-child) {
+  grid-template-columns:1fr;
+ }
+ .strip-dock .action-list:not(:empty):not(.outside-roster):has(> button:nth-child(3):last-child),
+ .strip-dock .action-list:not(:empty):not(.outside-roster):has(> button:nth-child(5)) {
+  grid-template-columns:repeat(3, minmax(0, 1fr));
+ }
+ .strip-dock .action-list.cols-4:not(:empty):not(.outside-roster) {
+  grid-template-columns:repeat(4, minmax(0, 1fr));
+ }
  .strip-dock .action-list::before, .strip-dock .action-list::after {display:none}
  .strip-dock .action-list button {
-  position:relative; flex:0 0 auto; width:auto;
-  height:30px; min-height:30px; padding:0 10px 3px;
+  position:relative; width:100%; min-width:0; justify-content:center;
+  height:30px; min-height:30px; padding:0 4px 3px;
   border-radius:7px;
   background:linear-gradient(180deg, #3b4653 0%, #28313c 100%);
   border:1px solid #566576; border-bottom-color:#1a2028;
-  color:#f4f8fc; font:700 11.5px/1 system-ui, "Microsoft JhengHei", sans-serif;
+  color:#f4f8fc; font:700 11px/1 system-ui, "Microsoft JhengHei", sans-serif;
   box-shadow:inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 8px rgba(0, 0, 0, .42);
-  overflow:hidden;
+  overflow:hidden; white-space:nowrap;
  }
  .strip-dock .action-list button::after {
   content:""; position:absolute; left:24%; right:24%; bottom:0; height:3px;
@@ -740,14 +770,14 @@
  }
  .strip-hdr::before {
   content:""; width:17px; height:13px; display:block; flex:none;
-  background:#36e2b4;
+  background:#4da8e8;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 6 22 14'%3E%3Cpath d='M2.5 14.5l2.5.8 4.8-2.6-5.6-3.7 1.9-1 8.4 2 4.7-2.6c.9-.5 2.1-.2 2.5.7.4.9.1 2-.8 2.5L5.2 18.8l-3.6-2.4.9-1.9z'/%3E%3C/svg%3E") center/contain no-repeat;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 6 22 14'%3E%3Cpath d='M2.5 14.5l2.5.8 4.8-2.6-5.6-3.7 1.9-1 8.4 2 4.7-2.6c.9-.5 2.1-.2 2.5.7.4.9.1 2-.8 2.5L5.2 18.8l-3.6-2.4.9-1.9z'/%3E%3C/svg%3E") center/contain no-repeat;
  }
- .strip-hdr.arr::before {background:#f5b038}
+ .strip-hdr.arr::before {background:#e59d2c}
  .strip-hdr::after {display:block; font:800 9px/1 Consolas, system-ui; letter-spacing:.3px}
- .strip-hdr.dep::after {content:'DEP'; color:#4af1c6}
- .strip-hdr.arr::after {content:'ARR'; color:#f7ba46}
+ .strip-hdr.dep::after {content:'DEP'; color:#4da8e8}
+ .strip-hdr.arr::after {content:'ARR'; color:#e59d2c}
  .strip-col.is-empty .strip-hdr {opacity:.42}
  .strip-col.is-empty .strip-col-list::after {
   content:'目前無離場班機';
@@ -786,34 +816,34 @@
   font:700 11.5px/1 Consolas, system-ui; color:inherit; letter-spacing:0; white-space:nowrap;
  }
  #strip-rosters .strip.dep {
-  background:rgba(19, 41, 45, .58);
-  border-color:rgba(54, 226, 180, .62);
-  color:#cff7ec;
+  background:rgba(26, 36, 48, .72);
+  border-color:rgba(86, 168, 232, .45);
+  color:#dbe8f4;
  }
  #strip-rosters .strip.arr {
-  background:rgba(46, 35, 18, .58);
-  border-color:rgba(245, 176, 56, .62);
-  color:#fce8c0;
+  background:rgba(38, 32, 22, .72);
+  border-color:rgba(232, 168, 56, .45);
+  color:#f5e5c4;
  }
  #strip-rosters .strip.dep[data-flight-status=ready] {
-  background:rgba(24, 60, 58, .75);
-  border-color:#4af1c6; color:#ebfff9;
-  box-shadow:0 0 8px rgba(52, 228, 184, .34);
+  background:rgba(24, 46, 66, .84);
+  border-color:#5cb2f0; color:#f0f8ff;
+  box-shadow:0 0 7px rgba(92, 178, 240, .28);
  }
  #strip-rosters .strip.arr[data-flight-status=ready] {
-  background:rgba(66, 48, 18, .75);
-  border-color:#f7ba46; color:#fff6de;
-  box-shadow:0 0 8px rgba(245, 176, 56, .32);
+  background:rgba(56, 42, 20, .84);
+  border-color:#f0b13e; color:#fff7e2;
+  box-shadow:0 0 7px rgba(240, 177, 62, .26);
  }
  #strip-rosters .strip.dep[aria-pressed=true] {
-  background:linear-gradient(180deg, #42e8be 0%, #26c9a0 100%);
-  border-color:#88f8da; color:#07221c;
-  box-shadow:0 0 0 1px rgba(74, 241, 198, .42), 0 2px 8px rgba(38, 201, 160, .36);
+  background:linear-gradient(180deg, #1d5584 0%, #143d61 100%);
+  border:1.5px solid #5cc0ff; color:#ffffff;
+  box-shadow:inset 0 1px 0 rgba(160, 220, 255, .28), 0 0 8px rgba(77, 168, 232, .35);
  }
  #strip-rosters .strip.arr[aria-pressed=true] {
-  background:linear-gradient(180deg, #f8be4c 0%, #e0961e 100%);
-  border-color:#ffe099; color:#241604;
-  box-shadow:0 0 0 1px rgba(247, 186, 70, .42), 0 2px 8px rgba(224, 150, 30, .36);
+  background:linear-gradient(180deg, #8a5610 0%, #633c09 100%);
+  border:1.5px solid #f7b93c; color:#ffffff;
+  box-shadow:inset 0 1px 0 rgba(255, 220, 140, .26), 0 0 8px rgba(245, 176, 56, .34);
  }
  #strip-rosters .flight-status-indicator {
   grid-column:3; grid-row:1; justify-self:center; align-self:center;
@@ -827,57 +857,74 @@
   animation:flight-ready 1.4s ease-in-out infinite;
  }
  #strip-rosters .strip[aria-pressed=true][data-flight-status=ready] .flight-status-indicator::after {
-  background:#d92626; box-shadow:0 0 6px rgba(217, 38, 38, .65);
+  background:#ff4a4a; box-shadow:0 0 6px rgba(255, 74, 74, .85);
  }
  #strip-rosters [data-flight-status=talking] .flight-status-indicator svg {
-  display:block; width:11px; height:12px; fill:none; stroke:#58e6c8; stroke-width:1.9; stroke-linecap:round;
+  display:block; width:11px; height:12px; fill:none; stroke:#4da8e8; stroke-width:1.9; stroke-linecap:round;
   animation:flight-speaking 1.2s ease-in-out infinite;
  }
- #strip-rosters .strip.arr[data-flight-status=talking] .flight-status-indicator svg {stroke:#fcd34d}
- #strip-rosters .strip.dep[aria-pressed=true][data-flight-status=talking] .flight-status-indicator svg {stroke:#07221c}
- #strip-rosters .strip.arr[aria-pressed=true][data-flight-status=talking] .flight-status-indicator svg {stroke:#241604}
+ #strip-rosters .strip.arr[data-flight-status=talking] .flight-status-indicator svg {stroke:#f5bc54}
+ #strip-rosters .strip[aria-pressed=true][data-flight-status=talking] .flight-status-indicator svg {stroke:#ffffff}
 
- /* Tier 2: Authentic Rounded Pale-Blue / Pale-Amber EFSTS Card with inset pill accent bar */
+ /* Tier 2: Dark Avionics EFSTS Card with glowing accent bar */
  #portrait-selected.efsts-card {
   order:1;
   position:relative;
   display:grid;
-  grid-template-columns:minmax(0, 1.18fr) minmax(0, .82fr) minmax(0, .84fr);
+  grid-template-columns:minmax(0, 1.32fr) minmax(0, .78fr) minmax(0, .82fr);
   align-items:stretch;
   height:var(--portrait-efsts-h); flex:none;
   padding-left:12px;
   border-radius:11px; overflow:hidden;
-  box-shadow:inset 0 1px 0 rgba(255, 255, 255, .9), 0 3px 10px rgba(0, 0, 0, .35);
   pointer-events:none;
  }
  #portrait-selected.efsts-card::before {
   content:"";
-  position:absolute; left:7px; top:9px; bottom:9px; width:4.5px;
+  position:absolute; left:7px; top:9px; bottom:9px; width:4px;
   border-radius:999px;
  }
- #portrait-selected.efsts-card.dep {background:linear-gradient(180deg, #ebf4fc 0%, #dfecf8 100%); color:#0f172a}
- #portrait-selected.efsts-card.dep::before {background:#228be6}
- #portrait-selected.efsts-card.arr {background:linear-gradient(180deg, #fff8dc 0%, #fef0c0 100%); color:#1e1b18}
- #portrait-selected.efsts-card.arr::before {background:#e08610}
+ #portrait-selected.efsts-card.dep {
+  background:linear-gradient(180deg, #16293d 0%, #0f1d2c 100%);
+  border:1px solid rgba(77, 168, 232, .48); color:#f1f6fb;
+  box-shadow:inset 0 1px 0 rgba(147, 210, 255, .18), 0 4px 12px rgba(0, 0, 0, .42);
+ }
+ #portrait-selected.efsts-card.dep::before {background:#38bdf8; box-shadow:0 0 8px rgba(56, 189, 248, .65)}
+ #portrait-selected.efsts-card.arr {
+  background:linear-gradient(180deg, #2e2213 0%, #20170c 100%);
+  border:1px solid rgba(240, 177, 62, .48); color:#fff8eb;
+  box-shadow:inset 0 1px 0 rgba(255, 220, 150, .16), 0 4px 12px rgba(0, 0, 0, .42);
+ }
+ #portrait-selected.efsts-card.arr::before {background:#f59e0b; box-shadow:0 0 8px rgba(245, 158, 11, .65)}
  #portrait-selected .efsts-cell {position:relative; padding:6px 8px; justify-content:center; gap:3px; min-width:0}
  #portrait-selected .efsts-call {border-right:0; padding-left:7px}
- #portrait-selected .efsts-call::after {
+ #portrait-selected .efsts-call::after,
+ #portrait-selected .efsts-fix::after {
   content:""; position:absolute; right:0; top:11px; bottom:11px; width:1px;
-  background:rgba(15, 23, 42, .15);
+  background:rgba(255, 255, 255, .12);
  }
  #portrait-selected .efsts-fix {border-right:0; align-items:center; text-align:center}
- #portrait-selected .efsts-stat {align-items:center; text-align:center; gap:4px; padding:6px 5px}
- #portrait-selected .efsts-id-row {display:flex; align-items:baseline; gap:5px; min-width:0}
- #portrait-selected .strip-id {font:800 17px/1.05 Consolas, system-ui; color:#0f172a; letter-spacing:.2px}
- #portrait-selected .strip-model {font:700 11.5px/1 Consolas, system-ui; color:#526173}
- #portrait-selected .strip-route {font:600 11.5px/1.15 "Microsoft JhengHei", system-ui; color:#425264; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
- #portrait-selected .efsts-fix-main {font:800 clamp(12.5px, 3.6vw, 15px)/1.05 Consolas, system-ui; color:#0f172a; white-space:nowrap}
- #portrait-selected .efsts-fix-time {font:600 11px/1.1 Consolas, system-ui; color:#526173; font-variant-numeric:tabular-nums; white-space:nowrap}
- #portrait-selected .strip-phase {font:800 12px/1.05 "Microsoft JhengHei", system-ui; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+ #portrait-selected .efsts-stat {align-items:center; text-align:center; gap:3px; padding:6px 5px}
+ #portrait-selected .efsts-id-row {display:flex; align-items:baseline; gap:4px; min-width:0}
+ #portrait-selected .strip-id {font:800 15px/1.05 Consolas, system-ui; color:#f1f6fb; letter-spacing:.1px; white-space:nowrap}
+ #portrait-selected .strip-model {font:600 10px/1 Consolas, system-ui; color:#8fa6bd; white-space:nowrap}
+ #portrait-selected.arr .strip-model {color:#bfa888}
+ #portrait-selected .strip-route {display:flex; align-items:center; gap:4px; font:600 11.5px/1.15 "Microsoft JhengHei", system-ui; color:#e6eff7; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+ #portrait-selected .strip-dir {font-size:10px; font-weight:700}
+ #portrait-selected.dep .strip-dir {color:#60c2ff}
+ #portrait-selected.arr .strip-dir {color:#fbbf24}
+ #portrait-selected .strip-city {font-size:12px; font-weight:800; color:#e6eff7}
+ #portrait-selected .strip-icao {font:700 9.5px/1.15 Consolas, system-ui; letter-spacing:.3px; padding:1px 5px; border-radius:3px}
+ #portrait-selected.dep .strip-icao {background:rgba(56, 189, 248, .18); border:1px solid rgba(56, 189, 248, .42); color:#8cd7ff}
+ #portrait-selected.arr .strip-icao {background:rgba(245, 158, 11, .18); border:1px solid rgba(245, 158, 11, .42); color:#fcd34d}
+ #portrait-selected .efsts-fix-main {font:700 clamp(12px, 3.3vw, 13.5px)/1.1 Consolas, "Microsoft JhengHei", system-ui; color:#60c2ff; white-space:nowrap}
+ #portrait-selected.arr .efsts-fix-main {color:#fbbf24}
+ #portrait-selected .efsts-fix-time {font:600 10.5px/1.1 Consolas, system-ui; color:#93a8be; font-variant-numeric:tabular-nums; white-space:nowrap}
+ #portrait-selected.arr .efsts-fix-time {color:#bda788}
+ #portrait-selected .strip-phase {font:700 clamp(12px, 3.3vw, 13.5px)/1.1 Consolas, "Microsoft JhengHei", system-ui; color:#f1f6fb; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
  #portrait-selected .strip-seat {
   display:inline-flex; align-items:center; justify-content:center;
-  min-width:44px; height:19px; padding:0 9px; border-radius:5px;
-  font:800 11px/1 Consolas, system-ui; letter-spacing:.3px;
+  min-width:40px; height:17px; padding:0 7px; border-radius:4px;
+  font:800 10px/1 Consolas, system-ui; letter-spacing:.3px;
  }
  #portrait-selected .strip-seat.s-GND {background:#239458; color:#ffffff}
  #portrait-selected .strip-seat.s-TWR {background:#b4294a; color:#ffffff}
