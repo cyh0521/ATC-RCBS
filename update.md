@@ -1,6 +1,21 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
 更新於 2026-12-28
 
+## 2026-12-28 下午：3D 航機標籤毛玻璃改版、視角分流顯示與手機橫版 Glass HUD 升級
+
+本節記錄 `2026-12-28` 下午於 `js/airport-3d.js`、`js/airport-console.js`、`css/scene-mobile.css` 與 `scene.html` 的更新（尚未於瀏覽器或實機執行自動化驗收，需由使用者於桌面與手機直／橫式畫面確認實際觀感）。
+
+- **3D 鏡頭畫面航機標籤改版（`js/airport-3d.js`、`scene.html`）**：
+  - 移除原本的直角黑底、左側直向色條與長指引線，改為配合手機直式 Glass HUD 語彙的**方案 B 毛玻璃圓角氣泡**（`7px` 圓角半透明深海藍底、無下方倒三角／無指引線），桌面與手機共用。
+  - 外框與左側 `4.5px` 圓角 `DEP`／`ARR` 徽章統一採標準進離場配色（離場 `rgba(2,132,199,0.92)` 藍／進場 `rgba(217,119,6,0.92)` 橘），以線寬（選中 `1.6px`／未選中 `1.1px`）區分選取層次；移除手機直式舊 `+26px` 水平偏移，讓標籤置中懸浮於機身正上方。
+  - **依視角類型分流顯示**：特寫與跟隨視角（視角 `1`、`2`、`6`）僅顯示目前選取航機之標籤；跑道端與全景俯視（視角 `3`、`4`、`5`）顯示畫面中所有可見航機，未選中標籤以 `0.76` 透明度退居背景，選取航機固定繪製於最上層。
+- **手機橫版升級為 Glass HUD ＋ 手風琴式精簡管制條（`css/scene-mobile.css`、`js/airport-console.js`、`scene.html`）**：
+  - 於 `js/airport-console.js` 新增 `mobileGlassHud()`，讓手機橫版共用直版的頂部毛玻璃環境／工具膠囊（`#portrait-env-pill`、`#portrait-tools-capsule`）、右下 3 顆圓形玻璃 FAB（`#portrait-fab-stack`：鏡頭／TMA／SMR）、雷達圖層晶片（`#portrait-radar-chips`）與左下浮動多頻道毛玻璃無線電氣泡。
+  - **左上緊湊航班條（方案 B）**：未選中航班壓縮為 `26px` 單行超薄毛玻璃條（左側藍／橘圓角色條＋呼號＋紅點待命／通話波紋＋階段＋席位），可一次容納 7–9 班；選中航班原地展開為淺藍／淺橘 EFSTS 詳情卡。
+  - **手風琴式指令展開**：於 `positionStripActions()` 將手機橫版之 `#actions` 直接插在選中 `.strip` 正下方（下方管制條自動順移讓位，超出左欄底部時自動 `scrollIntoView`），按鈕維持靠左 `flex-wrap` 與自然文字寬度（`flex: 0 0 auto; width: auto; height: 30px`），徹底避免與右上工具列或 3D 視野重疊。
+  - 橫版展開雷達改為右側 3D 區域圓角浮層，保留左側航班條、頂部膠囊與右側 FAB 全程可互動。
+- **快取版本更新（`scene.html`）**：`css/scene-mobile.css?v=landscape-glass2`、`js/airport-console.js?v=landscape-glass3`、`js/airport-3d.js?v=label-glass3`。
+
 ## 2026-12-28 凌晨：卡頓修復、載入加速、入口整併與手機直式 EFSTS 調整
 
 本節記錄 `2026-12-28` 凌晨於 `scene.html`、`index.html`、`mission-editor.html`、`diagnostics.html`、`css/scene-mobile.css`、`js/scene-bootstrap.js`、`js/quality.js`、`js/airport-lighting.js`、`js/airport-3d.js`、`js/airport-session.js`、`js/airport-console.js`、`js/pushback.js`、`js/marshaller.js`、`js/mission-menu.js`、`js/start-screen.js`、`js/mission-editor.js` 與 `js/diagnostics-page.js` 的更新（已以無頭 Microsoft Edge 完成修改 JS 檔之 V8 語法檢查與 `scene.html?mission=introductory` 載入預載檢查，皆無執行期錯誤；實際 3D 渲染、夜間尾翼光影與手機直式實機手感待人工確認）。

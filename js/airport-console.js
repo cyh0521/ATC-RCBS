@@ -318,7 +318,7 @@ function positionStripActions(){
  if(!actions)return;
  if(mobileSceneLayout.matches){
   actions.classList.remove('outside-roster');
-  actions.style.top='';actions.style.maxHeight='';actions.style.overflowY='';
+  actions.style.left='';actions.style.top='';actions.style.maxHeight='';actions.style.overflowY='';
   if(strip&&strip.style.display!=='none'){
    if(actions.previousElementSibling!==strip)strip.after(actions);
    const scrollKey=game.selected+'|'+actions.children.length;

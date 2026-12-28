@@ -172,6 +172,9 @@
 .landscape-notice button {min-height: 44px; padding: 8px 16px}
 
 /* Landscape-only mobile Glass HUD (Option B: 26px unselected thin strips + expanded EFSTS card + inline hardware keys) */
+.portrait-only {display:none}
+.flight-status-indicator {display:none}
+
 @media (pointer: coarse) and (max-height: 600px) and (orientation: landscape) {
  .hud-layer {--side-width: clamp(206px, 28vw, 240px)}
  .portrait-only {display:flex}
@@ -390,13 +393,15 @@
   font:800 9px/1 Consolas, system-ui; color:#fff;
  }
 
- /* Inline compact tactile hardware command keys tucked below selected strip (natural button width) */
+ /* Inline compact tactile hardware command keys tucked below selected strip (flush-left, natural button width) */
+ .strip-dock #actions:not(:empty),
  .strip-dock .action-list:not(:empty):not(.outside-roster) {
-  position:static;
-  left:auto; top:auto;
-  flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:flex-start;
+  position:static !important;
+  left:auto !important; top:auto !important; right:auto !important;
+  display:flex !important; flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:flex-start;
+  align-self:stretch;
   width:100%; max-width:none;
-  margin:0; padding:2px 0 3px 6px;
+  margin:0; padding:2px 0 3px 0;
   gap:5px;
   background:transparent; overflow:visible;
  }
@@ -456,8 +461,6 @@
 }
 
 /* Portrait Version 1 (Dark Mode): Glass HUD + Floating Multi-Channel Radio + Matte Gunmetal EFSTS Console */
-.portrait-only {display:none}
-.flight-status-indicator {display:none}
 
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
  :root {
