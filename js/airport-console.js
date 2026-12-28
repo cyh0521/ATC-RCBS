@@ -325,7 +325,9 @@ function positionStripActions(){
  if(outside)return;
  const dock=actions.parentElement.getBoundingClientRect();
  const hud=document.querySelector('.hud-layer').getBoundingClientRect();
- const available=Math.max(1,hud.bottom-hud.top);
+ const topbarBottom=mobileSceneLayout.matches?(document.querySelector('.topbar')?.getBoundingClientRect().bottom||hud.top+32):hud.top;
+ const minTop=mobileSceneLayout.matches?Math.max(hud.top+38,topbarBottom+6):hud.top;
+ const available=Math.max(1,hud.bottom-minTop);
  // Measure the buttons, excluding the floating connector and current scroll position.
  let contentTop=Infinity,contentBottom=-Infinity;
  for(const button of actions.children){
@@ -336,7 +338,7 @@ function positionStripActions(){
  const contentHeight=Math.max(0,contentBottom-contentTop);
  const visibleHeight=Math.min(contentHeight,available);
  const anchorTop=dock.top+rowTop+(mobileSceneLayout.matches&&visibleHeight<height?(height-visibleHeight)/2:0);
- const top=Math.max(hud.top,Math.min(anchorTop,hud.bottom-visibleHeight));
+ const top=Math.max(minTop,Math.min(anchorTop,hud.bottom-visibleHeight));
  const anchorOffset=Math.max(0,Math.min(anchorTop-top,visibleHeight-28));
  actions.style.maxHeight=available+'px';
  actions.style.overflowY=contentHeight>available?'auto':'visible';
