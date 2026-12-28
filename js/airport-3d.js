@@ -707,16 +707,17 @@ function render(){
    const below=h0.y+Math.max(18,Math.min(38,scale*1.45));
    by=below+bh<=h-6?below:6;
   }
+  const accent=isDep?'rgba(2,132,199,0.92)':'rgba(217,119,6,0.92)';
   ctx.shadowColor='rgba(0,0,0,0.28)';ctx.shadowBlur=9;ctx.shadowOffsetY=2;
   labelRect(bx,by,bw,bh,7);
   ctx.fillStyle=sel?'rgba(20,38,52,0.78)':'rgba(20,32,44,0.66)';
   ctx.fill();
   ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-  ctx.lineWidth=sel?1.35:1;
-  ctx.strokeStyle=sel?(isDep?'rgba(74,241,198,0.72)':'rgba(251,191,36,0.75)'):'rgba(255,255,255,0.18)';
+  ctx.lineWidth=sel?1.6:1.1;
+  ctx.strokeStyle=accent;
   ctx.stroke();
   labelRect(bx+3,by+3,capW-2,bh-6,4.5);
-  ctx.fillStyle=isDep?'rgba(2,132,199,0.92)':'rgba(217,119,6,0.92)';
+  ctx.fillStyle=accent;
   ctx.fill();
   ctx.fillStyle=isDep?'#f0f9ff':'#fffbeb';
   ctx.font='bold 9.5px Consolas,monospace';ctx.textAlign='center';

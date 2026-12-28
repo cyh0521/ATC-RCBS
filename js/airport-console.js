@@ -7,7 +7,7 @@ let atisBarTimer=null,pendingPortraitTaxi=null,portraitActionsFlight=null;
 let commandFeedback=null,commandFeedbackTimer=null;
 let portraitStripRevealKey=null,lastRadarAutoSelected=null,syncSmallModeUi=()=>{};
 function syncPortraitRadarToFlight(p){
- if(!portraitSceneLayout.matches||!get('radar-panel')?.classList.contains('mobile-open')||!p)return;
+ if(!mobileGlassHud()||!get('radar-panel')?.classList.contains('mobile-open')||!p)return;
  const airborne=['arrival','holding','approach','missed','air'].includes(p.phase)||(p.phase==='departed'&&p.path?.length);
  const nextMode=airborne?'tma':'smr';
  if(radarMode!==nextMode){
@@ -31,6 +31,8 @@ const requiredFlightActions=new Set([
  'stand1','stand2','stand3','stand4','stand5','stand6','release'
 ]);
 const portraitSceneLayout=matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 600px)');
+const mobileSceneLayout=matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 600px)');
+const mobileGlassHud=()=>portraitSceneLayout.matches||mobileSceneLayout.matches;
 function scrollPortraitMessage(el,text,timing){
  const width=el.parentElement.clientWidth;
  const signature=text+'|'+width+'|'+(timing?.id??'');
@@ -53,8 +55,9 @@ function scrollPortraitMessage(el,text,timing){
  if(state)state.animation.currentTime=Math.min(state.duration,Math.max(0,(game.time-state.start)*1000));
 }
 function restorePortraitMessages(){
- for(const ch of ['TWR','GND','APP']){const label=get('ch-msg-'+ch)?.closest('.ch-row')?.querySelector('.ch');const title=portraitSceneLayout.matches?({TWR:'塔臺',GND:'地面',APP:'近場'}[ch]):ch;if(label&&label.textContent!==title)label.textContent=title;}
- if(!portraitSceneLayout.matches){
+ const glassHud=mobileGlassHud();
+ for(const ch of ['TWR','GND','APP']){const label=get('ch-msg-'+ch)?.closest('.ch-row')?.querySelector('.ch');const title=glassHud?({TWR:'塔臺',GND:'地面',APP:'近場'}[ch]):ch;if(label&&label.textContent!==title)label.textContent=title;}
+ if(!glassHud){
   document.querySelectorAll('[data-portrait-marquee]').forEach(el=>{
    el.getAnimations().forEach(animation=>animation.cancel());
    delete el.dataset.portraitMarquee;
@@ -97,7 +100,7 @@ function showAtisBar(text,durSec){
  bar.classList.add('show');
  el.textContent=text;
  el.getAnimations?.().forEach(a=>a.cancel());
- if(portraitSceneLayout.matches){
+ if(mobileGlassHud()){
   atisBarTimer=setTimeout(()=>{
    bar.classList.remove('show');
    el.textContent='';
@@ -117,7 +120,7 @@ function showAtisBar(text,durSec){
  else finish();
 }
 function playNextMarquee(ch){
- if(portraitSceneLayout.matches){
+ if(mobileGlassHud()){
   marqueeQueue[ch].length=0;marqueePlaying[ch]=false;
   restorePortraitMessages();return;
  }
@@ -140,7 +143,7 @@ function playNextMarquee(ch){
   globalThis.AirportAudio?.playSquelchTail();
   if(marqueeQueue[ch].length){playNextMarquee(ch);return}
   marqueeHideTimer[ch]=setTimeout(()=>{
-   if(!portraitSceneLayout.matches){el.closest('.ch-row')?.classList.remove('active');el.textContent='';}
+   if(!mobileGlassHud()){el.closest('.ch-row')?.classList.remove('active');el.textContent='';}
    marqueeHideTimer[ch]=null;
   },5000);
  };
@@ -309,7 +312,6 @@ function restartSession(){
 function isDepFlight(p){
  return p.id==='AE1262'||p.id==='B78806'||p.id==='AE102'||p.id==='B7306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(p.phase);
 }
-const mobileSceneLayout=matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 600px)');
 function positionStripActions(){
  const actions=get('actions'),strip=get('strip-'+game.selected);
  if(portraitSceneLayout.matches){actions?.classList.remove('outside-roster');return;}
@@ -333,7 +335,7 @@ function positionStripActions(){
  }
  const contentHeight=Math.max(0,contentBottom-contentTop);
  const visibleHeight=Math.min(contentHeight,available);
- const anchorTop=dock.top+rowTop;
+ const anchorTop=dock.top+rowTop+(mobileSceneLayout.matches&&visibleHeight<height?(height-visibleHeight)/2:0);
  const top=Math.max(hud.top,Math.min(anchorTop,hud.bottom-visibleHeight));
  const anchorOffset=Math.max(0,Math.min(anchorTop-top,visibleHeight-28));
  actions.style.maxHeight=available+'px';
@@ -384,7 +386,7 @@ function setupPortraitRail(toolbar){
  });
 
  function layout(){
-  if(portraitSceneLayout.matches){
+  if(mobileGlassHud()){
    toolbar.prepend(envPill,capsule);
    if(rwyGroup)envPill.append(rwyGroup);
    if(windPill)envPill.append(windPill);
@@ -403,6 +405,7 @@ function setupPortraitRail(toolbar){
   }
  }
  portraitSceneLayout.addEventListener('change',layout);
+ mobileSceneLayout.addEventListener('change',layout);
  layout();
 }
 
@@ -424,6 +427,7 @@ function initConsole(){
 
  const detail=document.createElement('div');detail.id='portrait-selected';detail.className='portrait-only';get('strip-dock').insertBefore(detail,get('actions'));
  portraitSceneLayout.addEventListener('change',()=>{restorePortraitMessages();render();});
+ mobileSceneLayout.addEventListener('change',()=>{restorePortraitMessages();render();});
  if(game.mission){
   get('brief-title').textContent=game.mission.title;
   get('brief-description').textContent=game.mission.description||'';
@@ -434,7 +438,7 @@ function initConsole(){
 
  game.planes.forEach((f,i)=>{
   const b=document.createElement('button');b.id='strip-'+i;b.onclick=()=>{
-   if(portraitSceneLayout.matches){portraitStripRevealKey=null;syncPortraitRadarToFlight(f);}
+   if(mobileGlassHud()){portraitStripRevealKey=null;syncPortraitRadarToFlight(f);}
    select(i);
   };
   (get(isDepFlight(f)?'roster-dep':'roster-arr')||get('roster'))?.append(b);
@@ -491,7 +495,7 @@ function initConsole(){
   get('lang-en')?.setAttribute('aria-pressed',atcLang==='en');
   game.setLang(atcLang);
   if(get('atis-bar')?.classList.contains('show')&&game.lastAtisText){
-   if(portraitSceneLayout.matches)get('atis-bar-msg').textContent=game.lastAtisText;
+   if(mobileGlassHud())get('atis-bar-msg').textContent=game.lastAtisText;
    else showAtisBar(game.lastAtisText,Math.max(3,game.lastAtisText.length*.09));
   }
   if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('lang');else ping(680,.05,.025);
@@ -979,7 +983,7 @@ function updateRadarTip(){
  const badge=get('portrait-camera-label');
  if(badge){const label='視角 '+camera.viewMode+'|'+(f?.id||'');if(badge.dataset.label!==label){badge.dataset.label=label;badge.replaceChildren();for(const text of ['視角 '+camera.viewMode,f?.id||'']){const el=document.createElement('span');el.textContent=text;badge.append(el);}}}
  get('strip-dock').classList.remove('portrait-actions-open');
- if(portraitSceneLayout.matches&&get('radar-panel')?.classList.contains('mobile-open')&&f&&lastRadarAutoSelected!==game.selected){
+ if(mobileGlassHud()&&get('radar-panel')?.classList.contains('mobile-open')&&f&&lastRadarAutoSelected!==game.selected){
   lastRadarAutoSelected=game.selected;
   syncPortraitRadarToFlight(f);
  }
@@ -1011,12 +1015,12 @@ function updateRadarTip(){
    if(chRow){
     const wasHidden=!chRow.classList.contains('portrait-live')||chRow.classList.contains('portrait-fading');
     chRow.classList.remove('portrait-fading');
-    if(portraitSceneLayout.matches&&wasHidden)chRow.parentElement?.prepend(chRow);
+    if(mobileGlassHud()&&wasHidden)chRow.parentElement?.prepend(chRow);
    }
    portraitRadioTimers[ch]=setTimeout(()=>{
     portraitRadioTimers[ch]=null;
     const row=get('ch-msg-'+ch)?.closest('.ch-row');
-    if(!row||!portraitSceneLayout.matches){restorePortraitMessages();return;}
+    if(!row||!mobileGlassHud()){restorePortraitMessages();return;}
     row.classList.add('portrait-fading');
     portraitRadioFadeTimers[ch]=setTimeout(()=>{
      portraitRadioFadeTimers[ch]=null;

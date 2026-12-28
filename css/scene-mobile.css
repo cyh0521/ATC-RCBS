@@ -171,20 +171,284 @@
 .landscape-notice a {color: #e9c775; padding: 8px}
 .landscape-notice button {min-height: 44px; padding: 8px 16px}
 
-/* Landscape-only mobile helpers */
+/* Landscape-only mobile Glass HUD (Option B: 26px unselected thin strips + expanded EFSTS card + inline hardware keys) */
 @media (pointer: coarse) and (max-height: 600px) and (orientation: landscape) {
- .alert-banner {top:auto;left:calc(var(--hud-left) + var(--side-width) + 8px);right:var(--hud-right);bottom:var(--hud-bottom);transform:none;width:auto;max-width:none}
- .radar-panel.mobile-open.tma {height:calc(100dvh - 82px);max-height:calc(100dvh - 82px);overflow:hidden}
- .radar-panel.mobile-open.tma #radar-view {flex:1;min-height:0;height:0;max-height:none}
- .radar-panel.mobile-open.tma .mobile-radar-footer {display:block;flex:none;max-height:40%;overflow-y:auto;padding:8px;border-top:1px solid #365c57;background:#122a32}
- .mobile-radar-footer .radar-route-legend {position:static;max-width:none;font-size:12px;line-height:1.4;text-shadow:none}
- .mobile-radar-footer .rleg-row {flex-wrap:wrap;row-gap:1px}
- .mobile-radar-footer .rleg-seq {flex:1;min-width:0;font-size:12px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
- .mobile-radar-footer .rleg-name {min-width:86px}
- .mobile-radar-layers {display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:8px;font-size:13px}
- .mobile-radar-layers label {display:flex;align-items:center;gap:5px;min-height:24px;cursor:pointer}
- .mobile-radar-layers input {accent-color:#5eead4;width:16px;height:16px;margin:0}
- .mobile-radar-description {margin-top:6px;color:#8bb2b7;font:12px/1.4 Consolas,monospace}
+ .hud-layer {--side-width: clamp(206px, 28vw, 240px)}
+ .portrait-only {display:flex}
+ #portrait-selected, #portrait-camera-label {display:none !important}
+ .hud-right {z-index:46; pointer-events:none}
+ .hud-layer .topbar {
+  display:flex; flex-wrap:nowrap; align-items:center; justify-content:flex-end; gap:6px;
+  padding:0; background:transparent; border:0; border-radius:0; box-shadow:none; pointer-events:none;
+ }
+ .topbar .clock-wind, .topbar .tools, .topbar .mobile-controls {display:none}
+ #portrait-env-pill, #portrait-tools-capsule {
+  display:inline-flex; align-items:center; gap:5px;
+  height:30px; padding:0 9px; border-radius:999px;
+  background:rgba(22, 38, 54, .58);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(255, 255, 255, .18);
+  color:#f2f8fc;
+  box-shadow:0 4px 14px rgba(0, 0, 0, .24);
+  pointer-events:auto; white-space:nowrap;
+ }
+ #portrait-env-pill {padding:0 9px 0 5px}
+ #portrait-env-pill .rwy-group {display:inline-flex; align-items:center; gap:3px; flex:none}
+ #portrait-env-pill .bar-lbl, #portrait-env-pill .wind svg {display:none}
+ #portrait-env-pill .status {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:auto; min-width:22px; height:19px; padding:0 5px;
+  border-radius:999px; font:800 10.5px/1 Consolas, system-ui;
+  background:rgba(255, 255, 255, .07); border:1px solid rgba(255, 255, 255, .14); color:rgba(205, 224, 236, .48);
+ }
+ #portrait-env-pill .status.rwy-open {background:rgba(24, 128, 86, .78); border:1px solid rgba(74, 241, 184, .75); color:#e6fff5; box-shadow:0 0 8px rgba(52, 211, 153, .28)}
+ #portrait-env-pill .status.rwy-app {background:rgba(150, 98, 20, .82); border:1px solid #fbbf24; color:#fef3c7}
+ #portrait-env-pill .status.rwy-busy {background:rgba(155, 36, 32, .85); border:1px solid #f87171; color:#fee2e2}
+ #portrait-env-pill .wind {display:inline-flex; align-items:center; height:19px; font:600 11.5px/1 Consolas, system-ui; color:#edf6fa}
+ #portrait-tools-capsule {padding:0 5px 0 10px; gap:1px}
+ #portrait-tools-capsule #clock {
+  display:inline-flex; align-items:center; height:17px;
+  font:700 13px/1 system-ui; font-variant-numeric:tabular-nums;
+  color:#ffffff; padding-right:6px; margin-right:1px;
+  border-right:1px solid rgba(255, 255, 255, .2);
+ }
+ #portrait-tools-capsule button {
+  display:inline-flex; align-items:center; justify-content:center;
+  height:24px; min-height:24px; padding:0 4px;
+  border:0; border-radius:999px; background:transparent; box-shadow:none;
+  color:#eef6fc; font:700 11.5px/1 system-ui;
+ }
+ #portrait-tools-capsule #pause, #portrait-tools-capsule #tools-btn {width:24px; min-width:24px; padding:0}
+ #portrait-tools-capsule #mobile-rate {width:auto; min-width:26px; padding:0 4px}
+ #portrait-tools-capsule #mobile-rate svg,
+ #portrait-tools-capsule .icon-btn svg:not(.portrait-symbol),
+ #portrait-tools-capsule #pause .pause-icon {display:none}
+ #portrait-tools-capsule svg.portrait-symbol {
+  display:block; width:17px; height:17px;
+  fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round;
+ }
+ #portrait-tools-capsule #pause:not(.paused) .resume-mark,
+ #portrait-tools-capsule #pause.paused .pause-mark {display:none}
+ #portrait-tools-capsule #pause.paused,
+ #portrait-tools-capsule #mobile-rate.active,
+ body:has(#tools-modal.show) #portrait-tools-capsule #tools-btn {
+  background:rgba(56, 242, 194, .22); color:#5ef5ce;
+ }
+
+ /* Right-edge 3 circular glass FABs */
+ #portrait-fab-stack {
+  position:fixed; right:max(10px, env(safe-area-inset-right)); bottom:max(10px, env(safe-area-inset-bottom));
+  z-index:44; display:flex; flex-direction:column; gap:6px; pointer-events:auto;
+ }
+ #portrait-fab-stack .mobile-camera,
+ #portrait-fab-stack .portrait-fab {
+  position:relative; display:flex; align-items:center; justify-content:center;
+  width:34px; height:34px; min-width:34px; min-height:34px; padding:0;
+  border-radius:50%;
+  background:rgba(22, 36, 48, .64);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255, 255, 255, .2);
+  color:#eef6fa; box-shadow:0 4px 12px rgba(0, 0, 0, .28);
+ }
+ #portrait-fab-stack .mobile-camera {color:#3cf2c4; border-color:rgba(60, 242, 196, .42)}
+ #portrait-fab-stack .mobile-camera svg:not(.portrait-symbol) {display:none}
+ #portrait-fab-stack svg.portrait-symbol {
+  display:block; width:17px; height:17px;
+  fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round;
+  pointer-events:none;
+ }
+ #portrait-fab-stack .portrait-fab[aria-expanded=true] {background:rgba(24, 82, 74, .82); border-color:#4af1c6; color:#5ef5ce}
+ #portrait-fab-stack #portrait-smr-fab[aria-expanded=true] {background:rgba(128, 86, 18, .84); border-color:#fbbf24; color:#fef3c7}
+
+ /* Floating multi-channel radio bubbles at bottom-left */
+ #comms-panel {
+  position:fixed; left:max(10px, env(safe-area-inset-left)); right:54px;
+  bottom:max(10px, env(safe-area-inset-bottom)); z-index:43;
+  width:auto; height:auto; padding:0; margin:0;
+  display:flex; flex-direction:column; align-items:flex-start; gap:4px;
+  background:transparent; border:0; box-shadow:none; pointer-events:none;
+ }
+ #comms-panel .ch-row {
+  display:none; align-items:center; gap:6px;
+  max-width:100%; width:fit-content; min-width:0;
+  height:25px; padding:2px 9px 2px 3px; border-radius:7px;
+  background:rgba(20, 32, 44, .64);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255, 255, 255, .16);
+  box-shadow:0 3px 10px rgba(0, 0, 0, .24);
+  opacity:1; transform:translateY(0);
+  transition:opacity .42s ease, transform .42s ease; pointer-events:none;
+ }
+ #comms-panel .ch-row.portrait-live {display:flex; animation:portrait-radio-in .32s cubic-bezier(.22, 1, .36, 1) both}
+ #comms-panel .ch-row.portrait-fading {animation:none; opacity:0; transform:translateY(4px)}
+ #comms-panel .ch {
+  display:inline-flex; align-items:center; justify-content:center;
+  height:19px; min-width:34px; padding:0 6px; border-radius:5px; border:0;
+  font:700 10.5px/1 system-ui, "Microsoft JhengHei", sans-serif; flex:none;
+ }
+ #comms-panel .ch-TWR {background:rgba(168, 50, 76, .92); color:#fff0f3}
+ #comms-panel .ch-GND {background:rgba(28, 120, 82, .92); color:#e4fff0}
+ #comms-panel .ch-APP {background:rgba(92, 68, 168, .92); color:#f2edff}
+ #comms-panel .mq-track {flex:1; min-width:0; height:19px; padding:0; background:transparent; border:0; opacity:1; overflow:hidden; white-space:nowrap}
+ #comms-panel .mq-text {font:500 11.5px/1.15 system-ui, "Microsoft JhengHei", sans-serif; color:#f5f9fc; white-space:nowrap}
+
+ /* Top-left compact strips: 26px single-line unselected, expanded EFSTS card selected */
+ .strip-dock {
+  width:var(--side-width);
+  max-height:calc(100dvh - 50px - var(--hud-top) - var(--hud-bottom));
+ }
+ .strip-rosters {display:flex; flex-direction:column; gap:4px; scrollbar-width:none}
+ .strip-rosters::-webkit-scrollbar {display:none}
+ .strip-col {gap:4px}
+ .strip-col-list {gap:4px}
+ .strip-hdr {display:none}
+
+ .strip-dock .strip {
+  position:relative; width:100%; border-left:0;
+  border:1px solid rgba(255, 255, 255, .16);
+  border-radius:7px;
+  background:rgba(20, 32, 44, .66);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  box-shadow:0 2px 8px rgba(0, 0, 0, .22);
+  color:#f0f6fa;
+ }
+ .strip-dock .strip::before {
+  content:""; position:absolute; left:4px; top:5px; bottom:5px; width:3.5px;
+  border-radius:999px; background:#0284c7;
+ }
+ .strip-dock .strip.arr::before {background:#d97706}
+
+ /* Unselected: 26px ultra-thin single-line glass strip */
+ .strip-dock .strip[aria-pressed="false"] {
+  display:flex; align-items:center; justify-content:space-between; gap:5px;
+  height:26px; min-height:26px; padding:0 6px 0 12px;
+ }
+ .strip-dock .strip[aria-pressed="false"] .efsts-call,
+ .strip-dock .strip[aria-pressed="false"] .efsts-id-row,
+ .strip-dock .strip[aria-pressed="false"] .efsts-stat,
+ .strip-dock .strip[aria-pressed="false"] .efsts-stat-top {display:contents}
+ .strip-dock .strip[aria-pressed="false"] .strip-model,
+ .strip-dock .strip[aria-pressed="false"] .strip-route,
+ .strip-dock .strip[aria-pressed="false"] .efsts-fix,
+ .strip-dock .strip[aria-pressed="false"] .strip-track {display:none}
+ .strip-dock .strip[aria-pressed="false"] .strip-id {
+  order:1; flex:none; font:800 11.5px/1 Consolas, system-ui; color:#f5f9fc;
+ }
+ .strip-dock .strip[aria-pressed="false"] .flight-status-indicator {
+  order:2; display:none; align-items:center; justify-content:center; width:9px; height:100%; flex:none; pointer-events:none;
+ }
+ .strip-dock .strip[aria-pressed="false"][data-flight-status=ready] .flight-status-indicator,
+ .strip-dock .strip[aria-pressed="false"][data-flight-status=talking] .flight-status-indicator {display:inline-flex}
+ .strip-dock .strip[aria-pressed="false"][data-flight-status=ready] .flight-status-indicator::after {
+  content:""; display:block; width:5.5px; height:5.5px; border-radius:50%;
+  background:#ff4a4a; box-shadow:0 0 5px rgba(255, 74, 74, .85);
+  animation:flight-ready 1.4s ease-in-out infinite;
+ }
+ .strip-dock .strip[aria-pressed="false"][data-flight-status=talking] .flight-status-indicator svg {
+  display:block; width:10px; height:11px; fill:none; stroke:#58e6c8; stroke-width:1.9; stroke-linecap:round;
+  animation:flight-speaking 1.2s ease-in-out infinite;
+ }
+ .strip-dock .strip[aria-pressed="false"] .strip-phase {
+  order:3; flex:1; min-width:0; font:600 10px/1 "Microsoft JhengHei", system-ui; color:#b8cdd9;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+ }
+ .strip-dock .strip[aria-pressed="false"] .strip-seat {
+  order:4; flex:none; display:inline-flex; align-items:center; justify-content:center;
+  height:16px; min-width:30px; padding:0 5px; border-radius:4px;
+  font:800 9px/1 Consolas, system-ui; color:#fff;
+ }
+ .strip-dock .strip .strip-seat.s-GND {background:#239458}
+ .strip-dock .strip .strip-seat.s-TWR {background:#b4294a}
+ .strip-dock .strip .strip-seat.s-APP {background:#5b3ba8}
+ .strip-dock .strip.talking .strip-seat {background:#1d74c6}
+
+ /* Selected: expanded pale-blue / pale-amber EFSTS detail card */
+ .strip-dock .strip[aria-pressed="true"] {
+  display:grid; grid-template-columns:minmax(0, 1.25fr) auto; align-items:center; gap:4px;
+  height:auto; min-height:44px; padding:6px 8px 7px 13px; border-radius:9px;
+  background:linear-gradient(180deg, rgba(235, 244, 252, .95), rgba(220, 234, 248, .93));
+  border-color:#7dd3fc; color:#0f172a;
+  box-shadow:inset 0 1px 0 rgba(255, 255, 255, .9), 0 4px 12px rgba(0, 0, 0, .32);
+ }
+ .strip-dock .strip.arr[aria-pressed="true"] {
+  background:linear-gradient(180deg, rgba(255, 248, 220, .95), rgba(254, 238, 188, .93));
+  border-color:#fcd34d; color:#1e1b18;
+ }
+ .strip-dock .strip[aria-pressed="true"]::before {left:5px; top:7px; bottom:7px; width:4px}
+ .strip-dock .strip[aria-pressed="true"] .efsts-fix,
+ .strip-dock .strip[aria-pressed="true"] .flight-status-indicator {display:none}
+ .strip-dock .strip[aria-pressed="true"] .efsts-cell {padding:0; border-right:0}
+ .strip-dock .strip[aria-pressed="true"] .strip-id {font:800 13px/1.1 Consolas, system-ui; color:#0f172a}
+ .strip-dock .strip[aria-pressed="true"] .strip-model {font:700 9.5px/1 Consolas, system-ui; color:#526173}
+ .strip-dock .strip[aria-pressed="true"] .strip-route {font:600 10px/1.2 "Microsoft JhengHei", system-ui; color:#425264; margin-top:2px}
+ .strip-dock .strip[aria-pressed="true"] .strip-city {font-size:10.5px}
+ .strip-dock .strip[aria-pressed="true"] .efsts-stat-top {flex-direction:column; align-items:flex-end; gap:3px}
+ .strip-dock .strip[aria-pressed="true"] .strip-phase {font:800 10px/1 "Microsoft JhengHei", system-ui; color:#0f172a; white-space:nowrap}
+ .strip-dock .strip[aria-pressed="true"] .strip-seat {
+  display:inline-flex; align-items:center; justify-content:center;
+  height:16px; min-width:32px; padding:0 6px; border-radius:4px;
+  font:800 9px/1 Consolas, system-ui; color:#fff;
+ }
+
+ /* Inline compact tactile hardware command keys next to selected strip */
+ .strip-dock .action-list:not(:empty):not(.outside-roster) {
+  left:calc(100% + 8px);
+  flex-direction:row; flex-wrap:wrap; align-items:center;
+  max-width:min(360px, calc(100vw - var(--side-width) - var(--hud-left) - 62px));
+  gap:5px;
+ }
+ .strip-dock .action-list::before, .strip-dock .action-list::after {display:none}
+ .strip-dock .action-list button {
+  position:relative; height:31px; min-height:31px; padding:0 10px 3px;
+  border-radius:7px;
+  background:linear-gradient(180deg, #3b4653 0%, #28313c 100%);
+  border:1px solid #566576; border-bottom-color:#1a2028;
+  color:#f4f8fc; font:700 11.5px/1 system-ui, "Microsoft JhengHei", sans-serif;
+  box-shadow:inset 0 1px 0 rgba(255, 255, 255, .16), 0 3px 8px rgba(0, 0, 0, .42);
+  overflow:hidden;
+ }
+ .strip-dock .action-list button::after {
+  content:""; position:absolute; left:24%; right:24%; bottom:0; height:3px;
+  border-radius:3px 3px 0 0; background:#42ebb9; box-shadow:0 0 7px rgba(66, 235, 185, .8);
+ }
+ .strip-dock .action-list button.act-land::after,
+ .strip-dock .action-list button.act-warn::after {
+  background:#f7b239; box-shadow:0 0 7px rgba(247, 178, 57, .8);
+ }
+ .strip-dock .action-list button.act-hold {min-width:38px; padding:0 11px 3px; font-size:14px}
+
+ /* Landscape radar overlay in right 3D space (keeps left strips & FABs interactive) */
+ .alert-banner {top:calc(var(--hud-top) + 38px); bottom:auto; left:calc(var(--hud-left) + var(--side-width) + 12px); right:54px; transform:none; width:auto; max-width:none; border-radius:10px}
+ .radar-panel.mobile-open {
+  position:fixed;
+  top:calc(var(--hud-top) + 38px);
+  left:calc(var(--hud-left) + var(--side-width) + 8px);
+  right:52px;
+  bottom:max(10px, env(safe-area-inset-bottom));
+  width:auto; height:auto; max-height:none;
+  border-radius:12px; border:1px solid rgba(94, 234, 212, .38);
+  background:#0d212a; overflow:hidden;
+  box-shadow:0 12px 32px rgba(0, 0, 0, .45);
+ }
+ .radar-panel.mobile-open #radar-view {flex:1; min-height:0; height:100%; max-height:none; border-radius:0}
+ .radar-panel.mobile-open .mobile-radar-footer {display:none}
+ #portrait-radar-chips {
+  display:none; position:fixed;
+  top:calc(var(--hud-top) + 46px);
+  left:calc(var(--hud-left) + var(--side-width) + 16px);
+  z-index:45; gap:6px; pointer-events:auto;
+ }
+ body:has(.radar-panel.mobile-open.tma) #portrait-radar-chips {display:flex}
+ .portrait-radar-chip {
+  display:inline-flex; align-items:center; justify-content:center;
+  height:23px; min-height:23px; padding:0 9px; border-radius:999px;
+  background:rgba(14, 28, 38, .68); backdrop-filter:blur(8px);
+  border:1px solid rgba(255, 255, 255, .18); color:#8da8b5;
+  font:700 10.5px/1 system-ui, "Microsoft JhengHei", sans-serif;
+ }
+ .portrait-radar-chip[aria-pressed=true] {
+  background:rgba(20, 62, 64, .82); border-color:rgba(74, 241, 198, .55); color:#8ef7dc;
+ }
 }
 
 /* Portrait Version 1 (Dark Mode): Glass HUD + Floating Multi-Channel Radio + Matte Gunmetal EFSTS Console */
