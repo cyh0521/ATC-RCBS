@@ -390,16 +390,20 @@
   font:800 9px/1 Consolas, system-ui; color:#fff;
  }
 
- /* Inline compact tactile hardware command keys next to selected strip */
+ /* Inline compact tactile hardware command keys tucked below selected strip (natural button width) */
  .strip-dock .action-list:not(:empty):not(.outside-roster) {
-  left:calc(100% + 8px);
-  flex-direction:row; flex-wrap:wrap; align-items:center;
-  max-width:min(360px, calc(100vw - var(--side-width) - var(--hud-left) - 62px));
+  position:static;
+  left:auto; top:auto;
+  flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:flex-start;
+  width:100%; max-width:none;
+  margin:0; padding:2px 0 3px 6px;
   gap:5px;
+  background:transparent; overflow:visible;
  }
  .strip-dock .action-list::before, .strip-dock .action-list::after {display:none}
  .strip-dock .action-list button {
-  position:relative; height:31px; min-height:31px; padding:0 10px 3px;
+  position:relative; flex:0 0 auto; width:auto;
+  height:30px; min-height:30px; padding:0 10px 3px;
   border-radius:7px;
   background:linear-gradient(180deg, #3b4653 0%, #28313c 100%);
   border:1px solid #566576; border-bottom-color:#1a2028;

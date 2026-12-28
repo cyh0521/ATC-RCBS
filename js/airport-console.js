@@ -312,22 +312,36 @@ function restartSession(){
 function isDepFlight(p){
  return p.id==='AE1262'||p.id==='B78806'||p.id==='AE102'||p.id==='B7306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(p.phase);
 }
+let lastLandscapeScrollKey='';
 function positionStripActions(){
- const actions=get('actions'),strip=get('strip-'+game.selected);
- if(portraitSceneLayout.matches){actions?.classList.remove('outside-roster');return;}
- if(!actions||!strip||strip.style.display==='none')return;
- const rosters=mobileSceneLayout.matches?get('strip-rosters'):null;
- const rowTop=strip.offsetTop-(rosters?.scrollTop||0);
+ const actions=get('actions'),strip=get('strip-'+game.selected),dockEl=get('strip-dock');
+ if(!actions)return;
+ if(mobileSceneLayout.matches){
+  actions.classList.remove('outside-roster');
+  actions.style.top='';actions.style.maxHeight='';actions.style.overflowY='';
+  if(strip&&strip.style.display!=='none'){
+   if(actions.previousElementSibling!==strip)strip.after(actions);
+   const scrollKey=game.selected+'|'+actions.children.length;
+   if(actions.children.length&&lastLandscapeScrollKey!==scrollKey){
+    lastLandscapeScrollKey=scrollKey;
+    actions.scrollIntoView({block:'nearest',behavior:'smooth'});
+   }
+  }else if(dockEl&&actions.parentElement!==dockEl){
+   dockEl.append(actions);
+  }
+  return;
+ }
+ lastLandscapeScrollKey='';
+ if(dockEl&&actions.parentElement!==dockEl)dockEl.append(actions);
+ if(portraitSceneLayout.matches){actions.classList.remove('outside-roster');return;}
+ if(!strip||strip.style.display==='none')return;
+ const rosters=null;
+ const rowTop=strip.offsetTop;
  const height=strip.offsetHeight;
- const outside=!!rosters&&(rowTop>=rosters.clientHeight||rowTop+height<=0);
- actions.classList.toggle('outside-roster',outside);
- if(rosters)actions.style.setProperty('--strip-action-height',height+'px');
- if(outside)return;
+ actions.classList.remove('outside-roster');
  const dock=actions.parentElement.getBoundingClientRect();
  const hud=document.querySelector('.hud-layer').getBoundingClientRect();
- const topbarBottom=mobileSceneLayout.matches?(document.querySelector('.topbar')?.getBoundingClientRect().bottom||hud.top+32):hud.top;
- const minTop=mobileSceneLayout.matches?Math.max(hud.top+38,topbarBottom+6):hud.top;
- const available=Math.max(1,hud.bottom-minTop);
+ const available=Math.max(1,hud.bottom-hud.top);
  // Measure the buttons, excluding the floating connector and current scroll position.
  let contentTop=Infinity,contentBottom=-Infinity;
  for(const button of actions.children){
@@ -337,8 +351,8 @@ function positionStripActions(){
  }
  const contentHeight=Math.max(0,contentBottom-contentTop);
  const visibleHeight=Math.min(contentHeight,available);
- const anchorTop=dock.top+rowTop+(mobileSceneLayout.matches&&visibleHeight<height?(height-visibleHeight)/2:0);
- const top=Math.max(minTop,Math.min(anchorTop,hud.bottom-visibleHeight));
+ const anchorTop=dock.top+rowTop;
+ const top=Math.max(hud.top,Math.min(anchorTop,hud.bottom-visibleHeight));
  const anchorOffset=Math.max(0,Math.min(anchorTop-top,visibleHeight-28));
  actions.style.maxHeight=available+'px';
  actions.style.overflowY=contentHeight>available?'auto':'visible';
