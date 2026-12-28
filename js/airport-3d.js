@@ -701,7 +701,7 @@ function render(){
   const subW=subText?ctx.measureText(subText).width+6:0;
   const capW=28,statusW=(urgent||talking)?22:8;
   const bw=capW+10+idW+subW+statusW,bh=24;
-  const bx=clamp(lx-bw/2+(portraitSceneLayout.matches?26:0),6,w-bw-6);
+  const bx=clamp(lx-bw/2,6,w-bw-6);
   let by=ly-bh;
   if(by<6){
    const below=h0.y+Math.max(18,Math.min(38,scale*1.45));
