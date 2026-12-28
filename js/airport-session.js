@@ -344,7 +344,7 @@ class AirportSession {
   this.scoreEvents.push({delta,label,at:this.time});
  }
  scoreAction(f,id,prePhase){
-  const skip=new Set(['menuSpica','menuSandy','holdMenuBack','holdGround','missed','waitTakeoff','release']);
+  const skip=new Set(['menuSpica','menuSandy','holdMenuBack','menuPush06','menuPush24','pushMenuBack','holdGround','missed','waitTakeoff','release']);
   if(skip.has(id))return;
   if(!f._scoredKeys)f._scoredKeys=new Set();
   const key=prePhase+':'+id;
@@ -488,7 +488,14 @@ class AirportSession {
   if(to)out.push(['offer','移交'+seats[to].shortLabel]);
   switch(f.phase){
    case 'gate':out.push(['clearance','離場許可']);break;
-   case 'cleared':out.push(['push06','06 後推向'+(pushbackFacing(f,'06')==='east'?'東':'西')],['push24','24 後推向'+(pushbackFacing(f,'24')==='east'?'東':'西')]);break;
+   case 'cleared':
+    if(f._pushMenu==='06'||f._pushMenu==='24'){
+     if(f._pushMenu==='06')out.push(['push06W','後推朝西'],['push06E','後推朝東'],['pushMenuBack','返回']);
+     else out.push(['push24E','後推朝東'],['push24W','後推朝西'],['pushMenuBack','返回']);
+    }else{
+     out.push(['menuPush06','RWY 06 後推'],['menuPush24','RWY 24 後推']);
+    }
+    break;
    case 'ready':{
     const holds=[['A',A],['B',B],['C',C],['D',D]].filter(([,tx])=>f.pushFacing==='east'?tx>f.position[0]+15:tx<f.position[0]-15);
     for(const [name] of holds)out.push(['taxi'+name,name]);
@@ -552,8 +559,8 @@ class AirportSession {
  }
  actionLegs(f,id){
   const twyMap={taxiD:D,taxiC:C,taxiB:B,taxiA:A};
-  if(id==='push06'||id==='push24'){
-   const rwy=id==='push24'?'24':'06',facing=pushbackFacing(f,rwy),gx=f.position[0];
+  if(id==='push06'||id==='push24'||id==='push06W'||id==='push06E'||id==='push24E'||id==='push24W'){
+   const rwy=id.startsWith('push24')?'24':'06',facing=id.endsWith('E')?'east':id.endsWith('W')?'west':pushbackFacing(f,rwy),gx=f.position[0];
    const radius=standBend.depth,speed=2.4,turnZ=nx(gx)-radius;
    // Finish with the axle at the painted junction and the body aligned on N.
    const span=standBend.span+landingGearSpecs[f.model].nose.axle[0]/siteScale;
@@ -699,9 +706,13 @@ class AirportSession {
     ['許可依 CUBON 1A 離場，初始爬升 6000 呎，應答機 4210。','cleared to '+destEn+' via CUBON 1A departure, climb 6000 feet, squawk 4210.'],
     ['許可 CUBON 1A 離場，6000 呎，應答機 4210。','Cleared CUBON 1A, 6000 feet, squawk 4210.']);
    f.phase='cleared';
-  }else if(id==='push06'||id==='push24'){
-   f.rwy=id==='push24'?'24':'06';
-   f.pushFacing=pushbackFacing(f,f.rwy);
+  }else if(id==='menuPush06'||id==='menuPush24'||id==='pushMenuBack'){
+   f._pushMenu=id==='menuPush06'?'06':id==='menuPush24'?'24':null;
+   return true;
+  }else if(id==='push06'||id==='push24'||id==='push06W'||id==='push06E'||id==='push24E'||id==='push24W'){
+   f._pushMenu=null;
+   f.rwy=id.startsWith('push24')?'24':'06';
+   f.pushFacing=id.endsWith('E')?'east':id.endsWith('W')?'west':pushbackFacing(f,f.rwy);
    const dirText=f.pushFacing==='east'?'東':'西',dirEn=f.pushFacing==='east'?'east':'west';
    this.say(f,
     ['使用 '+f.rwy+' 跑道，許可後推開車，機頭朝'+dirText+'對正 N。','Runway '+f.rwy+', pushback and start approved, face '+dirEn+' on November.'],

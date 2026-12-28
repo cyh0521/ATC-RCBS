@@ -25,7 +25,7 @@ const portraitRadioTimers={TWR:null,GND:null,APP:null};
 const portraitRadioFadeTimers={TWR:null,GND:null,APP:null};
 const portraitAnimations=new WeakMap();
 const requiredFlightActions=new Set([
- 'clearance','push06','push24','taxiA','taxiB','taxiC','taxiD',
+ 'clearance','push06','push24','menuPush06','menuPush24','push06W','push06E','push24E','push24W','taxiA','taxiB','taxiC','taxiD',
  'lineup','lineupInt','takeoff','offer','assume','resumeGround',
  'ils','ils24','vis06','vis24','land','landA','landB','landC','landD',
  'stand1','stand2','stand3','stand4','stand5','stand6','release'

@@ -320,7 +320,14 @@ globalThis.RCBSAircraft=(()=>{
      const tail=frame.tailLamp?.centre||grp.userData.nightLights?.tail.position.toArray();
      if(tail)lamp(state,5,tail,grp,0xfff2da,.16,.7);
    }
-   return {glass:windshield,finish,begin,track,end,heat,preview,hasHeat:()=>jets.length>0,weather:uniforms=>{wx=uniforms;}};
+   function release(af){
+     const state=states.get(af);
+     if(!state)return;
+     if(state.spill){scene.remove(state.spill);state.spill.material?.dispose?.();}
+     for(const l of state.lights){if(l){scene.remove(l);l.material?.dispose?.();}}
+     states.delete(af);
+   }
+   return {glass:windshield,finish,begin,track,end,heat,preview,release,hasHeat:()=>jets.length>0,weather:uniforms=>{wx=uniforms;}};
  }
  return {install};
 })();

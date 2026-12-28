@@ -675,9 +675,12 @@ function render(){
  if(typeof previewRoute!=='undefined'&&previewRoute?.legs?.length){
   drawPath3D(previewRoute.origin,previewRoute.legs,'#6ef2b8',true,camera.plan?2.4:3);
  }
- // Floating 3D aircraft callsign labels & urgent status bubbles.
+ // Floating 3D aircraft callsign labels (Option B: frosted glass bubble + DEP/ARR badge, no leader line).
  const subjectAirborne=!camera.plan&&subject&&subject.position[2]*sceneFeet>=50;
  const subjectGround=!camera.plan&&subject&&subject.position[2]*sceneFeet<50;
+ const labelRect=(x,y,rw,rh,r)=>{
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+rw,y,x+rw,y+rh,r);ctx.arcTo(x+rw,y+rh,x,y+rh,r);ctx.arcTo(x,y+rh,x,y,r);ctx.arcTo(x,y,x+rw,y,r);ctx.closePath();
+ };
  for(const h0 of hits){
   if(portraitSceneLayout.matches&&h0.i!==game.selected){delete h0.lw;continue;}
   const f=game.planes[h0.i];
@@ -689,40 +692,44 @@ function render(){
   const talking=f.busy>game.time;
   const altFt=Math.round(f.position[2]*sceneFeet/100)*100;
   const subText=altFt<=0?'':(altFt+'ft');
-  const clearY=Math.max(28,Math.min(58,scale*2.2));
+  const clearY=Math.max(20,Math.min(44,scale*1.75));
   const lx=h0.x,ly=h0.y-clearY;
   ctx.save();
-  ctx.font='bold 11px Consolas,monospace';
+  ctx.font='bold 11.5px Consolas,monospace';
   const idW=ctx.measureText(f.id).width;
-  ctx.font='10.5px Consolas,monospace';
-  const subW=subText?ctx.measureText(subText).width+8:0;
-  const badgeW=(urgent||talking)?24:10;
-  const bw=12+idW+subW+badgeW,bh=21;
+  ctx.font='600 10.5px Consolas,monospace';
+  const subW=subText?ctx.measureText(subText).width+6:0;
+  const capW=28,statusW=(urgent||talking)?22:8;
+  const bw=capW+10+idW+subW+statusW,bh=24;
   const bx=clamp(lx-bw/2+(portraitSceneLayout.matches?26:0),6,w-bw-6);
   let by=ly-bh;
   if(by<6){
-   const below=h0.y+Math.max(24,Math.min(48,scale*1.7));
+   const below=h0.y+Math.max(18,Math.min(38,scale*1.45));
    by=below+bh<=h-6?below:6;
   }
-  const anchorY=by+bh<h0.y?by+bh:by;
-  ctx.strokeStyle=isDep?'#4af1c6':'#ffb52e';
-  ctx.lineWidth=1;
-  {
-   ctx.beginPath();ctx.moveTo(h0.x,h0.y+(by+bh<h0.y?-10:10));ctx.lineTo(bx+bw/2,anchorY);ctx.stroke();
-  }
-  ctx.fillStyle=sel?'rgba(24,48,50,0.92)':'rgba(13,26,30,0.84)';
-  ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.fill();
-  ctx.fillStyle=isDep?'#4af1c6':'#ffb52e';
-  ctx.fillRect(bx,by,3,bh);
-  ctx.fillStyle=sel?'#ffd891':'#eef7f4';
-  ctx.font='bold 11px Consolas,monospace';ctx.textAlign='left';
-  ctx.fillText(f.id,bx+12,by+14);
+  ctx.shadowColor='rgba(0,0,0,0.28)';ctx.shadowBlur=9;ctx.shadowOffsetY=2;
+  labelRect(bx,by,bw,bh,7);
+  ctx.fillStyle=sel?'rgba(20,38,52,0.78)':'rgba(20,32,44,0.66)';
+  ctx.fill();
+  ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  ctx.lineWidth=sel?1.35:1;
+  ctx.strokeStyle=sel?(isDep?'rgba(74,241,198,0.72)':'rgba(251,191,36,0.75)'):'rgba(255,255,255,0.18)';
+  ctx.stroke();
+  labelRect(bx+3,by+3,capW-2,bh-6,4.5);
+  ctx.fillStyle=isDep?'rgba(2,132,199,0.92)':'rgba(217,119,6,0.92)';
+  ctx.fill();
+  ctx.fillStyle=isDep?'#f0f9ff':'#fffbeb';
+  ctx.font='bold 9.5px Consolas,monospace';ctx.textAlign='center';
+  ctx.fillText(isDep?'DEP':'ARR',bx+3+(capW-2)/2,by+15.2);
+  ctx.fillStyle=sel?'#ffffff':'#f5f9fc';
+  ctx.font='bold 11.5px Consolas,monospace';ctx.textAlign='left';
+  ctx.fillText(f.id,bx+capW+7,by+15.8);
   if(subText){
-   ctx.fillStyle='#a8d0c5';ctx.font='10.5px Consolas,monospace';
-   ctx.fillText(subText,bx+12+idW+8,by+14);
+   ctx.fillStyle='#a8cad8';ctx.font='600 10.5px Consolas,monospace';
+   ctx.fillText(subText,bx+capW+7+idW+6,by+15.8);
   }
   if(talking){
-   const cx=bx+bw-13,cy=by+bh/2;
+   const cx=bx+bw-12,cy=by+bh/2;
    ctx.fillStyle='#7ed8ff';
    ctx.beginPath();ctx.moveTo(cx-4,cy-2);ctx.lineTo(cx-2,cy-2);ctx.lineTo(cx+1,cy-4.5);ctx.lineTo(cx+1,cy+4.5);ctx.lineTo(cx-2,cy+2);ctx.lineTo(cx-4,cy+2);ctx.closePath();ctx.fill();
    ctx.strokeStyle='#7ed8ff';ctx.lineWidth=1.2;
@@ -730,10 +737,10 @@ function render(){
    ctx.beginPath();ctx.arc(cx+1,cy,5.5,-.65,.65);ctx.stroke();
   }else if(urgent){
    const pulse=.65+.35*Math.sin(performance.now()*.008);
-   ctx.fillStyle=`rgba(255,209,102,${pulse})`;
-   ctx.beginPath();ctx.arc(bx+bw-12,by+bh/2,5,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='#1a2426';ctx.font='bold 9px Consolas,monospace';ctx.textAlign='center';
-   ctx.fillText('!',bx+bw-12,by+bh/2+3);
+   ctx.fillStyle=`rgba(251,191,36,${pulse})`;
+   ctx.beginPath();ctx.arc(bx+bw-12,by+bh/2,5.5,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#11161d';ctx.font='bold 9.5px Consolas,monospace';ctx.textAlign='center';
+   ctx.fillText('!',bx+bw-12,by+bh/2+3.2);
   }
   h0.lx=bx;h0.ly=by;h0.lw=bw;h0.lh=bh;
   ctx.restore();
@@ -958,9 +965,14 @@ function finishLoading(){
   if(ldScreen)ldScreen.classList.add('done');
   setTimeout(()=>{
    ldScreen?.remove();
-   for(const src of ['js/marshaller-model.js?v=rig1','js/tug-model.js?v=rig1']){
+   for(const [src,getModel] of [
+    ['js/marshaller-model.js?v=rig1',()=>typeof marshallerModel!=='undefined'?marshallerModel:null],
+    ['js/tug-model.js?v=rig1',()=>typeof tugModel!=='undefined'?tugModel:null]
+   ]){
     if(document.querySelector(`script[src="${src}"]`))continue;
-    const s=document.createElement('script');s.async=true;s.src=src;document.body.append(s);
+    const s=document.createElement('script');s.async=true;s.src=src;
+    s.onload=()=>{const m=getModel();if(m)globalThis.warmGroundCrewModel?.(m);};
+    document.body.append(s);
    }
    warmAirframes(pending);
   },380);

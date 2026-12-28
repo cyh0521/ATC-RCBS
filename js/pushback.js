@@ -1,5 +1,7 @@
 // Blender coordinates in metres. Keep one shared geometry per moving assembly.
+const crewMeshFactories = new WeakMap();
 function groundCrewMeshes(model) {
+ if (crewMeshFactories.has(model)) return crewMeshFactories.get(model);
  const parts = new Map();
 
  const material = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72});
@@ -11,55 +13,85 @@ function groundCrewMeshes(model) {
  const skinMaterial=uniform.clone();
  skinMaterial.skinning=true;
 
+ function decodePart(name) {
+  const source = model[name];
+  if (!source || !source.vertices || parts.has(name)) return;
+  const rawV = atob(source.vertices);
+  const bytes = new Uint8Array(rawV.length);
+  for (let i=0; i<rawV.length; i++) bytes[i] = rawV.charCodeAt(i);
+  const view = new DataView(bytes.buffer);
+  const positions = new Float32Array(bytes.length/4);
+  const normals = new Int8Array(positions.length);
+  const colors = new Uint8Array(positions.length);
+  for (let i=0; i<positions.length; i++) {
+   const start = Math.floor(i/3)*12, axis = i%3;
+   positions[i] = view.getInt16(start+2*axis,true)/5000;
+   normals[i] = view.getInt8(start+6+axis);
+   colors[i] = bytes[start+9+axis];
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3,true));
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
+  const rawI = atob(source.indices);
+  const indices = new Uint8Array(rawI.length);
+  for (let i=0; i<rawI.length; i++) indices[i] = rawI.charCodeAt(i);
+  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(indices.buffer),1));
+  if (source.weights) {
+   const rawW = atob(source.weights);
+   const weights = new Uint8Array(rawW.length);
+   for (let i=0; i<rawW.length; i++) weights[i] = rawW.charCodeAt(i);
+   const skinIndices = new Uint16Array(weights.length*4);
+   const skinWeights = new Float32Array(weights.length*4);
+   for (let i=0; i<weights.length; i++) {
+    skinIndices[i*4+1]=1;
+    skinWeights[i*4+1]=weights[i]/255;
+    skinWeights[i*4]=1-skinWeights[i*4+1];
+   }
+   geometry.setAttribute('skinIndex',new THREE.BufferAttribute(skinIndices,4));
+   geometry.setAttribute('skinWeight',new THREE.BufferAttribute(skinWeights,4));
+  }
+  // Free the large Base64 payloads as soon as BufferGeometry is built.
+  source.vertices = '';
+  source.indices = '';
+  if (source.weights) source.weights = '';
+  parts.set(name,geometry);
+ }
+
  function mesh(name) {
   const source = model[name];
-  if (!source.vertices) {
+  if (!source.vertices && !parts.has(name)) {
    const pivot=new THREE.Group();
    pivot.position.fromArray(source.origin);
    return pivot;
   }
-  if (!parts.has(name)) {
-   const bytes = Uint8Array.from(atob(source.vertices), ch=>ch.charCodeAt(0));
-   const view = new DataView(bytes.buffer);
-   const positions = new Float32Array(bytes.length/4);
-   const normals = new Int8Array(positions.length);
-   const colors = new Uint8Array(positions.length);
-   for (let i=0; i<positions.length; i++) {
-    const start = Math.floor(i/3)*12, axis = i%3;
-    positions[i] = view.getInt16(start+2*axis,true)/5000;
-    normals[i] = view.getInt8(start+6+axis);
-    colors[i] = bytes[start+9+axis];
-   }
-   const geometry = new THREE.BufferGeometry();
-   geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
-   geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3,true));
-   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
-   const indices = Uint8Array.from(atob(source.indices),ch=>ch.charCodeAt(0));
-   geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(indices.buffer),1));
-   if (source.weights) {
-    const weights = Uint8Array.from(atob(source.weights), ch=>ch.charCodeAt(0));
-    const skinIndices = new Uint16Array(weights.length*4);
-    const skinWeights = new Float32Array(weights.length*4);
-    for (let i=0; i<weights.length; i++) {
-     skinIndices[i*4+1]=1;
-     skinWeights[i*4+1]=weights[i]/255;
-     skinWeights[i*4]=1-skinWeights[i*4+1];
-    }
-    geometry.setAttribute('skinIndex',new THREE.BufferAttribute(skinIndices,4));
-    geometry.setAttribute('skinWeight',new THREE.BufferAttribute(skinWeights,4));
-   }
-   parts.set(name,geometry);
-  }
+  decodePart(name);
   const person = ['Driver','HeadPivot','Eyes'].includes(name) || model.Guide;
-  const obj = source.weights
+  const obj = parts.get(name)?.attributes?.skinWeight
    ? new THREE.SkinnedMesh(parts.get(name),skinMaterial)
    : new THREE.Mesh(parts.get(name),person ? uniform : material);
   obj.position.fromArray(model[name].origin);
   obj.castShadow = obj.receiveShadow = true;
   return obj;
  }
+ let warming = false;
+ mesh.warm = () => {
+  if (warming) return;
+  warming = true;
+  const pending = Object.keys(model).filter(k => model[k]?.vertices && !parts.has(k));
+  const step = () => {
+   const start = performance.now();
+   while (pending.length && performance.now() - start < 4) decodePart(pending.shift());
+   if (pending.length) setTimeout(step, 32);
+  };
+  if (pending.length) setTimeout(step, 32);
+ };
+ crewMeshFactories.set(model, mesh);
  return mesh;
 }
+globalThis.warmGroundCrewModel = model => {
+ if (model && typeof THREE !== 'undefined') groundCrewMeshes(model).warm();
+};
 
 function bindCrewArm(mesh,side,body,upper,lower) {
  const arm=mesh('ArmSkin'+side);

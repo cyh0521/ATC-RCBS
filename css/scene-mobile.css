@@ -556,7 +556,7 @@
   animation:flight-ready 1.4s ease-in-out infinite;
  }
  #strip-rosters .strip[aria-pressed=true][data-flight-status=ready] .flight-status-indicator::after {
-  background:#d92626; box-shadow:0 0 0 1.5px rgba(255, 255, 255, .8), 0 0 6px rgba(217, 38, 38, .65);
+  background:#d92626; box-shadow:0 0 6px rgba(217, 38, 38, .65);
  }
  #strip-rosters [data-flight-status=talking] .flight-status-indicator svg {
   display:block; width:11px; height:12px; fill:none; stroke:#58e6c8; stroke-width:1.9; stroke-linecap:round;
