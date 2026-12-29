@@ -58,8 +58,13 @@ globalThis.RCBSVegetation=(()=>{
    }
    hull.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
    const cores=batch('Windbreak crowns',hull,new THREE.MeshLambertMaterial({vertexColors:true}),crowns.length,true);
-   // Subtle cool-sage ambient scatter so shaded Casuarina undersides stay airy and never crush to black.
-   cores.material.emissive.setRGB(.020,.038,.022);
+   // Subtle cool-sage ambient scatter in daylight only (scaled by sunlight factor so trees never glow at night).
+   const coreEmissive=new THREE.Color(.020,.038,.022);
+   const sprayEmissive=new THREE.Color(.016,.032,.018);
+   const cardEmissive=new THREE.Color(.018,.034,.020);
+   const grassEmissive=new THREE.Color(.024,.028,.009);
+   let dayFactor=0;
+   cores.material.emissive.setRGB(0,0,0);
    const atlas=document.createElement('canvas');
    atlas.width=atlas.height=512;
    const g=atlas.getContext('2d');
@@ -206,7 +211,7 @@ globalThis.RCBSVegetation=(()=>{
    contact.flipY=false;
    function buildFoliage(){
      const sprayMat=sway(new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.34,side:THREE.DoubleSide}),.036);
-     sprayMat.emissive.setRGB(.016,.032,.018);
+     sprayMat.emissive.copy(sprayEmissive).multiplyScalar(dayFactor);
      globalThis.RCBSCoast?.applyAerial?.(sprayMat);
      const twigs=batch('Leaf sprays',new THREE.PlaneGeometry(1,1),sprayMat,crowns.length*sprayLayers,false);
      const previousSeed=seed;
@@ -246,7 +251,7 @@ globalThis.RCBSVegetation=(()=>{
    tuft.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
    tuft.setAttribute('uv',new THREE.Float32BufferAttribute(Array.from({length:7},()=>[0,0,1,0,.5,1]).flat(),2));
    tuft.computeVertexNormals();
-   const straw=new THREE.Color(.34,.28,.11);
+   const straw=new THREE.Color(.38,.30,.13);
    const grassMat=sway(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),.32);
    globalThis.RCBSCoast?.applyAerial?.(grassMat);
    const grass=batch('Infield tussocks',tuft,grassMat,grassCapacity,false);
@@ -262,12 +267,12 @@ globalThis.RCBSVegetation=(()=>{
        if(blocked[4*(Math.floor(z)*2048+Math.floor(x))+3]||Math.abs(z-544.3+.0062*x)<32||
           (z>566&&(x<150||x>1510))||(x<740&&z<443)||(z>575&&x>1320&&x<1490))continue;
        const h=(.024+.034*random()**2)*(1+.18*Math.sin(cx*.34+cz*.28));
-       color.setRGB(.09,.168,.044).lerp(straw,.30+.26*Math.sin(cx*.054+cz*.09)+random()*.14);
+       color.setRGB(.12,.15,.052).lerp(straw,.42+.30*Math.sin(cx*.054+cz*.09)+random()*.16);
        place(grass,n++,siteX(x),terrainHeight(x,z)-.002,siteZ(z),.068,h,.062,random()*6.28,color);
      }
    }
    grass.count=n;
-   grass.material.emissive.setRGB(.033,.037,.011);
+   grass.material.emissive.copy(grassEmissive).multiplyScalar(dayFactor);
    const patchesBuilt=patches(grass,16,.15);
    grass.geometry.dispose();
    return patchesBuilt;
@@ -339,7 +344,7 @@ globalThis.RCBSVegetation=(()=>{
    brush.fillRect(0,0,256,256);
    brush.globalCompositeOperation='source-over';
    const card=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(stampMap),alphaTest:.34});
-   card.emissive.setRGB(.018,.034,.020);
+   card.emissive.setRGB(0,0,0);
    card.onBeforeCompile=shader=>{
      shader.vertexShader=shader.vertexShader
        .replace('#include <defaultnormal_vertex>',`
@@ -408,7 +413,14 @@ globalThis.RCBSVegetation=(()=>{
        mesh.visible=mesh.count>0;
      }
    }
-   return {wind,contact,quality(q,camera,scale,height){
+   function setDaylight(factor){
+     dayFactor=Math.max(0,Math.min(1,factor));
+     cores.material.emissive.copy(coreEmissive).multiplyScalar(dayFactor);
+     card.emissive.copy(cardEmissive).multiplyScalar(dayFactor);
+     if(foliage?.[0]?.material)foliage[0].material.emissive.copy(sprayEmissive).multiplyScalar(dayFactor);
+     if(turf?.[0]?.material)turf[0].material.emissive.copy(grassEmissive).multiplyScalar(dayFactor);
+   }
+   return {wind,contact,daylight:setDaylight,quality(q,camera,scale,height){
      if(globalThis.RCBSCoast?.applyAerial&&!card.userData?.__rcbsAerialApplied){
        globalThis.RCBSCoast.applyAerial(card);
      }
