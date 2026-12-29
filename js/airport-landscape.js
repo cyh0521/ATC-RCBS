@@ -103,28 +103,53 @@ function buildEnvironmentDetails(){
    for(let i=1;i<points.length;i+=4)modelRibbon(points.slice(i-1,i+1),.45,'#dad9c0',(x,z)=>terrainHeight(x,z)+.075);
   }
  });
- // Distributed solid trees, with trunks, branching limbs and lobed crowns.
+ // Distributed solid trees, with trunks, varied silhouettes (tall windbreak, broadleaf, shrub) and tiered crowns.
+ const forestPalette=['#2e5f32','#3e7237','#51833c','#34693e','#477939','#5e8b41'];
  for(let cluster=0;cluster<8;cluster++)siteGroup('Solid forest trees sector '+(cluster+1),()=>{
   for(let i=0;i<480;i++){
    const x=cluster*209+rand()*209,z=rand()*415;
    if((x>730&&z>335)||(x>812&&z>227)||(x>1110&&x<1558&&z>65)||(x>515&&x<625&&z>130&&z<260)||roadDistance(x,z)<10)continue;
-   const base=terrainHeight(x,z),r=5.3+rand()*3.7,h=1.6+rand()*1.7;
-   modelColumn(x,z,.45,base,h,'#655d48',7);
-   for(let k=0;k<4;k++){
-    const ang=k*2.4,xx=x+Math.cos(ang)*r*.46,zz=z+Math.sin(ang)*r*.46;
-    crown(xx,zz,base+h+.18+k*.11,r*.75,r*.72,.63+rand()*.35,['#365c3b','#4c6b40','#5e7848','#426c4c'][i%4],10,5);
+   const base=terrainHeight(x,z),kind=rand();
+   const col=forestPalette[Math.floor(rand()*forestPalette.length)];
+   if(kind<.24){
+    // Tall slender casuarina / windbreak tree rising above the canopy line.
+    const r=3.2+rand()*2.1,h=2.4+rand()*2.2;
+    modelColumn(x,z,.38,base,h,'#5a4e3b',7);
+    crown(x,z,base+h*.78,r*.88,r*.84,1.15+rand()*.55,col,10,5);
+    crown(x+(rand()-.5)*r*.4,z+(rand()-.5)*r*.4,base+h+1.05+rand()*.45,r*.64,r*.62,1.1+rand()*.55,col,10,5);
+   }else if(kind<.82){
+    // Rounded subtropical broadleaf tree with tiered sunlit crown puffs.
+    const r=4.8+rand()*3.6,h=1.7+rand()*1.8;
+    modelColumn(x,z,.46,base,h,'#5e523e',7);
+    for(let k=0;k<3;k++){
+     const ang=k*2.094+rand()*.5,xx=x+Math.cos(ang)*r*.42,zz=z+Math.sin(ang)*r*.42;
+     crown(xx,zz,base+h+.25+k*.14,r*.72,r*.69,.92+rand()*.46,col,10,5);
+    }
+    crown(x+(rand()-.5)*r*.25,z+(rand()-.5)*r*.25,base+h+.95+rand()*.35,r*.58,r*.56,.88+rand()*.42,col,10,5);
+   }else{
+    // Compact low sapling / dense shrub.
+    const r=3.0+rand()*2.5,h=.65+rand()*.65;
+    modelColumn(x,z,.28,base,h,'#594d3b',5);
+    crown(x,z,base+h+.28,r*.85,r*.80,.72+rand()*.38,col,8,4);
    }
   }
  });
  siteGroup('Western woodland and coastal windbreak',()=>{
   let seed=617;
   const pick=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const coastPalette=['#2b5b31','#3c6d36','#31623a','#4c7c3b','#39693d','#588540'];
   function tree(x,z,r){
-   const h=.24+r*.17;
+   const tall=pick()<.26;
+   const h=tall?(.72+r*.28):(.38+r*.20);
    modelColumn(x,z,.32,-.09,h,'#594937',5);
-   const leaf=['#315638','#45633b','#314f38','#536b3d','#3d6043'][Math.floor(pick()*5)];
-   crown(x,z,h,r,r*.91,r*.145,leaf,7,4);
-   crown(x+r*.44,z-r*.3,h+.22,r*.72,r*.68,r*.14,leaf,6,4);
+   const leaf=coastPalette[Math.floor(pick()*coastPalette.length)];
+   if(tall){
+    crown(x,z,h*.9,r*.72,r*.68,r*.28,leaf,7,4);
+    crown(x+r*.18,z-r*.14,h+r*.24,r*.52,r*.50,r*.26,leaf,6,4);
+   }else{
+    crown(x,z,h+.14,r*.96,r*.88,r*.22,leaf,7,4);
+    crown(x+r*.38,z-r*.26,h+.38,r*.70,r*.66,r*.21,leaf,6,4);
+   }
   }
   for(let i=0;i<1480;i++){
    const x=-146+pick()*874,z=390+pick()*109;

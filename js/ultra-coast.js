@@ -200,6 +200,9 @@ globalThis.RCBSCoast=(()=>{
      coastZenith:sky.zenithCol,coastTime:{value:0},coastWind:{value:1},coastHaze:{value:0}};
    // Keep mission visibility fog as the last stage, including in dense mist.
    function aerial(mat){
+     if(!mat||mat.userData?.__rcbsAerialApplied)return mat;
+     mat.userData=mat.userData||{};
+     mat.userData.__rcbsAerialApplied=true;
      const original=mat.onBeforeCompile,key=mat.customProgramCacheKey();
      mat.customProgramCacheKey=()=>key+'-coast1';
      mat.onBeforeCompile=s=>{
@@ -215,7 +218,9 @@ globalThis.RCBSCoast=(()=>{
          #include <fog_fragment>
        `);
      };
+     return mat;
    }
+   globalThis.RCBSCoast.applyAerial=aerial;
    terrainMat.customProgramCacheKey=()=> 'rcbs-relief-3';
    terrainMat.onBeforeCompile=s=>{
      s.uniforms.satOuter=uniforms.satOuter;

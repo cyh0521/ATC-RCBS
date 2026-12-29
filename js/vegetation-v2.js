@@ -19,7 +19,7 @@ globalThis.RCBSVegetation=(()=>{
      const x=tree.x+random()*5-2.5,z=tree.z+random()*5-2.5;
      const h=.31+random()**2*1.14;
      crown(x,z,terrainHeight(x,z)+h*.67,2+random()*4,2+random()*3,h,
-       random()<.5?'#667544':'#50633e');
+       random()<.5?'#4d6e35':'#3b5d30');
    }
    const wind={value:0};
    const pose=new THREE.Object3D(), color=new THREE.Color();
@@ -32,10 +32,10 @@ globalThis.RCBSVegetation=(()=>{
      scene.add(mesh);
      return mesh;
    }
-   function place(mesh,i,x,y,z,w,h,d,angle,tint){
+   function place(mesh,i,x,y,z,w,h,d,angle,tint,tilt=0){
      pose.position.set(x,y,z);
      pose.scale.set(w,h,d);
-     pose.rotation.set(0,angle,0);
+     pose.rotation.set(tilt,angle,0,'YXZ');
      pose.updateMatrix();
      mesh.setMatrixAt(i,pose.matrix);
      mesh.setColorAt(i,tint);
@@ -46,28 +46,65 @@ globalThis.RCBSVegetation=(()=>{
    const pos=hull.attributes.position, tint=[];
    for(let i=0;i<pos.count;i++){
      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-     const k=.78+.21*Math.sin(9*x+5*z)*Math.cos(8*y-3*z);
+     const k=.76+.23*Math.sin(9*x+5*z)*Math.cos(8*y-3*z);
      pos.setXYZ(i,x*k,y*k,z*k);
-     const v=.72+.29*y+.09*Math.sin(16*z+11*x);
-     tint.push(v,v,v);
+     const top=Math.max(0,Math.min(1,.5+.5*y));
+     const ripple=.09*Math.sin(16*z+11*x);
+     // Warm sunlit upper crown vs deep cool-green shaded underside.
+     const r=Math.max(.32,.46+.62*top+ripple);
+     const g=Math.max(.38,.56+.58*top+ripple);
+     const b=Math.max(.30,.44+.42*top+ripple*.7);
+     tint.push(r,g,b);
    }
    hull.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
    const cores=batch('Windbreak crowns',hull,new THREE.MeshLambertMaterial({vertexColors:true}),crowns.length,true);
    // Break up the solid silhouette with the same spray texture as the fringe.
-   cores.material.emissive.setRGB(.009,.014,.005);
+   cores.material.emissive.setRGB(.007,.014,.005);
    const atlas=document.createElement('canvas');
-   atlas.width=atlas.height=256;
+   atlas.width=atlas.height=512;
    const g=atlas.getContext('2d');
-   for(let b=0;b<42;b++){
-     const a=b*2.4,r=48+73*random(),dx=Math.cos(a)*r,dy=Math.sin(a)*r;
-     g.strokeStyle='#696b52';g.lineWidth=2;
-     g.beginPath();g.moveTo(128,146);g.lineTo(128+dx,128+dy);g.stroke();
-     for(let j=0;j<24;j++){
-       const t=.27+random()*.73;
-       const l=Math.floor(43+random()*47);
-       g.fillStyle='hsl(78,18%,'+l+'%)';
+   // Pass 1: subtle woody twigs radiating from the lower center.
+   for(let b=0;b<28;b++){
+     const a=b*2.39996,r=85+135*random(),dx=Math.cos(a)*r,dy=Math.sin(a)*r;
+     g.strokeStyle='#4a3f2d';g.lineWidth=3+random()*2.5;
+     g.beginPath();g.moveTo(256,296);g.lineTo(256+dx,256+dy);g.stroke();
+   }
+   // Pass 2: deep shaded back-layer leaf puffs for organic volumetric silhouette.
+   for(let c=0;c<34;c++){
+     const a=c*2.39996+random()*.35,rad=Math.sqrt(random())*172;
+     const cx=256+Math.cos(a)*rad,cy=262+Math.sin(a)*rad*.92;
+     for(let j=0;j<10;j++){
+       const lx=cx+(random()-.5)*46,ly=cy+(random()-.5)*42;
+       const l=Math.floor(20+random()*12);
+       g.fillStyle='hsl('+(102+Math.floor(random()*10))+',36%,'+l+'%)';
        g.beginPath();
-       g.ellipse(128+dx*t+random()*24-12,128+dy*t+random()*24-12,4+random()*7,2+random()*3,a+(j%2?1:-1)*.72,0,Math.PI*2);
+       g.ellipse(lx,ly,12+random()*14,7+random()*9,random()*Math.PI,0,Math.PI*2);
+       g.fill();
+     }
+   }
+   // Pass 3: lush mid-tone leaf clusters.
+   for(let c=0;c<46;c++){
+     const a=c*2.39996+random()*.4,rad=Math.sqrt(random())*188;
+     const cx=256+Math.cos(a)*rad,cy=248+Math.sin(a)*rad*.9;
+     for(let j=0;j<12;j++){
+       const lx=cx+(random()-.5)*42,ly=cy+(random()-.5)*38;
+       const l=Math.floor(33+random()*15);
+       g.fillStyle='hsl('+(90+Math.floor(random()*14))+',42%,'+l+'%)';
+       g.beginPath();
+       g.ellipse(lx,ly,9+random()*12,5+random()*7,random()*Math.PI,0,Math.PI*2);
+       g.fill();
+     }
+   }
+   // Pass 4: sunlit warm yellow-green leaf tips biased toward upper crown.
+   for(let c=0;c<38;c++){
+     const a=c*2.39996+random()*.5,rad=Math.sqrt(random())*176;
+     const cx=256+Math.cos(a)*rad,cy=218+Math.sin(a)*rad*.82;
+     for(let j=0;j<9;j++){
+       const lx=cx+(random()-.5)*34,ly=cy+(random()-.5)*30;
+       const l=Math.floor(49+random()*18);
+       g.fillStyle='hsl('+(78+Math.floor(random()*14))+',50%,'+l+'%)';
+       g.beginPath();
+       g.ellipse(lx,ly,7+random()*10,4+random()*6,random()*Math.PI,0,Math.PI*2);
        g.fill();
      }
    }
@@ -82,9 +119,9 @@ globalThis.RCBSVegetation=(()=>{
      s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
        #include <color_fragment>
        vec2 leafUV=crownLocal.xy+vec2(.46,-.52)*crownLocal.z;
-       vec4 bract=texture2D(sprays,fract(leafUV*.87));
-       vec4 detail=texture2D(sprays,fract(leafUV*2.35+.37));
-       diffuseColor.rgb*=.68+bract.g*bract.a+.78*detail.g*detail.a;
+       vec4 bract=texture2D(sprays,fract(leafUV*.78));
+       vec4 detail=texture2D(sprays,fract(leafUV*2.1+.37));
+       diffuseColor.rgb*=.58+bract.g*bract.a*.92+.68*detail.g*detail.a;
      `);
    };
    function sway(mat,amount){
@@ -107,17 +144,24 @@ globalThis.RCBSVegetation=(()=>{
    }
    // Keep the small shared leaf atlas for crowns, but allocate fringe instances on demand.
    const crownSeed=seed;
+   const sprayLayers=4;
    function populateCrowns(twigs){
     crowns.forEach(({x,z,y,rx,rz,ry,color:hex},i)=>{
      const w=rx*siteScale,d=rz*siteScale,angle=random()*6.28;
-     color.set(hex).convertSRGBToLinear().multiplyScalar(.82+random()*.46);
+     color.set(hex).convertSRGBToLinear().multiplyScalar(.78+random()*.48);
      const crownHeight=ry*(.87+.29*random());
      if(!twigs)place(cores,i,siteX(x),y,siteZ(z),w,crownHeight,d,angle,color);
-     color.multiplyScalar(2.05);
+     color.multiplyScalar(1.85);
      for(let j=0;j<3;j++){
-       const u=angle+j*2.094,leafHeight=ry*(2.05+random()*.58);
-       if(twigs)place(twigs,j*crowns.length+i,siteX(x)+.41*w*Math.sin(u),y+.16*ry,siteZ(z)+.41*d*Math.cos(u),
-         w*2.47,leafHeight,d,u,color);
+       const u=angle+j*2.094,leafHeight=ry*(2.15+random()*.58);
+       if(twigs)place(twigs,j*crowns.length+i,siteX(x)+.42*w*Math.sin(u),y+.14*ry,siteZ(z)+.42*d*Math.cos(u),
+         w*2.42,leafHeight,d,u,color,-.18);
+     }
+     // Fourth layer: tilted upper crown cap visible from elevated takeoff/landing angles and apron close-ups.
+     if(twigs){
+       color.multiplyScalar(1.12);
+       place(twigs,3*crowns.length+i,siteX(x),y+.54*crownHeight,siteZ(z),
+         w*2.25,Math.max(w*1.65,crownHeight*1.8),d,angle+1.05,color,-.58);
      }
     });
    }
@@ -138,8 +182,9 @@ globalThis.RCBSVegetation=(()=>{
    const contact=new THREE.CanvasTexture(contactImage(RCBSQuality.compact?512:2048));
    contact.flipY=false;
    function buildFoliage(){
-     const twigs=batch('Leaf sprays',new THREE.PlaneGeometry(1,1),
-       sway(new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.46,side:THREE.DoubleSide}),.036),crowns.length*3,false);
+     const sprayMat=sway(new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.42,side:THREE.DoubleSide}),.036);
+     globalThis.RCBSCoast?.applyAerial?.(sprayMat);
+     const twigs=batch('Leaf sprays',new THREE.PlaneGeometry(1,1),sprayMat,crowns.length*sprayLayers,false);
      const previousSeed=seed;
      seed=crownSeed;
      populateCrowns(twigs);
@@ -176,8 +221,10 @@ globalThis.RCBSVegetation=(()=>{
    tuft.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
    tuft.setAttribute('uv',new THREE.Float32BufferAttribute(Array.from({length:9},()=>[0,0,1,0,.5,1]).flat(),2));
    tuft.computeVertexNormals();
-   const straw=new THREE.Color(.42,.32,.135);
-   const grass=batch('Infield tussocks',tuft,sway(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),.32),grassCapacity,false);
+   const straw=new THREE.Color(.34,.28,.11);
+   const grassMat=sway(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),.32);
+   globalThis.RCBSCoast?.applyAerial?.(grassMat);
+   const grass=batch('Infield tussocks',tuft,grassMat,grassCapacity,false);
    let n=0;
    for(let i=0;i<26000&&n<grassCapacity;i++){
      const cx=30+random()*1600,cz=339+random()*296;
@@ -186,7 +233,7 @@ globalThis.RCBSVegetation=(()=>{
        if(blocked[4*(Math.floor(z)*2048+Math.floor(x))+3]||Math.abs(z-544.3+.0062*x)<36||
           (z>566&&(x<150||x>1510))||(x<740&&z<443)||(z>575&&x>1320&&x<1490))continue;
        const h=(.025+.036*random()**2)*(1+.18*Math.sin(cx*.34+cz*.28));
-       color.setRGB(.14,.19,.061).lerp(straw,.45+.32*Math.sin(cx*.054+cz*.09)+random()*.17);
+       color.setRGB(.10,.175,.046).lerp(straw,.34+.28*Math.sin(cx*.054+cz*.09)+random()*.15);
        place(grass,n++,siteX(x),terrainHeight(x,z)-.002,siteZ(z),.064,h,.059,random()*6.28,color);
      }
    }
@@ -248,20 +295,21 @@ globalThis.RCBSVegetation=(()=>{
      const distance=Math.max(1,eye.distanceTo(sphere.center)-sphere.radius*.55);
      return height*1.02/distance;
    }
-   // Distant crowns share a single camera-facing cutout in compact modes.
-   const sprite=new THREE.PlaneGeometry(1.84,1.84);
+   // Distant crowns share a single camera-facing organic leafy cutout in compact modes.
+   const sprite=new THREE.PlaneGeometry(1.92,1.92);
    const stampMap=document.createElement('canvas');
-   stampMap.width=stampMap.height=128;
+   stampMap.width=stampMap.height=256;
    const brush=stampMap.getContext('2d');
-   const light=brush.createLinearGradient(0,0,0,128);
-   light.addColorStop(0,'#ffffff');
-   light.addColorStop(1,'#777777');
+   brush.drawImage(atlas,0,0,256,256);
+   brush.globalCompositeOperation='source-atop';
+   const light=brush.createLinearGradient(0,18,0,238);
+   light.addColorStop(0,'rgba(255,255,235,0.22)');
+   light.addColorStop(0.55,'rgba(255,255,255,0)');
+   light.addColorStop(1,'rgba(12,26,14,0.48)');
    brush.fillStyle=light;
-   brush.beginPath();
-   brush.arc(64,64,51,0,Math.PI*2);
-   brush.fill();
-   brush.drawImage(atlas,0,0,128,128);
-   const card=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(stampMap),alphaTest:.43});
+   brush.fillRect(0,0,256,256);
+   brush.globalCompositeOperation='source-over';
+   const card=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(stampMap),alphaTest:.40});
    card.onBeforeCompile=shader=>{
      shader.vertexShader=shader.vertexShader
        .replace('#include <defaultnormal_vertex>',`
@@ -331,6 +379,9 @@ globalThis.RCBSVegetation=(()=>{
      }
    }
    return {wind,contact,quality(q,camera,scale,height){
+     if(globalThis.RCBSCoast?.applyAerial&&!card.userData?.__rcbsAerialApplied){
+       globalThis.RCBSCoast.applyAerial(card);
+     }
      eye.setFromMatrixPosition(camera.matrixWorld);
      for(const mesh of stands){
        const data=mesh.userData;
@@ -347,11 +398,13 @@ globalThis.RCBSVegetation=(()=>{
        }
      }
      // Layer-major leaf order keeps coverage uniform across every stand.
+     // Layer 4 (angled upper crown cap) only activates at close range on high leaf settings.
      updateFoliage(q);
+     const maxLayers=q.leaves>=3?sprayLayers:q.leaves;
      for(const mesh of foliage||[]){
        const pixels=density(mesh,camera,scale,height);
-       const layers=pixels<5?1:pixels<9?2:3;
-       mesh.count=Math.round(mesh.instanceMatrix.count*Math.min(q.leaves,layers)/3);
+       const layers=pixels<5?1:pixels<9?2:pixels<14?3:4;
+       mesh.count=Math.round(mesh.instanceMatrix.count*Math.min(maxLayers,layers)/sprayLayers);
        mesh.visible=mesh.count>0;
      }
      updateGrass(q);

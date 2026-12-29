@@ -660,13 +660,13 @@ function createAirportRenderer(surface) {
   }
   float fleck=.5+.48*mottling*patchFade+dot(blades,vec2(.31,.21));
   float dry=broad*.45+kNoise(p*.103)*.34+fleck*.21;
-  vec3 sod=mix(vec3(.068,.115,.038),vec3(.177,.204,.076),smoothstep(.20,.59,dry));
-  sod=mix(sod,vec3(.315,.257,.129),smoothstep(.53,.82,dry));
+  vec3 sod=mix(vec3(.048,.102,.032),vec3(.138,.212,.058),smoothstep(.18,.58,dry));
+  sod=mix(sod,vec3(.245,.252,.092),smoothstep(.54,.84,dry));
   float banks=exp(-pow(abs(p.y-492.)/14.,2.))*exp(-pow(abs(p.x-460.)/150.,2.))
              +exp(-pow(abs(p.y-594.)/16.,2.))*exp(-pow(abs(p.x-735.)/95.,2.));
   float west=1.-smoothstep(70.,280.,p.x);
-  float bare=smoothstep(.68,.83,dry+.21*banks+.12*west+.12*(fleck-.5));
-  sod=mix(sod,vec3(.335,.256,.147),bare*.83);
+  float bare=smoothstep(.72,.88,dry+.16*banks+.09*west+.10*(fleck-.5));
+  sod=mix(sod,vec3(.285,.235,.132),bare*.68);
   float edge=smoothstep(358.,445.,p.y+26.*(broad-.5));
   sod=mix(sod*vec3(.79,.94,.74),sod,edge);
   float dune=smoothstep(646.,676.,p.y+(broad-.5)*24.+(fleck-.5)*10.);
@@ -693,19 +693,21 @@ function createAirportRenderer(surface) {
   vec2 uvNear=(vec2(nm.x,-nm.y)+vec2(2.6,2.6))/vec2(5.2,4.8);
   vec3 satColEdge=fieldCol;
   float satAvail=max(max(0.,hasNear),max(0.,hasSat));
+  float keepField=1.;
   if(satAvail>.001){
    vec3 rawS=hasNear>.5?texture2D(satNear,clamp(uvNear,.001,.999)).rgb:texture2D(satMap,clamp(uvMap,.001,.999)).rgb;
    vec3 albS=sRGBToLinear(vec4(rawS,1.)).rgb;
    float lumS=dot(albS,vec3(.2126,.7152,.0722));
    vec3 satCol=clamp(mix(vec3(lumS),albS,1.10),vec3(.008),vec3(.68))*(.92+.16*broad);
    satColEdge=satCol;
-   float nEdge=(broad-.5)*110.+(kNoise(p*.065)-.5)*50.;
-   float keepW=smoothstep(-235.,55.,p.x+nEdge);
-   float keepE=1.-smoothstep(1660.,1895.,p.x+nEdge);
-   float keepN=smoothstep(18.,255.,p.y+nEdge);
-   float keepField=clamp(max(keepW*keepE*keepN,max(pv*1.4,dune)),0.,1.);
-   // Subtle satellite tinting on un-paved infield grass + full feathered blend at perimeter.
-   vec3 harmonized=mix(fieldCol,satCol,.16*(1.-pv)*(1.-dune));
+   float nEdge=(broad-.5)*140.+(kNoise(p*.065)-.5)*65.;
+   float keepW=smoothstep(-215.,125.,p.x+nEdge);
+   float keepE=1.-smoothstep(1590.,1895.,p.x+nEdge);
+   float keepN=smoothstep(45.,315.,p.y+nEdge);
+   keepField=clamp(max(keepW*keepE*keepN,max(pv*1.4,dune)),0.,1.);
+   // Harmonize infield turf progressively toward surrounding satellite tones.
+   float satBlend=mix(.48,.24,smoothstep(.15,.85,keepField))*(1.-pv)*(1.-dune);
+   vec3 harmonized=mix(fieldCol,satCol,satBlend);
    diffuseColor.rgb=mix(satCol,harmonized,keepField);
   }else{
    diffuseColor.rgb=fieldCol;
