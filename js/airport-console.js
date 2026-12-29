@@ -3,7 +3,7 @@ const wallClock=t=>{const m=Math.floor(kinmenMinutes(t,game.weather));return Str
 const uiCache=new Map(),radarTagOffset=new Map();
 let soundOn=true,atcLang='zh',audioCtx=null,lastEventCount=0,lastMarqueeIdx=0,lastScoreCount=0,lastAlertMsg='',resultShown=false,previewRoute=null,savedViewBeforeHold=null,wasPausedBeforeTools=false;
 const marqueeQueue={TWR:[],GND:[],APP:[]},marqueePlaying={TWR:false,GND:false,APP:false},marqueeHideTimer={TWR:null,GND:null,APP:null};
-let atisBarTimer=null,pendingPortraitTaxi=null,portraitActionsFlight=null;
+let atisBarTimer=null,pendingPortraitTaxi=null,portraitActionsFlight=null,windDialAngle=null,windArrowAngle=null;
 let commandFeedback=null,commandFeedbackTimer=null;
 let portraitStripRevealKey=null,lastRadarAutoSelected=null,syncSmallModeUi=()=>{};
 function syncPortraitRadarToFlight(p){
@@ -709,10 +709,21 @@ function updateRadarTip(){
   });
   return tops;
  }
+ function snapshotStripLayout(exclude){
+  const map=new Map();
+  document.querySelectorAll('.strip-dock .strip-hdr, .strip-dock .strip').forEach(el=>{
+   if(el===exclude||el.style.display==='none')return;
+   const r=el.getBoundingClientRect();
+   if(r.height>0)map.set(el,{top:r.top,height:r.height});
+  });
+  return map;
+ }
  function animateStripFlip(beforeTops,duration=240){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return false;
   let moved=false;
-  beforeTops.forEach((firstTop,el)=>{
+  beforeTops.forEach((first,el)=>{
    if(el.style.display==='none')return;
+   const firstTop=typeof first==='number'?first:first.top;
    const lastTop=el.getBoundingClientRect().top;
    const dy=firstTop-lastTop;
    if(Math.abs(dy)>0.5){
@@ -722,11 +733,24 @@ function updateRadarTip(){
   });
   return moved;
  }
+ function animateLandscapeActionsStretch(actBox){
+  if(!actBox||!mobileSceneLayout.matches||!actBox.children.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const h=actBox.getBoundingClientRect().height;
+  if(h<=0)return;
+  actBox.animate?.(
+   [{maxHeight:'0px',opacity:0,transform:'translateY(-4px)',overflow:'hidden'},{maxHeight:h+'px',opacity:1,transform:'translateY(0)',overflow:'hidden'}],
+   {duration:240,easing:'cubic-bezier(.22,1,.36,1)'}
+  );
+ }
+ let lastAnimatedSelected=-1,lastLandscapeActionsKey='';
  function updateConsole(){
   const f=game.planes[game.selected];
   if(f){
    game.seat=destinationFor(f);
   }
+  const prevSelected=lastAnimatedSelected;
+  const selectionChanged=prevSelected!==game.selected;
+  const selectFlipLayout=selectionChanged&&mobileSceneLayout.matches?snapshotStripLayout():null;
   let visDep=0,visArr=0,beforeTops=null;
   const enteringStrips=[];
   game.planes.forEach((p,i)=>{
@@ -756,8 +780,8 @@ function updateRadarTip(){
        if(portraitSceneLayout.matches)col.classList.add('is-empty');
        else col.style.display='none';
       }
-      if(animateStripFlip(tops,650))playStripSlideSound('shift');
-     },750);
+      if(animateStripFlip(tops,340))playStripSlideSound('shift');
+     },420);
     }
     if(b.style.display!=='none'){if(isDep)visDep++;else visArr++;}
     return;
@@ -815,11 +839,14 @@ function updateRadarTip(){
    arrCol.style.display=portraitSceneLayout.matches||visArr?'':'none';
   }
   if(beforeTops){
-   const moved=animateStripFlip(beforeTops,650);
+   const moved=animateStripFlip(beforeTops,360);
    if(moved)playStripSlideSound('shift');
-   const delay=moved?580:0;
-   for(const b of enteringStrips){
-    b.animate?.([{opacity:0,transform:'translateX(-28px)'},{opacity:1,transform:'translateX(0)'}],{duration:700,delay,fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'});
+   const delay=moved?220:0;
+   if(!portraitSceneLayout.matches){
+    for(const b of enteringStrips){
+     const slide=mobileSceneLayout.matches?'translateX(-100%)':'translateX(-28px)';
+     b.animate?.([{opacity:0,transform:slide},{opacity:1,transform:'translateX(0)'}],{duration:380,delay,fill:'backwards',easing:'cubic-bezier(.22,1,.36,1)'});
+    }
    }
    if(delay)setTimeout(()=>playStripSlideSound('in'),delay);
    else playStripSlideSound('in');
@@ -828,12 +855,43 @@ function updateRadarTip(){
   get('clock').textContent=wallClock(game.time);
   if(get('weather')&&get('weather').value!==game.weather)get('weather').value=game.weather;
   if(get('ultra-rain')&&Number(get('ultra-rain').value)!==(game.rain||0))get('ultra-rain').value=String(game.rain||0);
+  const stepAngle=(cur,target)=>{
+   if(cur===null)return target;
+   const delta=((target-cur)%360+540)%360-180;
+   return cur+delta;
+  };
   const wind=game.wind||{dir:60,spd:12};
-  if(get('wind-text'))get('wind-text').textContent=String(wind.dir).padStart(3,'0')+'° '+wind.spd+'KT';
-  const rwyOk=hdg=>Math.cos((wind.dir-hdg)*Math.PI/180)*wind.spd>=-5;
+  const wDirStr=String(wind.dir).padStart(3,'0');
+  if(get('wind-text'))get('wind-text').textContent=wDirStr+'° '+wind.spd+'KT';
+  if(get('wind-arrow')){
+   windArrowAngle=stepAngle(windArrowAngle,(wind.dir+180)%360);
+   get('wind-arrow').style.transform='rotate('+windArrowAngle+'deg)';
+  }
+  if(get('wind-pill')){
+   get('wind-pill').classList.toggle('wind-severe',wind.spd>=24);
+   get('wind-pill').classList.toggle('wind-strong',wind.spd>=18&&wind.spd<24);
+  }
+  const dial=get('mobile-wind-dial');
+  if(dial){
+   if(get('mobile-wind-spd'))get('mobile-wind-spd').textContent=String(wind.spd);
+   if(get('mobile-wind-ring')){
+    windDialAngle=stepAngle(windDialAngle,wind.dir);
+    get('mobile-wind-ring').style.transform='rotate('+windDialAngle+'deg)';
+   }
+   dial.classList.toggle('wind-severe',wind.spd>=24);
+   dial.classList.toggle('wind-strong',wind.spd>=18&&wind.spd<24);
+   dial.setAttribute('aria-label','地面風向 '+wDirStr+' 度，風速 '+wind.spd+' 浬');
+  }
+  const rwyWind=game.baseWind||wind;
+  const rwyOk=hdg=>Math.cos((rwyWind.dir-hdg)*Math.PI/180)*rwyWind.spd>=-5;
+  const rwyState=hdg=>rwyOk(hdg)?(game.runway?'rwy-busy':inbound?.land?'rwy-app':'rwy-open'):'';
+  const st06=rwyState(63),st24=rwyState(243);
   const r06=get('rwy-06'),r24=get('rwy-24');
-  if(r06)r06.className='status'+(rwyOk(63)?(game.runway?' rwy-busy':inbound?.land?' rwy-app':' rwy-open'):'');
-  if(r24)r24.className='status'+(rwyOk(243)?(game.runway?' rwy-busy':inbound?.land?' rwy-app':' rwy-open'):'');
+  if(r06)r06.className='status'+(st06?' '+st06:'');
+  if(r24)r24.className='status'+(st24?' '+st24:'');
+  const d06=get('dial-rwy-06'),d24=get('dial-rwy-24');
+  if(d06)d06.setAttribute('class','dial-rwy'+(st06?' '+st06:''));
+  if(d24)d24.setAttribute('class','dial-rwy'+(st24?' '+st24:''));
   if(get('score-val'))get('score-val').textContent=game.score;
   const banner=get('alert-banner');
   if(banner){
@@ -881,10 +939,14 @@ function updateRadarTip(){
  const actions=game.actions(f);
  const busy=game.isChannelBusy(game.seat,f);
  const actBox=get('actions');
- const feedbackHold=!!commandFeedback&&portraitSceneLayout.matches&&commandFeedback.flight===game.selected&&portraitActionsFlight===game.selected&&performance.now()<commandFeedback.until&&!actions.length;
- if(!feedbackHold&&changed('actions',[portraitSceneLayout.matches,game.selected,game.seat,busy,...actions.map(a=>a[0])].join('|'))){
+ const feedbackHold=!!commandFeedback&&commandFeedback.flight===game.selected&&performance.now()<commandFeedback.until&&!actions.length;
+ let actionsUpdated=false;
+ const actionsFlipTops=mobileSceneLayout.matches&&!selectFlipLayout?snapshotStripTops():null;
+ const actionsContentKey=game.selected+'|'+actions.map(a=>a[0]).join(',');
+ if(!feedbackHold&&changed('actions',[portraitSceneLayout.matches,mobileGlassHud(),game.selected,game.seat,busy,...actions.map(a=>a[0])].join('|'))){
+  actionsUpdated=true;
   previewRoute=null;pendingPortraitTaxi=null;
-  if(actBox){actBox.classList.remove('taxi-confirm-page');actBox.classList.toggle('cols-4',actions.some(([k])=>k.startsWith('taxi')));actBox.classList.toggle('taxi-options',portraitSceneLayout.matches&&actions.some(([k])=>k.startsWith('taxi')));}
+  if(actBox){actBox.classList.remove('taxi-confirm-page');actBox.classList.toggle('cols-4',!mobileGlassHud()&&actions.some(([k])=>k.startsWith('taxi')));actBox.classList.toggle('taxi-options',mobileGlassHud()&&actions.some(([k])=>k.startsWith('taxi')));}
   if(!busy&&actions.some(([k])=>previewLegsFor(f,k)?.length)&&typeof setView==='function'){
    if(savedViewBeforeHold===null&&typeof camera!=='undefined')savedViewBeforeHold=camera.viewMode;
    if(camera.viewMode!==5)setView(5);
@@ -900,7 +962,7 @@ function updateRadarTip(){
    const isHold=key.startsWith('taxi');
    const needsRouteConfirm=isHold||key.startsWith('stand');
    const cls=isHold?'act-cmd act-hold':(actClass[key]||'act-cmd');
-   const b=document.createElement('button');b.className=cls;b.textContent=isHold&&portraitSceneLayout.matches?'滑行到 '+label.replace(/[A-D]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xfee0)):label;b.disabled=busy;b.dataset.label=b.textContent;b.dataset.key=key;
+   const b=document.createElement('button');b.className=cls;b.textContent=isHold&&mobileGlassHud()?'滑行到 '+label.replace(/[A-D]/g,c=>String.fromCharCode(c.charCodeAt(0)+0xfee0)):label;b.disabled=busy;b.dataset.label=b.textContent;b.dataset.key=key;
    if(busy)b.title='無線電頻道占用中，請稍候';
    else if(isHold)b.title='經 N 滑行至 '+label+' 等待';
    b.onmouseenter=()=>{
@@ -919,9 +981,9 @@ function updateRadarTip(){
     if(pendingPortraitTaxi)return;
     if(previewRoute){previewRoute=null;if(game.paused)render();else drawRadar();}
    };
-   const chooseTaxi=(confirmed=false)=>{
+   const chooseTaxi=(confirmed=false,clickedBtn=b)=>{
     if(busy||b.disabled)return;
-    if(needsRouteConfirm&&portraitSceneLayout.matches&&!confirmed){
+    if(needsRouteConfirm&&mobileGlassHud()&&!confirmed){
      const legs=previewLegsFor(f,key);
      if(!legs?.length)return;
      if(savedViewBeforeHold===null)savedViewBeforeHold=camera.viewMode;
@@ -933,7 +995,7 @@ function updateRadarTip(){
      actBox.dataset.count='2';
      const confirm=document.createElement('button');
      confirm.className='taxi-confirm';confirm.textContent='確認'+b.dataset.label;
-     confirm.onclick=()=>chooseTaxi(true);
+     confirm.onclick=()=>chooseTaxi(true,confirm);
      const cancel=document.createElement('button');
      cancel.className='taxi-cancel';cancel.textContent='取消';
      cancel.onclick=()=>{
@@ -943,6 +1005,7 @@ function updateRadarTip(){
       render();
      };
      actBox.replaceChildren(confirm,cancel);
+     animateLandscapeActionsStretch(actBox);
      render();return;
     }
     pendingPortraitTaxi=null;
@@ -950,11 +1013,11 @@ function updateRadarTip(){
     const routeSelected=!!previewLegsFor(f,key)?.length;
     if(key==='offer')f.autoAssume=true;
     if(game.issue(key)){
-     if(portraitSceneLayout.matches&&portraitActionsFlight===game.selected&&!game.actions(f).length){
+     if(!game.actions(f).length){
       clearTimeout(commandFeedbackTimer);
-      commandFeedback={flight:game.selected,until:performance.now()+1500};
+      commandFeedback={flight:game.selected,until:performance.now()+2000};
       for(const button of actBox.children)button.disabled=true;
-      commandFeedbackTimer=setTimeout(()=>{commandFeedback=null;commandFeedbackTimer=null;render();},1500);
+      commandFeedbackTimer=setTimeout(()=>{commandFeedback=null;commandFeedbackTimer=null;uiCache.delete('actions');render();},2000);
      }
      if(routeSelected&&savedViewBeforeHold!==null){
       const restore=savedViewBeforeHold;savedViewBeforeHold=null;
@@ -964,7 +1027,7 @@ function updateRadarTip(){
     }
     render();
    };
-   b.onclick=()=>chooseTaxi(false);
+   b.onclick=()=>chooseTaxi(false,b);
    get('actions').append(b);
   }
   if(portraitSceneLayout.matches){
@@ -1005,6 +1068,32 @@ function updateRadarTip(){
  }
  revealSelectedPortraitFlight();
  positionStripActions();
+ if(selectFlipLayout){
+  animateStripFlip(selectFlipLayout,260);
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   for(const idx of [prevSelected,game.selected]){
+    const el=get('strip-'+idx);
+    const prevRect=el&&selectFlipLayout.get(el);
+    if(!el||!prevRect||el.style.display==='none')continue;
+    const nextH=el.getBoundingClientRect().height;
+    if(Math.abs(nextH-prevRect.height)>1){
+     el.animate?.(
+      [{height:prevRect.height+'px',minHeight:prevRect.height+'px',overflow:'hidden'},{height:nextH+'px',minHeight:nextH+'px',overflow:'hidden'}],
+      {duration:260,easing:'cubic-bezier(.22,1,.36,1)'}
+     );
+    }
+   }
+  }
+  animateLandscapeActionsStretch(actBox);
+  lastLandscapeActionsKey=actions.length?actionsContentKey:'';
+ }else if(actionsUpdated&&actionsFlipTops){
+  animateStripFlip(actionsFlipTops,240);
+  if(actions.length&&actionsContentKey!==lastLandscapeActionsKey){
+   animateLandscapeActionsStretch(actBox);
+  }
+  lastLandscapeActionsKey=actions.length?actionsContentKey:'';
+ }
+ lastAnimatedSelected=game.selected;
  if(game.events.length>lastEventCount){
   const newest=game.events[game.events.length-1];
   if(newest&&newest.who!==game.seat&&newest.channel!=='協調'){
@@ -1092,18 +1181,18 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
  for(let i=0;i<shore.length;i++){const [sx,sy]=sp(shore[i]);i?rCtx.lineTo(sx,sy):rCtx.moveTo(sx,sy)}
  rCtx.stroke();
  // Aprons, terminal & runway 06-24 + taxiways.
- sPoly([[856,279],[991,276],[998,389],[851,391]],'#142e38','#2f5e69');
- sPoly([[1075,327],[1105,280],[1195,279],[1224,329],[1224,389],[1075,389]],'#142e38','#2f5e69');
- sPoly([[1290,270],[1547,252],[1555,316],[1596,329],[1633,374],[1636,389],[1253,391],[1253,349],[1290,327]],'#142e38','#2f5e69');
- sPoly([[1324,236],[1524,208],[1534,262],[1323,282]],'#224958','#6295a3');
- sPoly([[742,375],[1608,371],[1613,404],[742,405]],'#183843','#386e78');
- for(const tx of [780,1027,1278,1623]){
-  sPoly([[tx-14,388],[tx+14,388],[tx+14,536],[tx-14,536]],'#183843','#386e78');
+ sPoly([[1068,376],[1236,375],[1240,443],[1064,444]],'#142e38','#2f5e69');
+ sPoly([[1268,404],[1288,375],[1365,374],[1386,404],[1386,442],[1268,443]],'#142e38','#2f5e69');
+ sPoly([[1422,368],[1586,357],[1592,396],[1612,405],[1634,432],[1636,441],[1400,442],[1400,416],[1422,404]],'#142e38','#2f5e69');
+ sPoly([[1442,350],[1570,332],[1576,366],[1441,378]],'#224958','#6295a3');
+ sPoly([[762,437],[1618,432],[1622,450],[762,455]],'#183843','#386e78');
+ for(const tx of [780,1027,1409,1628]){
+  sPoly([[tx-8,443],[tx+8,443],[tx+8,536],[tx-8,536]],'#183843','#386e78');
  }
  const runwayStart=29,runwayEnd=1640;
  const runwaySlope=(rx(runwayEnd)-rx(runwayStart))/(runwayEnd-runwayStart);
  const normalLength=Math.hypot(runwaySlope,1);
- const runwayEdge=(x,side)=>[x-side*27*runwaySlope/normalLength,rx(x)+side*27/normalLength];
+ const runwayEdge=(x,side)=>[x-side*13*runwaySlope/normalLength,rx(x)+side*13/normalLength];
  const rwyBusy=!!game.runway;
  const rwyApp=!rwyBusy&&game.planes.some(p=>p.phase==='approach'&&p.land);
  const rwyActive=rwyBusy||rwyApp;
@@ -1117,32 +1206,32 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
  rCtx.restore();
  rCtx.strokeStyle='#a2ddd2';rCtx.lineWidth=1.2;rCtx.setLineDash([6,5]);rCtx.beginPath();
  rCtx.moveTo(...sp([286,rx(286)]));rCtx.lineTo(...sp([1639,rx(1639)]));rCtx.stroke();rCtx.setLineDash([]);
- sLine([[742,390],[1608,387]],'#bda775',1.1);
- for(const tx of [780,1027,1278,1623]){
-  sLine([[tx,389],[tx,rx(tx)-32]],'#bda775',1);
+ sLine([[762,446],[1618,441]],'#bda775',1.1);
+ for(const tx of [780,1027,1409,1628]){
+  sLine([[tx,444],[tx,rx(tx)-21]],'#bda775',1);
   if(rwyActive){
    rCtx.save();rCtx.shadowColor='#ff4d4f';rCtx.shadowBlur=7;
-   sLine([[tx-14,rx(tx)-38],[tx+14,rx(tx)-38]],'#ff5252',2.4);
+   sLine([[tx-9,rx(tx)-28],[tx+9,rx(tx)-28]],'#ff5252',2.4);
    rCtx.restore();
   }else{
-   for(const dz of [-3,3])sLine([[tx-13,rx(tx)-38+dz],[tx+13,rx(tx)-38+dz]],'#e7bb65',1.2);
+   for(const dz of [-2,2])sLine([[tx-8,rx(tx)-28+dz],[tx+8,rx(tx)-28+dz]],'#e7bb65',1.2);
   }
  }
  for(const tx of [286,1590]){
-  for(const offset of [-17,-9,9,17]){
-   sLine([[tx-8,rx(tx)+offset],[tx+8,rx(tx)+offset]],'#d1e1df',Math.max(1,sk*3));
+  for(const offset of [-9,-4.5,4.5,9]){
+   sLine([[tx-6,rx(tx)+offset],[tx+6,rx(tx)+offset]],'#d1e1df',Math.max(1,sk*2));
   }
-  sLine([[tx,rx(tx)-23],[tx,rx(tx)+23]],'#d1e1df',1);
+  sLine([[tx,rx(tx)-12],[tx,rx(tx)+12]],'#d1e1df',1);
  }
  for(let stand=1;stand<=6;stand++){
-  const x=1340+(6-stand)*34,z=stand<=2?307.6:318-(6-stand)*2.6;
-  sLine([[x+17,389],[x,365],[x,z]],'#698b8f',.9);
-  sLine([[x-7,z],[x+7,z]],'#a8bdb5',1);
+  const x=RCBS_LAYOUT.standX(stand),z=RCBS_LAYOUT.standParkZ(stand);
+  sLine([[x+11,442],[x,426],[x,z]],'#698b8f',.9);
+  sLine([[x-5,z],[x+5,z]],'#a8bdb5',1);
   rCtx.save();rCtx.fillStyle='#d1e4e7';rCtx.font='bold 9px Consolas,monospace';rCtx.textAlign='center';rCtx.textBaseline='middle';
-  rCtx.fillText(String(stand),...sp([x,259-(x-1324)*.117]));rCtx.restore();
+  rCtx.fillText(String(stand),...sp([x,362-(x-1442)*.117]));rCtx.restore();
  }
- sLabel('06',[170,rx(170)+65],'#f4f6e7','#243b45',11);
- sLabel('24',[1545,rx(1545)+65],'#f4f6e7','#243b45',11);
+ sLabel('06',[170,rx(170)+48],'#f4f6e7','#243b45',11);
+ sLabel('24',[1545,rx(1545)+48],'#f4f6e7','#243b45',11);
  if(!portrait){
   rCtx.save();
   const compassX=w-25,compassY=26;
@@ -1168,7 +1257,7 @@ function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait
   rCtx.strokeStyle='#4af1c6';rCtx.lineWidth=1.5;rCtx.beginPath();rCtx.arc(ex,ey,6,0,2*Math.PI);rCtx.stroke();
   rCtx.restore();
  }
- for(const [label,x,z] of [['N',1000,365],['D',780,453],['C',1027,453],['B',1278,453],['A',1623,453]])sLabel(label,[x,z],'#f4ce77','#0f232c');
+ for(const [label,x,z] of [['N',920,425],['D',780,488],['C',1027,488],['B',1409,488],['A',1628,488]])sLabel(label,[x,z],'#f4ce77','#0f232c');
  if(!compact){
   rCtx.fillStyle='#5e999e';rCtx.font='10px Consolas,monospace';
   rCtx.fillText('RCBS SMR · 機場地面監視雷達',10,h-10);

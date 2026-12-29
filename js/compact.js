@@ -79,18 +79,18 @@ globalThis.RCBSCompact=(()=>{
  }
  // Cluster the regular terrain grid. Preserve the shared shoreline and apron boundary.
  function simplify(T,source,regional,mainland){
-  const pos=source.attributes.position;
+  const pos=source.attributes.position,k=siteScale/.16;
   const cells=new Map(),indices=[];
   function vertex(i){
    const x=pos.getX(i),z=pos.getZ(i);
-   const border=regional&&x>-240&&x<252&&z>-82&&z<130;
+   const border=regional&&x>-240*k&&x<252*k&&z>-82*k&&z<130*k;
    // Keep all survey points along the shared water edge (including the western beach up to z~114).
-   if(!regional&&z>27.9&&z<126){
+   if(!regional&&z>27.9*k&&z<126*k){
     const shore=siteZ(RCBSCoast.shoreline(x/siteScale+836));
-    if(z<=shore+.1)return i;
+    if(z<=shore+.1*k)return i;
    }
-   const step=mainland?64:regional?(border?3.84:13):z<28?3.6:1.92;
-   const row=!regional&&z>28&&z<65?Math.round(z*4):Math.round(z/step);
+   const step=(mainland?64:regional?(border?3.84:13):z<28*k?3.6:1.92)*k;
+   const row=!regional&&z>28*k&&z<65*k?Math.round(z*4/k):Math.round(z/step);
    const key=step+':'+Math.round(x/step)+':'+row;
    if(!cells.has(key))cells.set(key,i);
    return cells.get(key);
@@ -109,6 +109,21 @@ globalThis.RCBSCompact=(()=>{
   const strength={value:.32},wet={value:0};
   const parts=[],groups=new WeakSet();
   const basic=new Map();
+  // Low-poly 20-face crown hull for Lite/Mobile (4x fewer triangles than detail=1).
+  const lowCrown=new T.IcosahedronGeometry(1,0);
+  {
+   const pos=lowCrown.attributes.position,tint=[];
+   for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    const k=.76+.23*Math.sin(9*x+5*z)*Math.cos(8*y-3*z);
+    pos.setXYZ(i,x*k,y*k,z*k);
+    const top=Math.max(0,Math.min(1,.5+.5*y));
+    const ripple=.09*Math.sin(16*z+11*x);
+    tint.push(Math.max(.46,.52+.58*top+ripple),Math.max(.56,.64+.50*top+ripple),Math.max(.40,.44+.48*top+ripple));
+   }
+   lowCrown.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+   lowCrown.computeVertexNormals();
+  }
   function simple(mat){
    if(basic.has(mat))return basic.get(mat);
    const m=new T.MeshLambertMaterial({color:mat.color,side:mat.side,vertexColors:mat.vertexColors});
@@ -126,7 +141,7 @@ globalThis.RCBSCompact=(()=>{
     s.uniforms.staticSky={value:environment};
     s.uniforms.staticWet=wet;
     s.fragmentShader='uniform sampler2D bakedShade,staticSky; uniform float bakedStrength,staticWet;\n'+s.fragmentShader.replace('#include <fog_fragment>',`
-     vec2 groundUV=${position}.xz/.16+vec2(1024.,470.5);
+     vec2 groundUV=${position}.xz/${siteScale.toFixed(6)}+vec2(1024.,470.5);
      float shade=texture2D(bakedShade,groundUV/vec2(2048.,768.)).a;
      ${mat===materials[10]?'':`if(staticWet>.0){
        vec3 reflectedSky=texture2D(staticSky,vec2(groundUV.x*.002,.46+.08*normal.y)).rgb;
@@ -146,12 +161,13 @@ globalThis.RCBSCompact=(()=>{
    group.traverse(obj=>{
     if(!obj.isMesh)return;
     const mat=obj.material,geo=obj.geometry;
-    let low=mat,shape=geo;
-    if(mat===materials[7]||name==='Coastal relief')shape=simplify(T,geo,mat===materials[7],name.startsWith('Xiamen'));
+    let low=mat,shape=geo,alwaysShape=false;
+    if(mat===materials[7]||name==='Coastal relief'){shape=simplify(T,geo,mat===materials[7],name.startsWith('Xiamen'));alwaysShape=mat===materials[7];}
+    if(obj.name==='Windbreak crowns'){shape=lowCrown;alwaysShape=true;}
     if([materials[10],materials[13],materials[1],materials[5]].includes(mat))
      low=ground(mat,mat===materials[1]?'vCPos':mat===materials[5]?'vRPos':'vGPos');
     else if((forest||/Airfield building|shelters/.test(name))&&mat.isMeshStandardMaterial&&!mat.map)low=simple(mat);
-    if(forest||low!==mat||shape!==geo)parts.push({obj,mat,geo,low,shape,forest});
+    if(forest||low!==mat||shape!==geo)parts.push({obj,mat,geo,low,shape,forest,alwaysShape});
    });
   }
   terminal.traverse(obj=>{
@@ -172,10 +188,10 @@ globalThis.RCBSCompact=(()=>{
    wasEnabled=enabled;
    strength.value=.32*daylight;
    wet.value=daylight*Math.min(1,Math.abs(Number(document.getElementById('ultra-rain').value)));
-   for(const {obj,mat,geo,low,shape,forest} of parts){
+   for(const {obj,mat,geo,low,shape,forest,alwaysShape} of parts){
     if(enabled)obj.material=low;
     else if(obj.material===low)obj.material=mat;
-    obj.geometry=enabled&&overview?shape:geo;
+    obj.geometry=enabled&&(overview||alwaysShape)?shape:geo;
     if(forest)obj.visible=!(enabled&&overview);
     if(low.isMeshBasicMaterial&&low.map===environment)low.color.setHex(0xc3d2da).multiplyScalar(.12+.88*daylight);
    }

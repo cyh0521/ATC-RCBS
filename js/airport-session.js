@@ -33,10 +33,17 @@ function isSameReturnPlace(arrRoute,retRoute,retDestZh,retDestEn){
  const enPlace=normalizeRoutePlace(retDestEn,'departure');
  return !!(enPlace&&arrPlace===enPlace);
 }
+function windGustKt(wind){
+ if(!wind||!wind.spd)return 0;
+ if(typeof wind.gust==='number'&&wind.gust>=wind.spd+10)return Math.round(wind.gust);
+ return wind.spd>=22?Math.round(wind.spd*1.48):0;
+}
 function crosswindKt(wind,rwy){
  if(!wind||!wind.spd)return 0;
  const rwyDeg=rwy==='24'?243.39:63.36;
- return Math.abs(Math.sin((wind.dir-rwyDeg)*Math.PI/180)*wind.spd);
+ const gust=windGustKt(wind);
+ const effSpd=gust>wind.spd?wind.spd+(gust-wind.spd)*0.45:wind.spd;
+ return Math.abs(Math.sin((wind.dir-rwyDeg)*Math.PI/180)*effSpd);
 }
 function crosswindGoAroundChance(f,wind,rain=0){
  const xw=crosswindKt(wind,f.rwy||'06');
@@ -55,7 +62,7 @@ const bridgeDoors={'B737-800':.350,'A321-200':.345,'MD-82':.365};
 function bridgeStand(f){
  if(!bridgeDoors[f.model])return 0;
  const [x,z]=f.position;
- return [1,2].find(n=>Math.abs(x-(1510-34*(n-1)))<2 && Math.abs(z-(307.6))<6)||0;
+ return [1,2].find(n=>Math.abs(x-RCBS_LAYOUT.standX(n))<2 && Math.abs(z-RCBS_LAYOUT.standParkZ(n))<5)||0;
 }
 function bridgeExtension(f,time){
  if(f.phase==='parked'){
@@ -86,15 +93,15 @@ const enPhaseLabel=f=>{
 };
 const fixes={CUBON:[32.57,-28.69],POSTY:[28.40,-14.92],MELOG:[8.19,-1.71],AMTIK:[8.86,-1.56],INDOK:[6.66,2.78],SPICA:[.03,-10],SKIRT:[-8.33,-3.48],SANDY:[11.61,-8.74],RCBS:[0,0]};
 const runwayBearing=63.36*Math.PI/180, nmPixels=993;
-const rx=x=>544.3-x*.0062, nx=x=>395.3-x*.0058;
-const D=780,C=1027,B=1278,A=1623,threshold=286,threshold24=1639;
+const rx=x=>544.3-x*.0062, nx=x=>450.2-x*.0058;
+const D=780,C=1027,B=1409,A=1628,threshold=286,threshold24=1639;
 // Only the separate stand lanes are exempt; the turn onto N remains monitored.
 function groundStandLane(f){
  if(!['gate','cleared','parked','pushback','parking'].includes(f.phase))return 0;
  const [x,z]=f.position;
  for(let stand=1;stand<=6;stand++){
-  const sx=1340+(6-stand)*34,sz=stand<=2?307.6:318-(6-stand)*2.6;
-  if(Math.abs(x-sx)<17&&z>=sz-2&&z<nx(sx)-standBend.depth)return stand;
+  const sx=RCBS_LAYOUT.standX(stand),sz=RCBS_LAYOUT.standParkZ(stand);
+  if(Math.abs(x-sx)<RCBS_LAYOUT.standPitch*.5&&z>=sz-2&&z<nx(sx)-standBend.depth)return stand;
  }
  return 0;
 }
@@ -212,7 +219,7 @@ function groundNoseHeading(f,p,fallback){
  const route=f.path.slice(),last=route[route.length-1];
  if(f.phase==="backtrack"&&Math.abs(last.to[0]-x)<d+1)
   for(const [to,,control] of runwayTurn(f.rwy).legs)route.push({to,control});
- if(f.phase==="roll")route.push({control:[f.exitX,rx(f.exitX)],to:[f.exitX,rx(f.exitX)-34]});
+ if(f.phase==="roll")route.push({control:[f.exitX,rx(f.exitX)],to:[f.exitX,rx(f.exitX)-21]});
  if(f.phase==="turn"&&last.control){
   const x=last.to[0]+Math.sign(last.to[0]-last.control[0])*d;
   route.push({to:[x,rx(x)]});
@@ -246,13 +253,13 @@ const radioDur=msg=>Math.max(2.6,Math.min(5.8,1.4+msg.length*.095));
 class AirportSession {
  constructor(mission=globalThis.ATC_MISSION){
   this.rate=1;this.lang='zh';
-  this.time=0;this.realTime=0;this.seat='GND';this.selected=0;this.paused=false;this.done=false;this.crash=null;this.allDoneAt=null;this.runway=null;this.runwayClosedUntil=0;this.airportClosed=false;this.rain=0;this.misses=0;this.score=0;this.scoreEvents=[];this.conflict=null;this.weather='morning';this.airportStatus='';this.events=[];this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};this.wind={dir:60,spd:12};this.atisSeq=0;this.atisCodeIdx=0;this.atisKey='';this.atisStarted=true;
+  this.time=0;this.realTime=0;this.seat='GND';this.selected=0;this.paused=false;this.done=false;this.crash=null;this.allDoneAt=null;this.runway=null;this.runwayClosedUntil=0;this.airportClosed=false;this.rain=0;this.misses=0;this.score=0;this.scoreEvents=[];this.conflict=null;this.weather='morning';this.airportStatus='';this.events=[];this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};this.baseWind={dir:60,spd:12,gust:0};this.wind={...this.baseWind};this._nextWindDriftAt=4;this.atisSeq=0;this.atisCodeIdx=0;this.atisKey='';this.atisStarted=true;
   if(mission){this.loadMission(mission);return;}
   const flight=(id,model,owner,phase,position,airline,route,sched,gear=1)=>({id,model,owner,radio:owner,phase,position,airline,route,sched,actualTime:null,heading:0,pitch:0,bank:0,gear,path:[],busy:0,reported:false,last:'尚無許可',handoff:null,wait:0,idleWait:0,held:false,slowed:false});
   this.planes=[
-   flight('AE1262','B737-800','GND','gate',[1476,307.6,0],'華信航空','往 台北松山 (TSA)',240,1),
+   flight('AE1262','B737-800','GND','gate',[RCBS_LAYOUT.standX(2),RCBS_LAYOUT.standParkZ(2),0],'華信航空','往 台北松山 (TSA)',240,1),
    flight('B78911','A321-200','APP','arrival',mapFix([38.0,-33.7],7500/sceneFeet),'立榮航空','自 高雄 (KHH)',420,0),
-   flight('B78806','ATR 72-600','GND','gate',[1374,315.4,0],'立榮航空','往 台北松山 (TSA)',340,1),
+   flight('B78806','ATR 72-600','GND','gate',[RCBS_LAYOUT.standX(5),RCBS_LAYOUT.standParkZ(5),0],'立榮航空','往 台北松山 (TSA)',340,1),
    flight('AE208','ATR 72-600','APP','arrival',mapFix([42.0,-37.5],8500/sceneFeet),'華信航空','自 台中 (RMQ)',580,0),
    flight('FE308','MD-82','APP','arrival',mapFix([46.0,-41.0],8500/sceneFeet),'遠東航空','自 台北松山 (TSA)',720,0)
   ];
@@ -306,14 +313,22 @@ class AirportSession {
   this.mission=JSON.parse(JSON.stringify(m));this.missionEvents=this.mission.events.map(e=>({...e,at:typeof e.at==='number'?toSimSec(e.at):e.at,fired:false}));
   this.freeMode=!!m.freeMode;this.startMinutes=typeof m.startMinutes==='number'?m.startMinutes:null;
   this.divertOnGoAround=typeof m.divertOnGoAround==='number'?Math.max(0,Math.floor(m.divertOnGoAround)):(m.divertOnGoAround?1:0);
-  this.weather=m.weather.preset;this.wind={dir:m.weather.dir,spd:m.weather.spd};
+  this.weather=m.weather.preset;this.setBaseWind(m.weather.dir,m.weather.spd,typeof m.weather.gust==='number'?m.weather.gust:0);
   this.rain=typeof m.weather.rain==='number'?m.weather.rain:0;this.runwayClosedUntil=0;this.airportClosed=false;this.airportStatus='';
   this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};
   this.planes=m.flights.map(d=>{
    const arrival=d.kind==='arrival',owner=arrival?'APP':'GND';
    const enterSim=toSimSec(d.enterAt),callSim=toSimSec(d.callAt),schedSim=toSimSec(d.sched);
    const f={...d,sched:schedSim,owner,radio:owner,phase:arrival?'arrival':'gate',position:arrival?mapFix(d.position,d.altitude/sceneFeet):[...d.position],actualTime:null,heading:arrival?0:-Math.PI/2,pitch:0,bank:0,gear:arrival?0:1,path:[],busy:0,reported:false,last:arrival?'CUBON 1C 至 SPICA':'尚未申請離場放行',handoff:null,wait:0,idleWait:0,held:false,slowed:false,spawnAt:enterSim,firstCallAt:callSim};
-   if(!arrival && f.position[0]===1510 && f.position[1]===305)f.position[1]=307.6;
+   if(!arrival){
+    // Auto-migrate legacy 1672x941 stand coordinates (1340..1510, z~305..320) to 1:1 stands.
+    const legacyStands=[[1510,307.6],[1476,307.6],[1442,310.2],[1408,312.8],[1374,315.4],[1340,318]];
+    const legacyIdx=legacyStands.findIndex(([lx,lz])=>Math.abs(f.position[0]-lx)<6&&Math.abs(f.position[1]-lz)<6);
+    if(legacyIdx>=0){
+     const bay=legacyIdx+1;
+     f.position=[RCBS_LAYOUT.standX(bay),RCBS_LAYOUT.standParkZ(bay),0];
+    }
+   }
    if(arrival)this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.CUBON,Math.max(6500,d.altitude-1000)/sceneFeet),'arrival'],[mapFix(fixes.SPICA,(d.approachAltitude||4000)/sceneFeet),'arrival']]));
    const zh=d.callZh||d.id+'，'+d.route+'，'+(arrival?'請求進場指示。':'申請 IFR 離場許可。');
    const en=d.callEn||d.id+', '+(arrival?'request approach.':'request IFR clearance.');
@@ -334,7 +349,7 @@ class AirportSession {
    const f=this.planes.find(p=>p.id===e.flight||p.originalId===e.flight);
    if(e.trigger==='phase' ? !f||f.phase!==e.phase||f.spawnAt>this.time : this.time<e.at)continue;
    e.fired=true;
-   if(e.action==='weather'){this.setWeather(e.preset);this.wind={dir:e.dir,spd:e.spd};if(typeof e.rain==='number')this.rain=e.rain;this.atisKey='';this.updateAtis();}
+   if(e.action==='weather'){this.setWeather(e.preset);this.setBaseWind(e.dir,e.spd,typeof e.gust==='number'?e.gust:0);if(typeof e.rain==='number')this.rain=e.rain;this.atisKey='';this.updateAtis();}
    if(e.action==='message')this.note('TWR','任務',e.message,e.message);
    if(e.action==='goAround'&&f&&['approach','holding','arrival'].includes(f.phase))this.goAround(f);
    if(e.action==='airportClose'){
@@ -360,7 +375,8 @@ class AirportSession {
   this.lastAtisText=this.formatAtisText();
  }
  windPhrase(){
-  const wDir=String(this.wind.dir).padStart(3,'0');
+  const wDir=String(this.wind.dir).padStart(3,'0'),g=windGustKt(this.wind);
+  if(g>=this.wind.spd+10)return this.t('地面風 '+wDir+'° '+this.wind.spd+' 浬，最大陣風 '+g+' 浬','wind '+wDir+' at '+this.wind.spd+', gusting '+g);
   return this.t('地面風 '+wDir+'° '+this.wind.spd+' 浬','wind '+wDir+' at '+this.wind.spd);
  }
  addScore(delta,label){
@@ -388,17 +404,43 @@ class AirportSession {
   this.conflict={msg,until:this.time+dur};
  }
  canVisualApproach(f){return /^C[\s-]?130(?:[A-Z]|\b)/i.test(f?.model||'')&&!['fog','night'].includes(this.weather);}
+ setBaseWind(dir,spd,gust=0){
+  const d=((Math.round(Number(dir)||0)%360)+360)%360;
+  const s=Math.max(0,Math.round(Number(spd)||0));
+  const g=typeof gust==='number'&&gust>0?Math.round(gust):0;
+  this.baseWind={dir:d,spd:s,gust:g};
+  this.wind={dir:d,spd:s,gust:g};
+  this._nextWindDriftAt=this.time+3.5+Math.random()*2.5;
+ }
+ tickWindDrift(){
+  if(this.time<(this._nextWindDriftAt||0))return;
+  this._nextWindDriftAt=this.time+3.5+Math.random()*3.0;
+  const bw=this.baseWind||this.wind;
+  if(!bw)return;
+  const baseGust=windGustKt(bw),hasGust=baseGust>=bw.spd+10;
+  const dirSpan=hasGust||bw.spd>=18?15:10;
+  const dOff=Math.round(((Math.random()*2-1)*dirSpan)/5)*5;
+  const nextDir=((bw.dir+dOff)%360+360)%360;
+  let nextSpd;
+  if(hasGust&&Math.random()<0.25){
+   nextSpd=Math.round(bw.spd+(baseGust-bw.spd)*(0.45+Math.random()*0.45));
+  }else{
+   const sSpan=hasGust?3:2;
+   nextSpd=Math.max(2,bw.spd+Math.round((Math.random()*2-1)*sSpan));
+  }
+  this.wind={dir:nextDir,spd:nextSpd,gust:bw.gust||0};
+ }
  setWeather(preset){
   const presets={
    morning:{dir:60,spd:12,label:'晴朗早班，能見度 10KM'},
    fog:{dir:50,spd:6,label:'金門濃霧，RVR 550M，低能見度作業'},
-   crosswind:{dir:340,spd:24,label:'東北強側風，注意跑道側風限制'},
+   crosswind:{dir:340,spd:24,gust:35,label:'東北強側風，注意跑道側風限制'},
    dusk:{dir:240,spd:14,label:'黃昏暮色，建議使用 RWY 24'},
    night:{dir:60,spd:8,label:'晴朗夜景，助航燈光開啟'}
   };
   const p=presets[preset]||presets.morning;
   this.weather=preset in presets?preset:'morning';
-  this.wind={dir:p.dir,spd:p.spd};
+  this.setBaseWind(p.dir,p.spd,p.gust||0);
   this.atisKey='';
   this.atisStarted=true;
   this.updateAtis();
@@ -407,17 +449,20 @@ class AirportSession {
   const rwys=[...new Set(this.planes.map(p=>p.rwy).filter(Boolean))];
   const rwyText=rwys.length?rwys.join(' / '):(this.weather==='dusk'?'24':'06');
   const code=String.fromCharCode(65+(idx%26));
-  const wDir=String(this.wind.dir).padStart(3,'0');
+  const bw=this.baseWind||this.wind;
+  const wDir=String(bw.dir).padStart(3,'0'),g=windGustKt(bw);
   if(this.lang==='en'){
    const wxEn={morning:'sky clear, visibility 10 kilometers',fog:'fog, RVR 550 meters',crosswind:'strong northeast crosswind',dusk:'dusk, visibility 8 kilometers',night:'clear night, visibility 10 kilometers'}[this.weather]||'visibility 10 kilometers';
    const rainEn=this.rain>0.7?', heavy rain, wet runway':this.rain>0?', light rain, wet runway':this.rain<0?', wet runway':'';
+   const gustEn=g>=bw.spd+10?', gusting '+g+' knots':'';
    const condEn=this.airportStatus?'runway status '+this.airportStatus:'airfield open';
-   return 'Kinmen Information '+natoAlpha(idx)+', '+wxEn+rainEn+', wind '+wDir+' at '+this.wind.spd+' knots, Runway '+rwyText+' in use, '+condEn+'.';
+   return 'Kinmen Information '+natoAlpha(idx)+', '+wxEn+rainEn+', wind '+wDir+' at '+bw.spd+' knots'+gustEn+', Runway '+rwyText+' in use, '+condEn+'.';
   }
   const wxText={morning:'晴朗，能見度 10KM',fog:'濃霧，RVR 550M',crosswind:'東北強風，注意側風',dusk:'黃昏，能見度 8KM',night:'晴朗夜景，能見度 10KM'}[this.weather]||'晴朗';
   const rainZh=this.rain>0.7?'，大雨跑道濕滑':this.rain>0?'，小雨跑道濕滑':this.rain<0?'，雨後濕滑跑道':'';
+  const windZh=g>=bw.spd+10?bw.spd+'G'+g+'KT':bw.spd+'KT';
   const cond=this.airportStatus||'跑道開放作業';
-  return '金門資訊 '+code+'，'+wxText+rainZh+'，風向 '+wDir+'° '+this.wind.spd+'KT，使用跑道 '+rwyText+'，'+cond+'。';
+  return '金門資訊 '+code+'，'+wxText+rainZh+'，風向 '+wDir+'° '+windZh+'，使用跑道 '+rwyText+'，'+cond+'。';
  }
  updateAtis(){
   if(!this.atisStarted){
@@ -427,7 +472,8 @@ class AirportSession {
   const rwys=[...new Set(this.planes.map(p=>p.rwy).filter(Boolean))];
   const rwyText=rwys.length?rwys.join(' / '):(this.weather==='dusk'?'24':'06');
   const cond=this.airportStatus||'跑道開放作業';
-  const key=this.weather+'|'+this.rain+'|'+this.wind.dir+'/'+this.wind.spd+'|'+rwyText+'|'+cond;
+  const bw=this.baseWind||this.wind;
+  const key=this.weather+'|'+this.rain+'|'+bw.dir+'/'+bw.spd+'G'+windGustKt(bw)+'|'+rwyText+'|'+cond;
   if(key===this.atisKey)return;
   this.atisKey=key;
   this.atisCodeIdx=this.atisSeq++;
@@ -459,7 +505,7 @@ class AirportSession {
   }
  }
  route(f,phase,legs){
-  f.phase=phase;if(phase==='approach')f._wxGoAroundChecked=false;f.path=legs.map(([to,duration,control=null,easing=null,reverse=false])=>({to,duration,control,easing,reverse,elapsed:0}));f.origin=[...f.position];
+  f.phase=phase;if(phase==='approach'){f._wxGoAroundChecked=false;f._pendingWxGoAround=null;}f.path=legs.map(([to,duration,control=null,easing=null,reverse=false])=>({to,duration,control,easing,reverse,elapsed:0}));f.origin=[...f.position];
  }
  advance(realSeconds){if(!this.paused&&!this.done)this.realTime+=realSeconds;this.tick(realSeconds*this.rate)}
  isChannelBusy(seat,f){
@@ -600,33 +646,33 @@ class AirportSession {
   if(id==='lineup')id=f.rwy==='24'?'line24':'line06';
   if(twyMap[id]!==undefined){
    const tx=twyMap[id],sx=f.position[0];
-   const stop=linkHoldZ(tx)-6-landingGearSpecs[f.model].nose.axle[0]/siteScale;
+   const stop=linkHoldZ(tx)-3.8-landingGearSpecs[f.model].nose.axle[0]/siteScale;
    if(tx===A){
-    const legs=[],d0=Math.max(0,1574-sx);
-    if(d0>8)legs.push([[1574,nx(1574),0],Math.max(3,Math.round(d0/8.5)),null,'taxiStart']);
-    legs.push([[1623,436,0],8,[1623,nx(1623),0],d0<=8?'taxiStart':null],[[1623,stop,0],2,null,'brake']);
+    const legs=[],d0=Math.max(0,1598-sx);
+    if(d0>6)legs.push([[1598,nx(1598),0],Math.max(3,Math.round(d0/8.5)),null,'taxiStart']);
+    legs.push([[A,469,0],6,[A,nx(A),0],d0<=6?'taxiStart':null],[[A,stop,0],2,null,'brake']);
     return legs;
    }
-   const dir=tx<sx?1:-1,d0=Math.abs(sx-(tx+dir*37));
+   const dir=tx<sx?1:-1,d0=Math.abs(sx-(tx+dir*23));
    const legs=[];
-   if(Math.abs(sx-tx)>40)legs.push([[tx+dir*37,nx(tx+dir*37),0],Math.max(4,Math.round(d0/8.5)),null,'taxiStart']);
-   legs.push([[tx,nx(tx)+35,0],6,[tx,nx(tx),0],Math.abs(sx-tx)<=40?'taxiStart':null],[[tx,stop,0],4,null,'brake']);
+   if(Math.abs(sx-tx)>26)legs.push([[tx+dir*23,nx(tx+dir*23),0],Math.max(4,Math.round(d0/8.5)),null,'taxiStart']);
+   legs.push([[tx,nx(tx)+22,0],5,[tx,nx(tx),0],Math.abs(sx-tx)<=26?'taxiStart':null],[[tx,stop,0],3,null,'brake']);
    return legs;
   }
   // Give the aircraft time to cross the hold line and turn onto the runway.
-  const runwayEntrySeconds=6, runwayCornerSeconds=7;
+  const runwayEntrySeconds=5, runwayCornerSeconds=6;
   if(id==='line06'){
    const tx=f.holdX||D;
-   return [[[tx,rx(tx)-34,0],runwayEntrySeconds,null,'accelerate'],[[tx-34,rx(tx-34),0],runwayCornerSeconds,[tx,rx(tx),0]],[runwayTurn('06').start,Math.max(8,Math.round((tx-threshold)/18)),null,'backtrackCruise']];
+   return [[[tx,rx(tx)-21,0],runwayEntrySeconds,null,'accelerate'],[[tx-21,rx(tx-21),0],runwayCornerSeconds,[tx,rx(tx),0]],[runwayTurn('06').start,Math.max(8,Math.round((tx-threshold)/18)),null,'backtrackCruise']];
   }
   if(id==='line24'){
    const tx=f.holdX||A;
-   if(tx===A)return [[[A,rx(A)-34,0],runwayEntrySeconds,null,'accelerate'],[[A-34,rx(A-34),0],runwayCornerSeconds,[A,rx(A),0],'brake']];
-   return [[[tx,rx(tx)-34,0],runwayEntrySeconds,null,'accelerate'],[[tx+34,rx(tx+34),0],runwayCornerSeconds,[tx,rx(tx),0]],[runwayTurn('24').start,Math.max(8,Math.round((threshold24-tx)/18)),null,'backtrackCruise']];
+   if(tx===A)return [[[A,rx(A)-21,0],runwayEntrySeconds,null,'accelerate'],[[A-21,rx(A-21),0],runwayCornerSeconds,[A,rx(A),0],'brake']];
+   return [[[tx,rx(tx)-21,0],runwayEntrySeconds,null,'accelerate'],[[tx+21,rx(tx+21),0],runwayCornerSeconds,[tx,rx(tx),0]],[runwayTurn('24').start,Math.max(8,Math.round((threshold24-tx)/18)),null,'backtrackCruise']];
   }
   if(id==='lineupInt'){
    const tx=f.holdX||D,rwy=f.rwy||'06',dir=rwy==='24'?-1:1;
-   return [[[tx,rx(tx)-34,0],runwayEntrySeconds,null,'accelerate'],[[tx+dir*34,rx(tx+dir*34),0],runwayCornerSeconds,[tx,rx(tx),0],'brake']];
+   return [[[tx,rx(tx)-21,0],runwayEntrySeconds,null,'accelerate'],[[tx+dir*21,rx(tx+dir*21),0],runwayCornerSeconds,[tx,rx(tx),0],'brake']];
   }
   if(id==='takeoff'){
    if(isProp(f)){
@@ -695,15 +741,15 @@ class AirportSession {
    return [...buildAirLegs(f,f.position,[[sandyPt,'arrival']]),...sandyHoldLegs(f,altFt)];
   }
   if(id.startsWith('stand')){
-   const stand=Math.max(1,Math.min(6,Number(id.slice(5))||3)),x=1340+(6-stand)*34,standZ=stand<=2?307.6:318-(6-stand)*2.6,ex=f.exitX||B;
-   if(f.exitName==='A')return [[[1623,436,0],2,null,'taxiStart'],[[1574,nx(1574),0],9,[1623,nx(1623),0]],[[x+17,nx(x+17),0],Math.max(4,Math.round(Math.abs(1574-(x+17))/8.5))],[[x,nx(x)-24,0],5,[x,nx(x),0]],[[x,standZ,0],10,null,'brake']];
-   const dir=x>ex?1:-1,dN=Math.abs((x-dir*17)-(ex+dir*37));
-   if(Math.abs(x-ex)<12)return [[[ex,nx(ex)+35,0],3,null,'taxiStart'],[[x,nx(x)-24,0],7,[ex,nx(ex),0]],[[x,standZ,0],10,null,'brake']];
-   if(Math.abs(x-ex)<60){
+   const stand=Math.max(1,Math.min(6,Number(id.slice(5))||3)),x=RCBS_LAYOUT.standX(stand),standZ=RCBS_LAYOUT.standParkZ(stand),ex=f.exitX||B;
+   if(f.exitName==='A')return [[[A,469,0],2,null,'taxiStart'],[[1598,nx(1598),0],6,[A,nx(A),0]],[[x+standBend.span,nx(x+standBend.span),0],Math.max(3,Math.round(Math.abs(1598-(x+standBend.span))/8.5))],[[x,nx(x)-standBend.depth,0],5,[x,nx(x),0]],[[x,standZ,0],8,null,'brake']];
+   const dir=x>ex?1:-1,dN=Math.abs((x-dir*standBend.span)-(ex+dir*23));
+   if(Math.abs(x-ex)<8)return [[[ex,nx(ex)+22,0],3,null,'taxiStart'],[[x,nx(x)-standBend.depth,0],6,[ex,nx(ex),0]],[[x,standZ,0],8,null,'brake']];
+   if(Math.abs(x-ex)<38){
     const midX=(ex+x)/2;
-    return [[[ex,nx(ex)+35,0],3,null,'taxiStart'],[[midX,nx(midX),0],5,[ex,nx(ex),0]],[[x,nx(x)-24,0],5,[x,nx(x),0]],[[x,standZ,0],10,null,'brake']];
+    return [[[ex,nx(ex)+22,0],3,null,'taxiStart'],[[midX,nx(midX),0],4,[ex,nx(ex),0]],[[x,nx(x)-standBend.depth,0],4,[x,nx(x),0]],[[x,standZ,0],8,null,'brake']];
    }
-   return [[[ex,nx(ex)+35,0],3,null,'taxiStart'],[[ex+dir*37,nx(ex+dir*37),0],6,[ex,nx(ex),0]],[[x-dir*17,nx(x-dir*17),0],Math.max(4,Math.round(dN/8.5))],[[x,nx(x)-24,0],5,[x,nx(x),0]],[[x,standZ,0],10,null,'brake']];
+   return [[[ex,nx(ex)+22,0],3,null,'taxiStart'],[[ex+dir*23,nx(ex+dir*23),0],5,[ex,nx(ex),0]],[[x-dir*standBend.span,nx(x-dir*standBend.span),0],Math.max(4,Math.round(dN/8.5))],[[x,nx(x)-standBend.depth,0],4,[x,nx(x),0]],[[x,standZ,0],8,null,'brake']];
   }
   return null;
  }
@@ -790,9 +836,11 @@ class AirportSession {
     ['於 '+rwy+' 跑道頭等待起飛。','hold position on Runway '+rwy+', expect takeoff shortly.'],
     [rwy+' 跑道頭等待起飛。','Holding on Runway '+rwy+'.']);
   }else if(id==='takeoff'){
-   const rwy=f.rwy||'06',wDir=String(this.wind.dir).padStart(3,'0');
+   const rwy=f.rwy||'06',wDir=String(this.wind.dir).padStart(3,'0'),g=windGustKt(this.wind);
+   const wZh=g>=this.wind.spd+10?'地面風 '+wDir+'° '+this.wind.spd+' 浬，最大陣風 '+g+' 浬':'地面風 '+wDir+'° '+this.wind.spd+' 浬';
+   const wEn=g>=this.wind.spd+10?'wind '+wDir+' at '+this.wind.spd+', gusting '+g:'wind '+wDir+' at '+this.wind.spd;
    this.say(f,
-    ['地面風 '+wDir+'° '+this.wind.spd+' 浬，'+rwy+' 跑道，許可起飛。','wind '+wDir+' at '+this.wind.spd+', Runway '+rwy+', cleared for takeoff.'],
+    [wZh+'，'+rwy+' 跑道，許可起飛。',wEn+', Runway '+rwy+', cleared for takeoff.'],
     [rwy+' 跑道許可起飛。','Runway '+rwy+', cleared for takeoff.']);
    if(f.phase==='lined'){
     f.takeoffCleared=false;
@@ -866,9 +914,11 @@ class AirportSession {
    const map={land:['B',B],landA:['A',A],landB:['B',B],landC:['C',C],landD:['D',D]};
    [f.exitName,f.exitX]=map[id];
    f.land=true;
-   const rwy=f.rwy||'06',wDir=String(this.wind.dir).padStart(3,'0'),ePh=twyPhonetic[f.exitName]||f.exitName;
+   const rwy=f.rwy||'06',wDir=String(this.wind.dir).padStart(3,'0'),g=windGustKt(this.wind),ePh=twyPhonetic[f.exitName]||f.exitName;
+   const wZh=g>=this.wind.spd+10?'地面風 '+wDir+'° '+this.wind.spd+' 浬，最大陣風 '+g+' 浬':'地面風 '+wDir+'° '+this.wind.spd+' 浬';
+   const wEn=g>=this.wind.spd+10?'wind '+wDir+' at '+this.wind.spd+', gusting '+g:'wind '+wDir+' at '+this.wind.spd;
    this.say(f,
-    ['地面風 '+wDir+'° '+this.wind.spd+' 浬，'+rwy+' 跑道許可落地，由 '+f.exitName+' 脫離。','wind '+wDir+' at '+this.wind.spd+', Runway '+rwy+', cleared to land, vacate via '+ePh+'.'],
+    [wZh+'，'+rwy+' 跑道許可落地，由 '+f.exitName+' 脫離。',wEn+', Runway '+rwy+', cleared to land, vacate via '+ePh+'.'],
     [rwy+' 跑道許可落地，由 '+f.exitName+' 脫離。','Cleared to land Runway '+rwy+', vacate '+ePh+'.']);
   }else if(id==='missed'){this.say(f,['執行重飛，爬升至 3000 呎。','go around, climb to 3000 feet.'],['重飛，爬升 3000 呎。','Going around, climbing 3000 feet.']);f.pendingGoAround=f.replyAt||this.time;}
   else if(id==='climb3000'){this.say(f,['保持高度 3000 呎，注意交通間隔。','maintain 3000 feet, traffic.'],['保持 3000 呎。','Maintain 3000.']);(f.pendingActs=f.pendingActs||[]).push({at:f.instEnd,fn:()=>{f.maxAltFt=3000;f._altManaged=true;}});}
@@ -1008,10 +1058,10 @@ class AirportSession {
     this.runway=f.id;f._goArounds=0;f.actualTime=this.time;this.addScore(f.priority?200:100,f.id+(f.priority?' 醫療後送優先接地':' 安全接地'));
     {const baseRoll=isProp(f)?18:(f.exitName==='A'||f.exitName==='D'?30:24);
     const rollDur=this.rain?Math.round(baseRoll*1.35):baseRoll;
-    if(f.rwy==='24')this.route(f,'roll',[[[f.exitX+34,rx(f.exitX+34),0],rollDur,null,'rollout']]);
-    else this.route(f,'roll',[[[f.exitX-34,rx(f.exitX-34),0],rollDur,null,'rollout']]);}
+    if(f.rwy==='24')this.route(f,'roll',[[[f.exitX+21,rx(f.exitX+21),0],rollDur,null,'rollout']]);
+    else this.route(f,'roll',[[[f.exitX-21,rx(f.exitX-21),0],rollDur,null,'rollout']]);}
     break;
-   case 'roll':this.route(f,'exit',[[[f.exitX,rx(f.exitX)-34,0],6,[f.exitX,rx(f.exitX),0]],[[f.exitX,linkExitZ(f.exitX),0],Math.max(8,Math.round(2*(rx(f.exitX)-34-linkExitZ(f.exitX))/9)),null,'brake']]);break;
+   case 'roll':this.route(f,'exit',[[[f.exitX,rx(f.exitX)-21,0],5,[f.exitX,rx(f.exitX),0]],[[f.exitX,linkExitZ(f.exitX),0],Math.max(6,Math.round(2*(rx(f.exitX)-21-linkExitZ(f.exitX))/9)),null,'brake']]);break;
    case 'exit':if(this.runway===f.id)this.runway=null;f.land=false;f.phase='vacated';this.note('TWR',f.id,'已由 '+f.exitName+' 脫離跑道。','Runway vacated via '+(twyPhonetic[f.exitName]||f.exitName)+', '+f.id+'.');break;
    case 'parking':
     f.phase='parked';
@@ -1038,6 +1088,7 @@ class AirportSession {
   if(this.paused||this.done)return;
   this.time+=dt;
   this.runMissionEvents();
+  this.tickWindDrift();
   if(this.freeMode)this.tickFreeMode();
   this.pendingRadio.sort((a,b)=>a.at-b.at);
   while(this.pendingRadio.length&&(this.pendingRadio[0].at<=this.time||(this.pendingRadio[0].realAt!==undefined&&this.pendingRadio[0].realAt<=this.realTime))){
@@ -1186,7 +1237,7 @@ class AirportSession {
     const smooth=(a,b,v)=>{const u=Math.max(0,Math.min(1,(v-a)/(b-a)));return u*u*(3-2*u)};
     const prof=approachWindProfile(f);
     if(['arrival','holding','approach','missed','air','departed'].includes(f.phase)){
-     let crab=0,gustBank=0,gustPitch=0,wingLowBank=0,decrabProgress=0;
+     let crab=0,gustBank=0,gustPitch=0,wingLowBank=0,decrabProgress=0,gustSeverity=0;
      const inFinal=f.phase==='approach'&&f.path.length===1;
      if(f.phase==='approach'&&f.position[2]<2000/sceneFeet){
       if(f._gustSeed===undefined){
@@ -1194,29 +1245,48 @@ class AirportSession {
        f._gustSeed=(h/997)*Math.PI*2;
       }
       const rwyHdg=f.rwy==='24'?243.39*Math.PI/180:63.36*Math.PI/180;
-      const crossKt=Math.sin(this.wind.dir*Math.PI/180-rwyHdg)*this.wind.spd;
+      const gust=windGustKt(this.wind);
+      const gustSpread=Math.max(0,gust-this.wind.spd);
+      const st=this.time*0.68+f._gustSeed*1.7;
+      const rawPulse=Math.max(0,Math.sin(st)*Math.sin(st*1.73+0.9));
+      const spikeSign=Math.sin(st*3.1+f._gustSeed)>=0?1:-1;
+      const gustSpike=Math.pow(rawPulse,2.1)*spikeSign;
+      const instWindSpd=this.wind.spd+Math.abs(gustSpike)*gustSpread;
+      const crossKt=Math.sin(this.wind.dir*Math.PI/180-rwyHdg)*instWindSpd;
       const xwAbs=Math.abs(crossKt);
       if(inFinal){
-       const rawCrab=Math.asin(Math.max(-.35,Math.min(.35,crossKt/prof.vFinal)));
-       const fullCrab=Math.max(-prof.maxCrab,Math.min(prof.maxCrab,rawCrab));
+       const rawCrab=Math.asin(Math.max(-.38,Math.min(.38,crossKt/prof.vFinal)));
+       const fullCrab=Math.max(-prof.maxCrab*1.15,Math.min(prof.maxCrab*1.15,rawCrab));
        const crabIn=Math.min(1,p/.08);
-       decrabProgress=smooth(prof.decrabStart,prof.decrabEnd,p);
+       const lateKick=gust>=28?.012:0;
+       decrabProgress=smooth(Math.min(.98,prof.decrabStart+lateKick),prof.decrabEnd,p);
        crab=fullCrab*crabIn*(1-decrabProgress);
        const xwFactor=Math.max(0,Math.min(1,(xwAbs-6)/20));
        const wingLowEnv=Math.sin(Math.PI*smooth(prof.decrabStart-.02,.996,p));
-       wingLowBank=Math.sign(crossKt)*prof.wingLowMax*xwFactor*wingLowEnv;
+       wingLowBank=Math.sign(crossKt)*prof.wingLowMax*1.2*xwFactor*wingLowEnv;
       }
-      const effWind=this.wind.spd+xwAbs*.45+(this.rain>0?this.rain*5:0);
-      const turb=Math.max(0,(effWind-6)/28);
-      const gustRollAmp=Math.min(.11,(.004+turb*.058)*prof.gustScale);
-      const gustPitchAmp=Math.min(.026,(.0015+turb*.015)*prof.gustScale);
+      const effWind=this.wind.spd+gustSpread*.65+xwAbs*.45+(this.rain>0?this.rain*5:0);
+      const turb=Math.max(0,(effWind-6)/26);
+      gustSeverity=Math.max(0,Math.min(1,(effWind-16)/24));
+      const gustRollAmp=Math.min(.14,(.004+turb*.065)*prof.gustScale);
+      const gustPitchAmp=Math.min(.036,(.0015+turb*.018)*prof.gustScale);
       const wt=this.time*prof.gustFreq+f._gustSeed;
       const rollWave=.52*Math.sin(wt*1.15)+.33*Math.sin(wt*2.37+1.4)+.15*Math.sin(wt*4.1+2.9);
       const pitchWave=.60*Math.sin(wt*.92+.7)+.40*Math.sin(wt*2.05+2.1);
       const touchFade=inFinal?(1-smooth(.975,.998,p)):1;
       const altFade=Math.min(1,f.position[2]/.8)*touchFade;
-      gustBank=rollWave*gustRollAmp*altFade;
-      gustPitch=pitchWave*gustPitchAmp*altFade;
+      const spikeRoll=gustSpike*Math.min(.16,(.04+gustSeverity*.12)*prof.gustScale);
+      const spikePitch=-Math.abs(gustSpike)*(.012+gustSeverity*.024)*prof.gustScale;
+      gustBank=(rollWave*gustRollAmp+spikeRoll)*altFade;
+      gustPitch=(pitchWave*gustPitchAmp+spikePitch)*altFade;
+      // Subtle lateral centerline drift and vertical windshear sink/lift on strong-gust final.
+      if(inFinal&&gustSeverity>0.08&&p<0.965){
+       const driftEnv=Math.min(1,p/0.12)*(1-smooth(0.84,0.965,p))*gustSeverity;
+       const latOffset=(Math.sin(wt*0.75+0.4)*1.4+gustSpike*2.4)*prof.gustScale*driftEnv;
+       const zOffset=(Math.sin(wt*0.88+1.9)*0.14-Math.abs(gustSpike)*0.30)*prof.gustScale*driftEnv;
+       f.position[1]+=latOffset;
+       f.position[2]=Math.max(0.15,f.position[2]+zOffset);
+      }
      }
      // Keep crab/decrab rudder yaw decoupled from coordinated turn bank.
      const prevCrab=f._crab||0;
@@ -1225,16 +1295,16 @@ class AirportSession {
      const maxTurn=.20*step;
      const trackTurn=Math.sign(trackDiff)*Math.min(Math.abs(trackDiff),maxTurn,Math.abs(trackDiff)*1.4*step);
      const crabDiff=crab-prevCrab;
-     const crabRate=decrabProgress>0?.55:.24;
-     const crabStep=Math.sign(crabDiff)*Math.min(Math.abs(crabDiff),crabRate*step,Math.abs(crabDiff)*(decrabProgress>0?6.5:2.8)*step);
+     const crabRate=decrabProgress>0?.65:.28;
+     const crabStep=Math.sign(crabDiff)*Math.min(Math.abs(crabDiff),crabRate*step,Math.abs(crabDiff)*(decrabProgress>0?7.0:3.0)*step);
      f._crab=prevCrab+crabStep;
      f.heading=baseHeading+trackTurn+f._crab;
      const rawTurnRate=step>1e-5?trackTurn/step:0;
      f._turnRate=(f._turnRate||0)+(rawTurnRate-(f._turnRate||0))*Math.min(1,2.8*step);
      const bankGain=isProp(f)?3.8:4.8;
      const targetBank=Math.max(-.48,Math.min(.48,Math.atan(f._turnRate*bankGain)+wingLowBank+gustBank));
-     const bankDiff=targetBank-(f.bank||0),maxBankStep=(inFinal?.42:.32)*step;
-     f.bank=(f.bank||0)+Math.sign(bankDiff)*Math.min(Math.abs(bankDiff),maxBankStep,Math.abs(bankDiff)*(inFinal?3.2:2.4)*step);
+     const bankDiff=targetBank-(f.bank||0),maxBankStep=(inFinal?.45+gustSeverity*.35:.32)*step;
+     f.bank=(f.bank||0)+Math.sign(bankDiff)*Math.min(Math.abs(bankDiff),maxBankStep,Math.abs(bankDiff)*(inFinal?3.6+gustSeverity*2.2:2.4)*step);
      f._gustPitch=gustPitch;
     }else{
      const diff=((targetHeading-f.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
@@ -1262,16 +1332,27 @@ class AirportSession {
     else if(f.phase==='air'||f.phase==='missed')targetGear=f.position[2]>3.0?0:1;
     const gearDiff=targetGear-(f.gear??1);
     f.gear=(f.gear??1)+Math.sign(gearDiff)*Math.min(Math.abs(gearDiff),step/({'B737-800':7,'A321-200':9,'ATR 72-600':6,'MD-82':8}[f.model]||8));
-    if(f.phase==='approach'&&f.path.length===1&&f.position[2]<=250/sceneFeet){
+    if(f.phase==='approach'&&f.path.length===1&&f.position[2]<=260/sceneFeet){
      if(!f.land&&f.position[2]<=200/sceneFeet){this.goAround(f);break}
      if(f.land&&!f._wxGoAroundChecked){
       f._wxGoAroundChecked=true;
       const xwProb=crosswindGoAroundChance(f,this.wind,this.rain);
-      if(xwProb>0&&Math.random()<xwProb){this.goAround(f,'crosswind');break}
-      if(this.weather==='fog'){
+      if(xwProb>0&&Math.random()<xwProb){
+       const strongGust=windGustKt(this.wind)>=28||this.wind.spd>=22;
+       if(strongGust&&Math.random()<0.55){
+        f._pendingWxGoAround={reason:'crosswind',altFt:65+Math.random()*65};
+       }else{
+        this.goAround(f,'crosswind');break;
+       }
+      }else if(this.weather==='fog'){
        const fogProb=f._wxGoArounds?0.14:0.28;
        if(Math.random()<fogProb){this.goAround(f,'fog');break}
       }
+     }
+     if(f._pendingWxGoAround&&f.position[2]*sceneFeet<=f._pendingWxGoAround.altFt){
+      const reason=f._pendingWxGoAround.reason;
+      f._pendingWxGoAround=null;
+      this.goAround(f,reason);break;
      }
     }
     if(leg.elapsed>=leg.duration){f.origin=[...leg.to];f.path.shift();if(!f.path.length)this.arrived(f)}
@@ -1400,8 +1481,9 @@ class AirportSession {
   else if(!isDusk&&!isNight&&this.weather==='night'){this.weather='morning';this.atisKey='';this.updateAtis();}
   if(this.time>=this._nextFreeWeatherAt){
    this._nextFreeWeatherAt=this.time+240+Math.random()*180;
-   const prevWx=this.weather,prevDir=this.wind.dir,prevSpd=this.wind.spd,prevRain=this.rain;
-   let nextWx=this.weather,nextDir=this.wind.dir,nextSpd=this.wind.spd,nextRain=this.rain,noteZh='';
+   const bw=this.baseWind||this.wind;
+   const prevWx=this.weather,prevDir=bw.dir,prevSpd=bw.spd,prevRain=this.rain;
+   let nextWx=this.weather,nextDir=bw.dir,nextSpd=bw.spd,nextRain=this.rain,noteZh='';
    const r=Math.random();
    if(!this.runwayClosedUntil&&!this.runway&&r<0.12&&!this.planes.some(p=>p.phase==='approach'&&this.eta(p)<30)){
     this.runwayClosedUntil=this.time+75;
@@ -1428,7 +1510,7 @@ class AirportSession {
     }
    }
    if(nextWx!==prevWx||nextRain!==prevRain||Math.abs(nextDir-prevDir)>=12||Math.abs(nextSpd-prevSpd)>=3){
-    this.weather=nextWx;this.rain=nextRain;this.wind={dir:nextDir,spd:nextSpd};
+    this.weather=nextWx;this.rain=nextRain;this.setBaseWind(nextDir,nextSpd,nextSpd>=22?Math.round(nextSpd*1.48):0);
     this.atisKey='';this.updateAtis();
     const wDir=String(nextDir).padStart(3,'0');
     const msg=noteZh||(nextSpd>=18?'氣象通報：地面陣風增強至 '+wDir+'° '+nextSpd+' 浬。':'氣象通報：地面風更新為 '+wDir+'° '+nextSpd+' 浬。');

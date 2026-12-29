@@ -9,6 +9,7 @@ window.ATC_MISSION = {
     "preset": "crosswind",
     "dir": 10,
     "spd": 18,
+    "gust": 28,
     "rain": 0.38
   },
   "flights": [
@@ -230,13 +231,14 @@ window.ATC_MISSION = {
       "preset": "crosswind",
       "dir": 345,
       "spd": 24,
+      "gust": 36,
       "rain": 1
     },
     {
       "trigger": "time",
       "at": 1920,
       "action": "message",
-      "message": "【颱風警報】颱風外圍雨帶移入，轉為大雨且地面風達 345° 24 浬！濕滑跑道側風重飛風險大增，進場班機若連續兩次重飛將被迫折返本島，請儘速協助場內班機返台撤離。"
+      "message": "【颱風警報】颱風外圍雨帶移入，轉為大雨且地面風達 345° 24 浬、陣風 36 浬！濕滑跑道側風重飛風險大增，進場班機若連續兩次重飛將被迫折返本島，請儘速協助場內班機返台撤離。"
     },
     {
       "trigger": "time",
@@ -245,13 +247,14 @@ window.ATC_MISSION = {
       "preset": "crosswind",
       "dir": 335,
       "spd": 28,
+      "gust": 44,
       "rain": 1
     },
     {
       "trigger": "time",
       "at": 3360,
       "action": "message",
-      "message": "【關場預告】陣風增強至 335° 28 浬，金門機場即將關場！來機若連續兩次重飛將被迫折返本島，請優先清空場內所有撤離航班。"
+      "message": "【關場預告】陣風增強至 335° 28 浬、陣風 44 浬，金門機場即將關場！來機若連續兩次重飛將被迫折返本島，請優先清空場內所有撤離航班。"
     },
     {
       "trigger": "time",

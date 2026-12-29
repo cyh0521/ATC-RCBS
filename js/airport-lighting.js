@@ -60,7 +60,8 @@ function createAirportRenderer(surface) {
  const illuminatedSigns=[];
  const signStart=scene.children.length;
  if(surface.id==='lit-scene'){
-  const panel=new THREE.PlaneGeometry(3.6*siteScale,.22);
+  const signUnit=.16;
+  const panel=new THREE.PlaneGeometry(3.6*signUnit,.22);
   for(const [letter,x,runway] of runwaySigns)for(const inbound of [true,false]){
    const canvas=document.createElement('canvas');
    canvas.width=512;canvas.height=256;
@@ -82,12 +83,13 @@ function createAirportRenderer(surface) {
    map.encoding=THREE.sRGBEncoding;
    const face=new THREE.Mesh(panel,new THREE.MeshBasicMaterial({map,toneMapped:false}));
    face.rotation.y=inbound?Math.PI:0;
-   face.position.set(siteX(x+26.5),.17,siteZ(linkHoldZ(x)-(inbound?4.02:3.28)));
+   face.position.set(siteX(x+16.65),.17,siteZ(linkHoldZ(x)-(inbound?2.52:2.04)));
    scene.add(face);illuminatedSigns.push(face.material);
   }
  }
 
  if(surface.id==='lit-scene')for(const sign of taxiGuidance){
+  const signUnit=.16;
   const width=sign.cells.length===2?3.8:7.6;
   const image=document.createElement('canvas');image.width=Math.round(width*120);image.height=180;
   const c=image.getContext('2d');
@@ -113,9 +115,9 @@ function createAirportRenderer(surface) {
    cursor+=w;
   }
   const map=new THREE.CanvasTexture(image);map.encoding=THREE.sRGBEncoding;
-  const board=new THREE.Mesh(new THREE.BoxGeometry(width*siteScale,.22,.07),new THREE.MeshStandardMaterial({color:0x313831,roughness:.9}));
+  const board=new THREE.Mesh(new THREE.BoxGeometry(width*signUnit,.22,.07),new THREE.MeshStandardMaterial({color:0x313831,roughness:.9}));
   board.position.set(siteX(sign.x),.16,siteZ(sign.z));scene.add(board);
-  const front=new THREE.Mesh(new THREE.PlaneGeometry(width*siteScale,.20),new THREE.MeshBasicMaterial({map,toneMapped:false}));
+  const front=new THREE.Mesh(new THREE.PlaneGeometry(width*signUnit,.20),new THREE.MeshBasicMaterial({map,toneMapped:false}));
   illuminatedSigns.push(front.material);
   front.position.copy(board.position);front.position.z+=.037;scene.add(front);
   for(const dx of [-.18,.18]){
@@ -130,7 +132,7 @@ function createAirportRenderer(surface) {
   for(const dir of [1,-1])for(let n=1;n<=9;n++){
    if(dir>0&&n===8)continue;
    const x=dir>0?1639-n*304.8*unit:29+n*304.8*unit;
-   const z=544.3-x*.0062-dir*35;
+   const z=544.3-x*.0062-dir*20;
    const cv=document.createElement('canvas');cv.width=cv.height=256;
    const g=cv.getContext('2d');g.fillStyle='#101311';g.fillRect(0,0,256,256);
    g.fillStyle='#eeeeda';g.textAlign='center';g.textBaseline='middle';
@@ -149,17 +151,17 @@ function createAirportRenderer(surface) {
  const structures=new Set();
  const westApron=surface.id==='lit-scene'&&typeof westApronBuildings==='function'&&westApronBuildings(THREE);
  if(westApron){
-  westApron.scale.setScalar(siteScale);
-  westApron.position.set(siteX(855),.055,siteZ(278));
+  westApron.scale.setScalar(.16);
+  westApron.position.set(siteX(1120),.055,siteZ(376));
   westApron.rotation.y=Math.atan2(5,106);
   scene.add(westApron);
  }
  const tarRadar=surface.id==='lit-scene'&&typeof kinmenTarRadar==='function'&&kinmenTarRadar(THREE);
  if(tarRadar){
-  const tarScale=siteScale*(typeof KINMEN_TERMINAL_LAYOUT!=='undefined'?KINMEN_TERMINAL_LAYOUT.metresToMap:34/40);
-  const tarBase=typeof terrainHeight==='function'?Math.max(.055,terrainHeight(836,238)):.055;
+  const tarScale=siteScale*(typeof KINMEN_TERMINAL_LAYOUT!=='undefined'?KINMEN_TERMINAL_LAYOUT.metresToMap:RCBS_METRES_TO_MAP);
+  const tarBase=typeof terrainHeight==='function'?Math.max(.055,terrainHeight(815,360)):.055;
   tarRadar.scale.setScalar(tarScale);
-  tarRadar.position.set(siteX(836),tarBase,siteZ(238));
+  tarRadar.position.set(siteX(815),tarBase,siteZ(360));
   tarRadar.rotation.y=Math.atan2(5,106);
   tarRadar.updateMatrixWorld(true);
   scene.add(tarRadar);
@@ -176,7 +178,7 @@ function createAirportRenderer(surface) {
     diagnostics?.record('terminal');
     const model=kinmenExterior(THREE,{gameMode:true});
     model.scale.setScalar(siteScale*metresToMap);
-    model.position.set(siteX(1425),.055,siteZ(facade));
+    model.position.set(siteX(RCBS_LAYOUT.terminalX),.055,siteZ(facade));
     model.name='RCBS terminal preview';
     scene.add(model);
     terminal=model;
@@ -378,7 +380,7 @@ function createAirportRenderer(surface) {
   shader.fragmentShader = shader.fragmentShader.replace(
    '#include <map_fragment>',
    `
-   float px=vWorldPos.x/.16+836.,pz=vWorldPos.z/.16+470.5;
+   float px=vWorldPos.x/${siteScale.toFixed(6)}+836.,pz=vWorldPos.z/${siteScale.toFixed(6)}+470.5;
    float a=(px-963.)/993.,r=(pz-538.3)/993.;
    float e=a*.89384+r*.44838,n=a*.44838-r*.89384;
    vec2 outUv=vec2((e+18.0)/32.0,(12.5-n)/19.0);
@@ -534,11 +536,11 @@ function createAirportRenderer(surface) {
    '#include <map_fragment>',
    `#include <map_fragment>
    // Coordinates follow the painted centreline in the airport reference frame.
-   float u=vRPos.x/.16+836.;
-   float d=vRPos.z/.16+470.5-(544.3-.0062*u);
-   float rubber=deposits(vRPos.xz/.16+vec2(836.,470.5));
+   float u=vRPos.x/${siteScale.toFixed(6)}+836.;
+   float d=vRPos.z/${siteScale.toFixed(6)}+470.5-(544.3-.0062*u);
+   float rubber=deposits(vRPos.xz/${siteScale.toFixed(6)}+vec2(836.,470.5));
    float age=kNoise(vRPos.xz*.32)*.37+kNoise(vRPos.xz*2.3)*.19;
-   float edge=smoothstep(18.,26.,abs(d));
+   float edge=smoothstep(9.,13.,abs(d));
    float base=1.28+age+.06*groundGrain(vRPos.xz*24.)-.44*edge;
    diffuseColor.rgb*=vec3(1.12,1.04,.97)*base*(1.-rubber*.93);
    `
@@ -724,7 +726,7 @@ function createAirportRenderer(surface) {
  }
  const turfTextures=makeTurfTextures();
  const meadow=fieldMaterial('rcbs-meadow-4',`
-  vec2 p=vGPos.xz/.16+vec2(836.,470.5);
+  vec2 p=vGPos.xz/${siteScale.toFixed(6)}+vec2(836.,470.5);
   vec2 q=mat2(.83,.56,-.56,.83)*p;
   float broad=kNoise(q*.031+2.8*kNoise(p*.019));
   vec2 tuft=mat2(.57,.82,-.82,.57)*p;
@@ -757,15 +759,15 @@ function createAirportRenderer(surface) {
   float dune=smoothstep(646.,676.,p.y+(broad-.5)*24.+(fleck-.5)*10.);
   float beachMask=dune;
   // Shallow grass-lined drains. Break at each paved crossing.
-  float crossDist=min(min(abs(p.x-780.),abs(p.x-1027.)),min(abs(p.x-1278.),abs(p.x-1623.)));
+  float crossDist=min(min(abs(p.x-780.),abs(p.x-1027.)),min(abs(p.x-1409.),abs(p.x-1628.)));
   float along=p.y+.0062*p.x;
-  float northDrain=(1.-smoothstep(.2,2.8,abs(along-459.)))*smoothstep(32.,43.,crossDist)*smoothstep(180.,200.,p.x);
-  float southDrain=(1.-smoothstep(.3,3.,abs(along-622.)))*smoothstep(62.,90.,p.x);
+  float northDrain=(1.-smoothstep(.2,2.2,abs(along-492.)))*smoothstep(20.,28.,crossDist)*smoothstep(180.,200.,p.x);
+  float southDrain=(1.-smoothstep(.3,2.5,abs(along-600.)))*smoothstep(62.,90.,p.x);
   float moisture=max(northDrain,southDrain)*(1.-smoothstep(1560.,1580.,p.x));
   sod*=1.-moisture*(.04+.14*fleck);
   // Subtle irregular grass growth undulation instead of regular mowing stripes.
   float undul=(kNoise(q*.14+broad*2.1)-.5)*.045;
-  float maintained=(1.-smoothstep(49.,93.,abs(along-544.3)))*(1.-bare);
+  float maintained=(1.-smoothstep(24.,55.,abs(along-544.3)))*(1.-bare);
   sod*=1.+undul*maintained*patchFade+.53*(fleck-.5)+.18*(blades.x-blades.y);
   sod=mix(sod,vec3(.057,.105,.042),moisture*.44);
   float pv=pavingCoverage(p);
@@ -817,13 +819,13 @@ function createAirportRenderer(surface) {
   diffuseColor.rgb=mix(vec3(.083,.093,.098),diffuseColor.rgb,.28+.59*smoothstep(.22,.69,pigment));
  `);
  const stripe=fieldMaterial('rcbs-stripe-1',`
-  vec2 p=vGPos.xz/.16+vec2(836.,470.5);
+  vec2 p=vGPos.xz/${siteScale.toFixed(6)}+vec2(836.,470.5);
   diffuseColor.rgb*=1.-.84*deposits(p)-.11*kNoise(p*2.);
  `,rubberGLSL);
  const pavement=fieldMaterial('rcbs-pavement-2',`
-  vec2 p=vGPos.xz/.16+vec2(836.,470.5);
+  vec2 p=vGPos.xz/${siteScale.toFixed(6)}+vec2(836.,470.5);
   // Fade subpixel joints and vary the weathering continuously across slabs.
-  vec2 cell=(p-vec2(1291.,284.))/vec2(12.,9.);
+  vec2 cell=(p-vec2(1422.,372.))/vec2(7.5,5.7);
   vec2 footprint=max(fwidth(cell),vec2(.001));
   vec2 seam=abs(fract(cell+.5)-.5)/footprint;
   float detail=1.-smoothstep(.009,.033,max(footprint.x,footprint.y));
@@ -832,13 +834,13 @@ function createAirportRenderer(surface) {
   vec2 q=mat2(.8,.6,-.6,.8)*p;
   float repair=smoothstep(.82,.95,kNoise(floor(cell)*.39));
   float dirt=.15*(kNoise(q*.034)-.5)+.086*(kNoise(q*.115)-.5)+.06*(kNoise(p*.46)-.5);
-  float lane=abs(p.y-(395.3-p.x*.0058));
-  float scuff=exp(-.24*pow(abs(lane-2.2),2.))*smoothstep(742.,795.,p.x)*(1.-smoothstep(1580.,1620.,p.x));
-  float stand=clamp(floor((p.x-1340.)/34.+.5),0.,5.);
-  float dx=abs(p.x-1340.-34.*stand);
-  float dz=p.y-max(307.6,318.-stand*2.6)+2.*(kNoise(p*.15)-.5);
-  float wheel=exp(-.62*pow(abs(dx-2.3),2.))*smoothstep(-3.,3.,dz)*(1.-smoothstep(5.,37.,dz));
-  float stain=exp(-.04*dx*dx-.016*dz*dz);
+  float lane=abs(p.y-(450.2-p.x*.0058));
+  float scuff=exp(-.24*pow(abs(lane-1.4),2.))*smoothstep(762.,795.,p.x)*(1.-smoothstep(1590.,1628.,p.x));
+  float stand=clamp(floor((p.x-1452.38)/21.447+.5),0.,5.);
+  float dx=abs(p.x-1452.38-21.447*stand);
+  float dz=p.y-max(391.9,398.5-stand*1.64)+1.3*(kNoise(p*.15)-.5);
+  float wheel=exp(-.62*pow(abs(dx-1.45),2.))*smoothstep(-2.,2.,dz)*(1.-smoothstep(3.,24.,dz));
+  float stain=exp(-.08*dx*dx-.032*dz*dz);
   float grain=kNoise(vec2(p.x*3.8,p.y*.18));
   diffuseColor.rgb*=.973+.045*tone+dirt-.096*joint-.08*repair-.12*scuff-wheel*(.09+.26*grain)-.15*stain;
   diffuseColor.rgb*=mix(vec3(1.),vec3(.97,.99,1.02),repair);
@@ -848,7 +850,7 @@ function createAirportRenderer(surface) {
  `,vergeGLSL);
  // Opaque, world-anchored wear keeps the paint at the original depth.
  const apronInk=fieldMaterial('rcbs-apron-ink-1',`
-  vec2 p=vGPos.xz/.16+vec2(836.,470.5);
+  vec2 p=vGPos.xz/${siteScale.toFixed(6)}+vec2(836.,470.5);
   float fade=kNoise(p*.31);
   float chip=kNoise(p*3.9)*.62+kNoise(p*11.)*.38;
   float abrasion=smoothstep(.54,.79,.7*chip+.3*fade);
@@ -942,12 +944,12 @@ function createAirportRenderer(surface) {
  const lamps=surface.id==="lit-scene"?fieldLights.slice():[];
  if(lamps.length){
   const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
-  let tarObs=[841,242,4.05];
+  let tarObs=[820,362,4.05];
   if(tarRadar?.userData.mastTop){
    const mw=new THREE.Vector3(...tarRadar.userData.mastTop).applyMatrix4(tarRadar.matrixWorld);
    tarObs=[mw.x/siteScale+836,mw.z/siteScale+470.5,mw.y];
   }
-  for(const [lx,lz,y] of [[1425+x*k,facade+z*k,.055+(h+3.3)*k*siteScale],tarObs])
+  for(const [lx,lz,y] of [[RCBS_LAYOUT.terminalX+x*k,facade+z*k,.055+(h+3.3)*k*siteScale],tarObs])
    lamps.push({kind:'obstacle',x:lx,z:lz,y,a:0xff3024,b:0xff3024,seq:-1});
  }
  // Dim settlement lights sit on existing village frontages, never over water.
@@ -990,17 +992,17 @@ function createAirportRenderer(surface) {
   const pl=new THREE.SpotLight(0xfff6ec,0,24,Math.PI*.18,1,1.8);
   const target=new THREE.Object3D();
   // Aim boundary masts into pavement, away from the grass outside each apron.
-  const inward=x===851?28:x===994?-28:x===1071?40:x===1224?-30:x===1287?32:-32;
-  target.position.set(siteX(x+inward),.09,siteZ(z+28));
+  const inward=x===1066?18:x===1236?-18:x===1268?22:x===1386?-18:x===1420?20:-20;
+  target.position.set(siteX(x+inward),.09,siteZ(z+18));
   scene.add(target);pl.target=target;
   pl.position.set(siteX(x),4.9,siteZ(z));
   scene.add(pl);
   return pl;
  });
  // Overlapping spill from the terminal facade across the occupied stands.
- if(lamps.length)for(const x of [1340,1425,1510]){
+ if(lamps.length)for(const x of [1452,1506,1560]){
   const fill=new THREE.PointLight(0xdceafa,0,17,1.55);
-  fill.position.set(siteX(x),4.8,siteZ(311-(x-1340)*.046));
+  fill.position.set(siteX(x),4.8,siteZ(394-(x-1452)*.046));
   scene.add(fill);apronLights.push(fill);
  }
  // Fixed pool of 4 tail-logo spotlights (nearest 2 aircraft x 2 sides) so aircraft spawns/departures never change NUM_SPOT_LIGHTS and trigger shader recompilation.
@@ -2301,8 +2303,9 @@ function createAirportRenderer(surface) {
   threeCam.projectionMatrixInverse.copy(projM).invert();
 
   // Stabilized directional shadow frustum (quantized reach + texel snapping).
-  let reach = 256, sx = 0, sz = 0;
-  if (cam.tracking && (cam.viewMode === 1 || (cam.viewMode === 6 && (cam.directorShot === 'v1' || cam.directorShot === 'belly-fwd' || cam.directorShot === 'belly-aft'))) && (Math.abs(cam.x)>160 || Math.abs(cam.z)>100 || camY>40)) {
+  const kScale=siteScale/.16;
+  let reach = Math.round(256*kScale), sx = 0, sz = 0;
+  if (cam.tracking && (cam.viewMode === 1 || (cam.viewMode === 6 && (cam.directorShot === 'v1' || cam.directorShot === 'belly-fwd' || cam.directorShot === 'belly-aft'))) && (Math.abs(cam.x)>160*kScale || Math.abs(cam.z)>100*kScale || camY>40)) {
    const rawReach = Math.max(96, w / scale, h / (scale * Math.sin(Math.max(0.2, cam.pitch))));
    reach = Math.min(512, Math.pow(2, Math.ceil(Math.log2(rawReach))));
    const texel = (2 * reach) / shadowSize;
@@ -2310,7 +2313,7 @@ function createAirportRenderer(surface) {
    sz = Math.round((cam.z + camY * 0.58) / texel) * texel;
   }
   // Keep the solar projection fixed while following ground traffic.
-  if(reach===256 && sx===0 && sz===0)reach=176;
+  if(reach===Math.round(256*kScale) && sx===0 && sz===0)reach=Math.round(176*kScale);
   sunLight.target.position.set(sx, 0, sz);
   // sunLight.position is updated below from physical Kinmen solar position.
   sunLight.target.updateMatrixWorld();

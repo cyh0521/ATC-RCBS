@@ -79,7 +79,7 @@ globalThis.RCBSUltra = (() => {
      `;
      shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       vec2 ultraP=${pos}.xz/.16;
+       vec2 ultraP=${pos}.xz/${siteScale.toFixed(6)};
        float patchTone=.68*kNoise(ultraP*.046)+.32*kNoise(ultraP*.32);
        float ultraFade=1.-smoothstep(.025,.18,length(fwidth(ultraP)));
        float aggregate=(kNoise(ultraP*5.6)-.5)*ultraFade;

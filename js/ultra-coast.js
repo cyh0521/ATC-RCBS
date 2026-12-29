@@ -83,7 +83,7 @@ globalThis.RCBSCoast=(()=>{
  const airportElevationFeet=56;
  const summit={east:3.075,north:2.175,metres:253};
  function height(metres){
-   const coastalHeight=metres*(993*.16/1852)-1.29;
+   const coastalHeight=metres*(993*siteScale/1852)-1.29;
    const flightHeight=(metres*3.281-airportElevationFeet)/sceneFeet;
    // Preserve the engineered coastal grade while transitioning inland.
    const inland=blend((metres-17)/45);
@@ -108,7 +108,7 @@ globalThis.RCBSCoast=(()=>{
  uniform float coastHaze, coastTime, coastWind;
  `;
  const relief=`
-   vec2 px=vWorldPos.xz/.16+vec2(836.,470.5);
+   vec2 px=vWorldPos.xz/${siteScale.toFixed(6)}+vec2(836.,470.5);
    vec2 axis=(px-vec2(963.,538.3))/993.;
    vec2 nm=mat2(.89384,.44838,.44838,-.89384)*axis;
    vec2 uvOut=(vec2(nm.x,-nm.y)+vec2(18.0,12.5))/vec2(32.0,19.0);
@@ -180,9 +180,9 @@ globalThis.RCBSCoast=(()=>{
    const waves=`
      float seaTick=coastTime*coastWind;
      ${calmSea}
-     float x=seaUV.x/.16+836.;
+     float x=seaUV.x/${siteScale.toFixed(6)}+836.;
      ${shoreGLSL}
-     float shore=seaUV.y/.16+470.5-line;
+     float shore=seaUV.y/${siteScale.toFixed(6)}+470.5-line;
      float south=smoothstep(-420.,0.,x)*(1.-smoothstep(1700.,2300.,x))*smoothstep(-8.,0.,shore);
      float shelf=south*(1.-smoothstep(0.,235.,shore+42.*(seaTint-.5)));
      vec3 shoal=mix(vec3(.080,.164,.154),vec3(.129,.184,.155),shelf*shelf);
@@ -257,7 +257,7 @@ globalThis.RCBSCoast=(()=>{
            gl_FragColor.rgb=mix(gl_FragColor.rgb,sky,min(.84,fres*.62));
            
            gl_FragColor.rgb+=sunPath*coastLight*(.31+.69*fres);
-           ${waterline("seaUV/.16+vec2(836.,470.5)","shore")}
+           ${waterline(`seaUV/${siteScale.toFixed(6)}+vec2(836.,470.5)`,"shore")}
            #include <fog_fragment>
          `);
      };

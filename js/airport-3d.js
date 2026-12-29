@@ -69,11 +69,11 @@ function recoverRenderError(error){
 }
 function previewTowerEye(){
  const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
- return {x:siteX(1425+(x+5.5)*k),y:.055+(h+1)*k*siteScale,z:siteZ(facade+(z+5.5)*k)};
+ return {x:siteX(RCBS_LAYOUT.terminalX+(x+5.5)*k),y:.055+(h+1)*k*siteScale,z:siteZ(facade+(z+5.5)*k)};
 }
 
-const runway06View={viewMode:3,tracking:false,yaw:-1.68,pitch:.085,zoom:3.55,x:-86,y:0,z:12,plan:false,perspective:true};
-const runway24View={viewMode:4,tracking:false,yaw:1.46,pitch:.085,zoom:3.55,x:85,y:0,z:10,plan:false,perspective:true};
+const runway06View={viewMode:3,tracking:false,yaw:-1.68,pitch:.085,zoom:3.55,x:siteX(300),y:0,z:siteZ(545),plan:false,perspective:true};
+const runway24View={viewMode:4,tracking:false,yaw:1.46,pitch:.085,zoom:3.55,x:siteX(1580),y:0,z:siteZ(534),plan:false,perspective:true};
 const runwayTrackPhases=new Set(['approach','roll','missed','takeoff','air']);
 function isRunwayTracking(subject){
  return !!subject&&runwayTrackPhases.has(subject.phase)&&planeInScene(subject);
@@ -425,14 +425,14 @@ function render(){
  scale=(camera.plan ? (portraitSceneLayout.matches?Math.min(h*.90/(siteX(1710)-siteX(D-70)),w*.90/90):w*.96/(runwayEast-runwayWest)) : Math.min(w/285,h/137))*camera.zoom;
  // Fit the viewport itself inside the modeled region, including tall or ultrawide displays.
  if(camera.plan){
-  scale=Math.max(scale,w/845,h/750);
+  scale=Math.max(scale,w/1370,h/1215);
   const halfX=(portraitSceneLayout.matches?h:w)/(2*scale);
   camera.x=clamp(camera.x,siteX(-2350)+halfX,siteX(4020)-halfX);
   const extentZ=portraitSceneLayout.matches?w:h;
   camera.z=clamp(camera.z,siteZ(-2250)+.52*extentZ/scale,siteZ(3200)-.48*extentZ/scale);
  }else{
-  if(!camera.perspective)scale=Math.max(scale,Math.hypot(w,h/Math.sin(camera.pitch))/540);
-  if(!camera.tracking&&!camAnim){camera.x=clamp(camera.x,-145,145);camera.z=clamp(camera.z,-76,75)}
+  if(!camera.perspective)scale=Math.max(scale,Math.hypot(w,h/Math.sin(camera.pitch))/875);
+  if(!camera.tracking&&!camAnim){camera.x=clamp(camera.x,-235,235);camera.z=clamp(camera.z,-125,125)}
  }
  const cy=Math.cos(camera.yaw),sy=Math.sin(camera.yaw),cp=Math.cos(camera.pitch),sp=Math.sin(camera.pitch);
  function project([x,y,z]){x-=camera.x;y-=camera.y||0;z-=camera.z;const depth=z*cy+x*sy;const forward=depth*cp+y*sp;
@@ -566,7 +566,7 @@ function render(){
   if(!drawLitScene&&Math.sin(game.time*4)>.2){
    if(true){
     const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
-    ptHalo(1425+x*k,.055+(h+3.3)*k*siteScale,facade+z*k,2.4,'255,70,60',.58);
+    ptHalo(RCBS_LAYOUT.terminalX+x*k,.055+(h+3.3)*k*siteScale,facade+z*k,2.4,'255,70,60',.58);
    }else ptHalo(1302.5,6.8,268,4.2,'255,70,60',.9);
   }
  }
@@ -776,7 +776,7 @@ function render(){
  }
  if(camera.plan){
   ctx.font='bold 12px Consolas,monospace';ctx.textAlign='center';
-  for(const [name,u,v] of [['D',D,460],['C',1027,460],['B',B,460],['A',1623,460],['N',1000,387]]){
+  for(const [name,u,v] of [['D',D,492],['C',C,492],['B',B,492],['A',A,492],['N',920,444]]){
    const [x,y]=project([siteX(u),.2,siteZ(v)]);
    ctx.fillStyle='#293631';ctx.fillRect(x-8,y-8,16,16);ctx.fillStyle='#f3d48a';ctx.fillText(name,x,y+4);
   }

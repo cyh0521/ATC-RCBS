@@ -28,7 +28,7 @@
    else if(r<0.40){preset='crosswind';dir=330+Math.floor(Math.random()*25);spd=19+Math.floor(Math.random()*7);}
    else{preset='morning';dir=Math.random()<0.7?40+Math.floor(Math.random()*35):220+Math.floor(Math.random()*35);spd=8+Math.floor(Math.random()*9);}
   }
-  const stands=[[1510,307.6,0],[1476,307.6,0],[1442,310.2,0],[1408,312.8,0],[1374,315.4,0],[1340,318,0]];
+  const k=993/1852,stands=Array.from({length:6},(_,i)=>[1506+(2.5-i)*40*k,i<2?391.9:398.5-(5-i)*1.64,0]);
   const jetFleet=[
    {model:'B737-800',livery:'mandarin',airline:'華信航空',prefix:'AE',variant:'standard'},
    {model:'B737-800',livery:'mandarin-ci',airline:'華信航空',prefix:'AE',variant:'standard'},

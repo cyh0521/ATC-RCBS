@@ -2,8 +2,8 @@
 // Pavement coordinates follow the 1672 x 941 airfield survey.
 globalThis.RCBSTerminal=(()=>{
  const apron=`
-   vec2 panelUV=(wearP-vec2(1291.,284.))/vec2(12.,9.);
-   vec2 jointDist=abs(fract(panelUV+.5)-.5)*vec2(12.,9.);
+   vec2 panelUV=(wearP-vec2(1422.,372.))/vec2(7.5,5.7);
+   vec2 jointDist=abs(fract(panelUV+.5)-.5)*vec2(7.5,5.7);
    vec2 pixelSize=max(fwidth(wearP),vec2(.001));
    vec2 joints=1.-smoothstep(vec2(.008),.026+pixelSize,jointDist);
    float seal=max(joints.x*min(1.,.075/pixelSize.x),joints.y*min(1.,.075/pixelSize.y));
@@ -11,22 +11,22 @@ globalThis.RCBSTerminal=(()=>{
    float mottling=kNoise(wearP*.67);
    float flakes=smoothstep(.52,.8,mottling)*lip;
    float slabTone=kHash(floor(panelUV))-.5;
-   float standNo=clamp(floor((wearP.x-1340.)/34.+.5),0.,5.);
-   vec2 bay=wearP-vec2(1340.+34.*standNo,max(307.6,318.-2.6*standNo));
-   float parkedArea=smoothstep(-5.,0.,bay.y)*(1.-smoothstep(15.,33.,bay.y));
-   float axle=abs(bay.x+.12*sin(bay.y*.46));
-   float wheelPath=abs(axle-2.48);
+   float standNo=clamp(floor((wearP.x-1452.38)/21.447+.5),0.,5.);
+   vec2 bay=wearP-vec2(1452.38+21.447*standNo,max(391.9,398.5-1.64*standNo));
+   float parkedArea=smoothstep(-3.,0.,bay.y)*(1.-smoothstep(9.,21.,bay.y));
+   float axle=abs(bay.x+.08*sin(bay.y*.46));
+   float wheelPath=abs(axle-1.56);
    float tracks=exp(-10.*wheelPath*wheelPath)*parkedArea;
-   float engines=length(vec2(abs(bay.x)-4.45,bay.y-8.3)*vec2(.77,.5));
+   float engines=length(vec2(abs(bay.x)-2.8,bay.y-5.2)*vec2(.77,.5));
    float leaks=exp(-engines*engines*.66)+.8*exp(-.41*dot(bay,bay));
-   vec2 service=bay-vec2(5.1,9.3);
+   vec2 service=bay-vec2(3.2,5.8);
    float fineOil=kNoise(wearP*3.7);
    float spots=smoothstep(.72,.86,fineOil)*exp(-.081*dot(service,service));
    float stains=.4*spots+leaks*(.32+.68*smoothstep(.28,.73,mottling+.23*aggregate));
-   float turn=abs(length(vec2(axle-13.,bay.y-26.))-10.5);
-   float scrub=(1.-smoothstep(.05,.72,turn))*smoothstep(25.,29.,bay.y)*(1.-smoothstep(10.,14.,axle));
-   float taxi=abs(wearP.y-(395.3-.0058*wearP.x));
-   float laneTrack=exp(-1.32*pow(abs(taxi-2.45),2.));
+   float turn=abs(length(vec2(axle-8.2,bay.y-16.4))-6.6);
+   float scrub=(1.-smoothstep(.05,.72,turn))*smoothstep(15.,19.,bay.y)*(1.-smoothstep(6.,9.,axle));
+   float taxi=abs(wearP.y-(450.2-.0058*wearP.x));
+   float laneTrack=exp(-1.32*pow(abs(taxi-1.54),2.));
    float rubberFilm=(tracks+.48*scrub+.64*laneTrack)*(.54+.46*mottling);
    float cornerD=abs(jointDist.x+jointDist.y-.98-.29*(mottling-.5)-.09*(fineOil-.5));
    float fracture=(1.-smoothstep(.008,.026+length(pixelSize),cornerD))*min(1.,.055/length(pixelSize));
@@ -37,8 +37,8 @@ globalThis.RCBSTerminal=(()=>{
  `;
  const runway=`
    float centre=wearP.y-(544.3-.0062*wearP.x);
-   float crossing=1.-smoothstep(11.,20.,abs(centre));
-   float strip=abs(fract((centre+.09*sin(wearP.x*.05))/4.6+.5)-.5);
+   float crossing=1.-smoothstep(7.,12.,abs(centre));
+   float strip=abs(fract((centre+.06*sin(wearP.x*.05))/2.9+.5)-.5);
    float binder=(1.-smoothstep(.008,.034,strip))*groundDetail(wearP*.64);
    float tireFilm=0.;
    for(int i=0;i<12;i++){
@@ -47,8 +47,8 @@ globalThis.RCBSTerminal=(()=>{
      float start=108.+kHash(vec2(seed,3.))*296.;
      float span=fromEnd-start;
      float touch=smoothstep(0.,2.5,span)*(1.-smoothstep(9.,68.+seed*4.,span));
-     float offset=(kHash(vec2(seed,9.))-.5)*7.;
-     float wheelD=abs(abs(centre-offset-.004*span)-2.48);
+     float offset=(kHash(vec2(seed,9.))-.5)*4.4;
+     float wheelD=abs(abs(centre-offset-.004*span)-1.56);
      float widthPx=max(.18,fwidth(centre));
      tireFilm+=touch*(1.-smoothstep(.04,.15+widthPx,wheelD))*min(1.,.32/widthPx);
    }

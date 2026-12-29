@@ -98,39 +98,39 @@ function buildEnvironmentDetails(){
   for(const route of forestRoads){
    const points=[];
    for(let i=1;i<route.length;i++){const a=route[i-1],b=route[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4);for(let j=0;j<n;j++)points.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}points.push(route.at(-1));
-   modelRibbon(points,11,'#b0b0a0',(x,z)=>terrainHeight(x,z)+.025);
-   modelRibbon(points,8,'#636e6b',(x,z)=>terrainHeight(x,z)+.05);
-   for(let i=1;i<points.length;i+=4)modelRibbon(points.slice(i-1,i+1),.45,'#dad9c0',(x,z)=>terrainHeight(x,z)+.075);
+   modelRibbon(points,6.8,'#b0b0a0',(x,z)=>terrainHeight(x,z)+.025);
+   modelRibbon(points,5.0,'#636e6b',(x,z)=>terrainHeight(x,z)+.05);
+   for(let i=1;i<points.length;i+=4)modelRibbon(points.slice(i-1,i+1),.32,'#dad9c0',(x,z)=>terrainHeight(x,z)+.075);
   }
  });
  // Distributed solid trees: ~65% dusty pine-green Casuarina windbreaks + ~35% warm-olive Acacia/broadleaf.
  const forestPalette=['#456650','#4d7055','#3f614c','#54785a','#4a6c52','#5b7c42','#668747','#53753f'];
  for(let cluster=0;cluster<8;cluster++)siteGroup('Solid forest trees sector '+(cluster+1),()=>{
-  for(let i=0;i<480;i++){
+  for(let i=0;i<300;i++){
    const x=cluster*209+rand()*209,z=rand()*415;
-   if((x>730&&z>335)||(x>812&&z>227)||(x>1110&&x<1558&&z>65)||(x>515&&x<625&&z>130&&z<260)||roadDistance(x,z)<10)continue;
+   if((x>745&&z>358)||(x>795&&x<840&&z>340)||(x>1330&&x<1620&&z>235)||(x>515&&x<605&&z>195&&z<290)||roadDistance(x,z)<10)continue;
    const base=terrainHeight(x,z),kind=rand();
    const col=forestPalette[Math.floor(rand()*forestPalette.length)];
    if(kind<.18){
     // Tall slender accent tree (natural proportions, stacked puffs).
-    const r=3.6+rand()*2.2,h=1.7+rand()*1.5;
-    modelColumn(x,z,.32,base,h,'#5a4e3b',7);
+    const r=3.6+rand()*2.2,h=(1.7+rand()*1.5)*1.3;
+    modelColumn(x,z,.26,base,h,'#5a4e3b',7);
     crown(x,z,base+h*.78,r*.92,r*.88,.62+rand()*.28,col,10,5);
-    crown(x+(rand()-.5)*r*.35,z+(rand()-.5)*r*.35,base+h+.58+rand()*.28,r*.72,r*.68,.58+rand()*.25,col,10,5);
+    crown(x+(rand()-.5)*r*.30,z+(rand()-.5)*r*.30,base+h+.72+rand()*.32,r*.72,r*.68,.58+rand()*.25,col,10,5);
    }else if(kind<.80){
     // Wide, fluffy subtropical broadleaf tree (wider than tall, undulating multi-puff canopy).
-    const r=5.4+rand()*4.2,h=1.0+rand()*1.3;
-    modelColumn(x,z,.40,base,h,'#5e523e',7);
+    const r=5.4+rand()*4.2,h=(1.0+rand()*1.3)*1.3;
+    modelColumn(x,z,.32,base,h,'#5e523e',7);
     for(let k=0;k<3;k++){
-     const ang=k*2.094+rand()*.6,xx=x+Math.cos(ang)*r*.44,zz=z+Math.sin(ang)*r*.44;
-     crown(xx,zz,base+h+.12+k*.08,r*.86,r*.82,.52+rand()*.28,col,10,5);
+     const ang=k*2.094+rand()*.6,xx=x+Math.cos(ang)*r*.38,zz=z+Math.sin(ang)*r*.38;
+     crown(xx,zz,base+h+.15+k*.10,r*.86,r*.82,.52+rand()*.28,col,10,5);
     }
-    crown(x+(rand()-.5)*r*.25,z+(rand()-.5)*r*.25,base+h+.52+rand()*.22,r*.68,r*.65,.48+rand()*.24,col,10,5);
+    crown(x+(rand()-.5)*r*.22,z+(rand()-.5)*r*.22,base+h+.68+rand()*.26,r*.68,r*.65,.48+rand()*.24,col,10,5);
    }else{
     // Compact low sapling / dense shrub hugging the ground.
-    const r=3.4+rand()*2.8,h=.32+rand()*.42;
-    modelColumn(x,z,.24,base,h,'#594d3b',5);
-    crown(x,z,base+h+.16,r*.92,r*.88,.42+rand()*.22,col,8,4);
+    const r=3.4+rand()*2.8,h=(.32+rand()*.42)*1.3;
+    modelColumn(x,z,.20,base,h,'#594d3b',5);
+    crown(x,z,base+h+.20,r*.92,r*.88,.42+rand()*.22,col,8,4);
    }
   }
  });
@@ -143,29 +143,29 @@ function buildEnvironmentDetails(){
    const leaf=coastPalette[Math.floor(pick()*coastPalette.length)];
    if(kind<.18){
     // Occasional taller accent tree breaking up the windbreak roofline.
-    const h=.55+r*.15;
-    modelColumn(x,z,.28,-.09,h,'#594937',5);
+    const h=(.55+r*.15)*1.3;
+    modelColumn(x,z,.22,-.09,h,'#594937',5);
     crown(x,z,h*.85,r*.88,r*.84,r*.16,leaf,7,4);
-    crown(x+r*.16,z-r*.12,h+r*.14,r*.66,r*.62,r*.15,leaf,6,4);
+    crown(x+r*.14,z-r*.10,h+r*.18,r*.66,r*.62,r*.15,leaf,6,4);
    }else if(kind<.82){
     // Wide, fluffy broadleaf cluster with varied heights.
-    const h=.28+r*.12;
-    modelColumn(x,z,.30,-.09,h,'#594937',5);
-    crown(x,z,h+.08,r*1.12,r*1.04,r*.125,leaf,7,4);
-    crown(x+r*.42,z-r*.28,h+.22,r*.82,r*.78,r*.115,leaf,6,4);
-    if(pick()<.55)crown(x-r*.34,z+r*.26,h+.16,r*.76,r*.72,r*.11,leaf,6,4);
+    const h=(.28+r*.12)*1.3;
+    modelColumn(x,z,.25,-.09,h,'#594937',5);
+    crown(x,z,h+.10,r*1.12,r*1.04,r*.125,leaf,7,4);
+    crown(x+r*.36,z-r*.24,h+.28,r*.82,r*.78,r*.115,leaf,6,4);
+    if(pick()<.55)crown(x-r*.29,z+r*.22,h+.20,r*.76,r*.72,r*.11,leaf,6,4);
    }else{
     // Low coastal shrub softening the forest edge into the grass.
-    const h=.12+r*.06;
-    crown(x,z,h+.08,r*.95,r*.88,r*.095,leaf,6,4);
+    const h=(.12+r*.06)*1.3;
+    crown(x,z,h+.10,r*.95,r*.88,r*.095,leaf,6,4);
    }
   }
-  for(let i=0;i<1480;i++){
+  for(let i=0;i<960;i++){
    const x=-146+pick()*874,z=390+pick()*109;
    const rim=(x<142?484:439)+7*Math.sin(x*.049)+5*Math.sin(x*.16);
    if(z<rim&&roadDistance(x,z)>10)tree(x,z,3.1+pick()*4.1);
   }
-  for(let i=0;i<590;i++){
+  for(let i=0;i<400;i++){
    const x=-45+pick()*660;
    if(Math.abs(x-245)<6||Math.abs(x-423)<5||x<115&&pick()<.67)continue;
    const start=Math.min(655,634+x*.1)+3*Math.sin(x*.071);
@@ -192,31 +192,31 @@ function buildEnvironmentDetails(){
    const col=outerPalette[Math.floor(pick()*outerPalette.length)];
    const tall=pick()<.20;
    const r=(tall?4.0:5.6)+pick()*4.0;
-   const h=tall?(1.5+pick()*1.3):(.85+pick()*1.1);
-   modelColumn(x,z,.34,base,h,'#5a4e3b',6);
+   const h=(tall?(1.5+pick()*1.3):(.85+pick()*1.1))*1.3;
+   modelColumn(x,z,.27,base,h,'#5a4e3b',6);
    if(tall){
     crown(x,z,base+h*.82,r*.92,r*.88,.62+pick()*.26,col,8,4);
-    crown(x+(pick()-.5)*r*.3,z+(pick()-.5)*r*.3,base+h+.58,r*.68,r*.65,.55+pick()*.24,col,8,4);
+    crown(x+(pick()-.5)*r*.26,z+(pick()-.5)*r*.26,base+h+.72,r*.68,r*.65,.55+pick()*.24,col,8,4);
    }else{
-    crown(x,z,base+h+.18,r*1.04,r*.98,.52+pick()*.26,col,8,4);
-    if(pick()<.68)crown(x+(pick()-.5)*r*.5,z+(pick()-.5)*r*.5,base+h+.42,r*.78,r*.74,.48+pick()*.22,col,7,4);
+    crown(x,z,base+h+.22,r*1.04,r*.98,.52+pick()*.26,col,8,4);
+    if(pick()<.68)crown(x+(pick()-.5)*r*.42,z+(pick()-.5)*r*.42,base+h+.54,r*.78,r*.74,.48+pick()*.22,col,7,4);
    }
   }
   // West approach flanks (beyond x=0).
-  for(let i=0;i<520;i++){
+  for(let i=0;i<340;i++){
    const u=pick();
    const x=-10-u*460,z=-140+pick()*760;
    placeOuterTree(x,z,Math.pow(1-u,1.25));
   }
   // North hillside backdrop (beyond z=0).
-  for(let i=0;i<720;i++){
+  for(let i=0;i<460;i++){
    const v=pick();
    const x=-280+pick()*2240,z=4-v*380;
    if(x>1110&&x<1558&&z>-35)continue;
    placeOuterTree(x,z,Math.pow(1-v,1.3));
   }
   // East departure / RWY 24 flanks (beyond x=1672).
-  for(let i=0;i<480;i++){
+  for(let i=0;i<320;i++){
    const u=pick();
    const x=1674+u*490,z=-140+pick()*770;
    placeOuterTree(x,z,Math.pow(1-u,1.25));

@@ -1,5 +1,28 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
-更新於 2026-12-29
+更新於 2026-12-30
+
+## 2026-12-30 凌晨：RCBS 1:1 真實比例與機場配置重構、效能修復、動態風場陣風與放大雷達升級
+
+本節記錄 `2026-12-29` 深夜至 `2026-12-30` 凌晨於 `js/airport-site.js`、`viewer/exterior.js`、`js/airport-details.js`、`js/airport-lighting.js`、`js/ultra-terminal.js`、`js/ultra-coast.js`、`js/scene-v2.js`、`js/vegetation-v2.js`、`js/airport-landscape.js`、`js/compact.js`、`js/airport-session.js`、`js/mission-loader.js`、`js/mission-editor.js`、`js/airport-console.js`、`js/airport-3d.js`、`missions/typhoon-eve.js`、`css/scene-mobile.css` 與 `scene.html` 的更新（已於本機瀏覽器開啟 `scene.html` 確認 3D 全景、塔台、機坪近景與 SMR 雷達渲染無 JS Console 錯誤，並比對金門實拍照片驗證 A321 翼展與跑道寬度比例；動態完整起降壓線與輕量模式實測流暢度由使用者持續檢視回饋）。
+
+- **RCBS 機場 1:1 真實比例統一與設施錯位修正（`js/airport-site.js`、`viewer/exterior.js`、`js/airport-details.js`、`js/airport-lighting.js`）**：
+  - **統一比例基準**：金門本島、衛星底圖、OSM／DEM 與 3,004 m 跑道全長原本即對齊 `nmPx = 993`（`1 地圖單位 = 1.865 m`），但舊 `siteScale = 0.16` 造成飛機與航站相對跑道放大約 `1.6×`。現將 `siteScale` 改為 `(1852 / 993) / 7.2`（`≈ 0.259`）、主航站 `KINMEN_TERMINAL_LAYOUT.metresToMap` 改為 `993 / 1852`（`facade = 372`），並於 `airport-site.js` 建立共享座標表 `RCBS_LAYOUT`，使飛機、主航站、滑行道、跑道與金門島全部達成 1:1 對齊（A321-200 翼展佔跑道寬度由舊版 `59.6%` 修正為 `82.1%`，貼近真實金門 `79.6%`）。
+  - **修正滑行道與三大停機坪順序（對齊 CAA 官方航圖與 Google Maps）**：
+    - 跑道寬度由 `54 px` 縮回真實 `45 m`（`24.2 px`）；平行滑行道 `N` 距跑道中心線由 `~148.5 px` 調回真實 `175 m`（`~94 px`，寬 `23 m`）。
+    - 聯絡道座標依官方中心線對齊：`D (780)` → *(460 m 空段)* → `C (1027)` → **軍用機坪／機棚（`1064–1240`）** → **7–9 號民航機坪（`1268–1386`）** → `B (1409)` → **主航站 1–6 號機坪（`1422–1586`、`terminalX = 1506`）** → `A (1628)`；徹底修正先前軍用機坪被擠到 `C` 西側、滑行先經過 `C` 才到軍用航站的問題。
+    - 主塔台自然落在 `B` 聯絡道北側門口；新增之紅白格紋兩層終端監視雷達站（`kinmenTarRadar`，`viewer/exterior.js`）移回 `D` 聯絡道北側（`x = 815, z = 360`）；南側與西東端圍籬更新為風化局部破損紅白易折式柵欄（`fence-rw4`）。
+- **Shader、地面動作、任務相容、雷達與相機同步（`js/airport-lighting.js`、`js/ultra-terminal.js`、`js/ultra-coast.js`、`js/scene-v2.js`、`js/airport-session.js`、`js/mission-loader.js`、`js/mission-editor.js`、`js/airport-console.js`、`js/airport-3d.js`）**：
+  - 將地形、跑道、草皮、機坪磨耗、海岸線與烘焙陰影 Shader 內寫死的 `/.16` 全數改為動態 `siteScale`，同步修正 `ultra-coast.js` 近岸丘陵高程公式 `coastalHeight` 改吃 `siteScale`。
+  - 更新 `airport-session.js` 的 `B / A`、`nx()`、1–6 號停機位、轉彎半徑（`standBend`）、跑道迴轉坪（`runwayTurn`）與脫離路徑，並於 `loadMission()` 加入舊 `1672×941` 停機位座標自動轉換，確保既有任務與使用者草稿無縫相容；同步更新 `mission-loader.js`、`mission-editor.js`、`airport-console.js`（2D SMR）與 `airport-3d.js`（塔台／跑道端視角、平移邊界與全景 3D 滑行道標籤）。
+- **物件寬高比修正、森林零成本復茂與效能退化修復（`js/airport-lighting.js`、`js/airport-details.js`、`js/airport-landscape.js`、`js/vegetation-v2.js`、`js/compact.js`）**：
+  - **修正變扁物件**：跑道等待牌與滑行導引牌恢復固定物理寬度基準並將 `runwaySigns` 面板對齊新底座；風向袋、ILS 定位台／下滑台天線與林間道路寬度同步縮回真實比例。
+  - **零成本恢復樹林密度**：將 `vegetation-v2.js` 樹叢三軸等比例放大 `1.4×`（不變扁、覆蓋面積增為 `1.96×`、零新增 Draw Call／三角形），擴大 `contactImage` 樹影半徑至 `1.45`，並於 `airport-landscape.js` 收緊軍用／7–9 機坪後方過寬的樹木排除區（`z > 300` → `z > 358`）及同步補齊外圍過渡樹林樹幹高度。
+  - **修復三項效能退化**：修正 `compact.js` `simplify()` 網格合併步距乘上 `siteScale / 0.16`（消除輕量模式 `2.62×` 多餘地形三角形）；`vegetation-v2.js` `patches()` 分塊邊長按比例放大（消除 `2.62×` 多餘 Draw Call）；`airport-lighting.js` 動態陰影追蹤半徑依 `siteScale / 0.16` 放大，恢復主航站日間陰影貼圖快取。
+- **動態風場漂移、強陣風物理、手機整合風向盤與放大雷達升級（`missions/typhoon-eve.js`、`js/airport-session.js`、`js/airport-console.js`、`css/scene-mobile.css`、`scene.html`）**：
+  - **ICAO 陣風與基準／即時風分離（`js/airport-session.js`）**：新增 `windGustKt()`、`setBaseWind()` 與 `tickWindDrift()`，將穩定的 ATIS／跑道開放基準風（`baseWind`）與每 `3.5–6.5` 秒於區間內微幅擺動的即時地面風（`wind`）分離；依 ICAO 規範於 `gust >= spd + 10` 時在 ATIS、塔臺起飛與落地許可播報最大陣風，側風重飛判定亦納入陣風有效風速；`missions/typhoon-eve.js` 補齊三階段陣風（`18G28KT → 24G36KT → 28G44KT`）與警報文案。
+  - **強陣風與風切進場表現（`js/airport-session.js`）**：進場五邊加入非線性突發陣風脈衝（`gustSpike`）、較快的副翼反打修正、強風下輕微跑道中心線飄移與垂直風切浮動（接地前平滑歸零），並於強陣風重飛時加入 55% 機率延至 `65–130 ft` 極低空 TOGA 拉起。
+  - **手機版整合式跑道風向盤與防繞圈修正（`scene.html`、`css/scene-mobile.css`、`js/airport-console.js`）**：新增 `72×72 px` 毛玻璃圓形儀表 `#mobile-wind-dial`（12 格刻度、外圈旋轉來風箭頭、中心風速與下方放大版 `06`/`24` 膠囊燈號，取代原 `#portrait-env-pill`；橫向位於右上工具列下方、直向位於左上角），並以 `stepAngle()` 累計最短夾角修正風標跨過 0°/360° 時繞一整圈的問題。
+  - 升級放大雷達視窗（`#radar-modal`）支援 `TMA / SMR` 切換與 6 條標準進離場／重飛航路圖例勾選（`ILS 06/24`、`RWY 06/24 離場`、`RWY 06/24 重飛`），更新 `scene.html` 快取版本（`scene-mobile.css?v=wind-rose3`、`airport-session.js?v=wind-drift1`、`airport-console.js?v=wind-drift2`）。
 
 ## 2026-12-29 傍晚：任務 02／03 調整、颱風關場事件與分機型強側風降落姿態
 

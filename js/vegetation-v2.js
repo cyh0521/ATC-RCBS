@@ -42,7 +42,7 @@ globalThis.RCBSVegetation=(()=>{
    }
    // Dense interior and a loose fringe of sunlit twigs. Only the interior
    // writes to the shadow atlas so moving tips do not invalidate its cache.
-   const hull=new THREE.IcosahedronGeometry(1,1);
+   const hull=new THREE.IcosahedronGeometry(1,RCBSQuality.compact?0:1);
    const pos=hull.attributes.position, tint=[];
    for(let i=0;i<pos.count;i++){
      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
@@ -171,10 +171,11 @@ globalThis.RCBSVegetation=(()=>{
    const crownSeed=seed;
    const sprayLayers=4;
    function populateCrowns(twigs){
+    const crownBoost=1.4,crownUnit=.16*crownBoost;
     crowns.forEach(({x,z,y,rx,rz,ry,color:hex},i)=>{
-     const w=rx*siteScale,d=rz*siteScale,angle=random()*6.28;
+     const w=rx*crownUnit,d=rz*crownUnit,angle=random()*6.28;
      color.set(hex).convertSRGBToLinear().multiplyScalar(.82+random()*.42);
-     const crownHeight=ry*(.86+.28*random());
+     const crownHeight=ry*crownBoost*(.86+.28*random());
      if(!twigs)place(cores,i,siteX(x),y,siteZ(z),w,crownHeight,d,angle,color);
      color.multiplyScalar(1.65);
      // Keep leaf spray cards near-square so foliage puffs never stretch into vertical strips.
@@ -203,7 +204,7 @@ globalThis.RCBSVegetation=(()=>{
      stamp.addColorStop(0,'rgba(0,0,0,.53)');stamp.addColorStop(1,'rgba(0,0,0,0)');
      c.fillStyle=stamp;
      for(const {x,z,rx,rz} of crowns){
-       c.save();c.translate(x+256,z);c.scale(rx*1.65,rz*1.65);c.fillRect(-1,-1,2,2);c.restore();
+       c.save();c.translate(x+256,z);c.scale(rx*1.45,rz*1.45);c.fillRect(-1,-1,2,2);c.restore();
      }
      return sheet;
    }
@@ -218,7 +219,7 @@ globalThis.RCBSVegetation=(()=>{
      seed=crownSeed;
      populateCrowns(twigs);
      seed=previousSeed;
-     const result=patches(twigs,64,5);
+     const result=patches(twigs,64*(siteScale/.16),5);
      twigs.geometry.dispose();
      return result;
    }
@@ -264,7 +265,7 @@ globalThis.RCBSVegetation=(()=>{
      const cz=nearOps?(245+random()*355):(339+random()*296);
      for(let j=0;j<6&&n<grassCapacity;j++){
        const x=cx+random()*4,z=cz+random()*3;
-       if(blocked[4*(Math.floor(z)*2048+Math.floor(x))+3]||Math.abs(z-544.3+.0062*x)<32||
+       if(blocked[4*(Math.floor(z)*2048+Math.floor(x))+3]||Math.abs(z-544.3+.0062*x)<17||
           (z>566&&(x<150||x>1510))||(x<740&&z<443)||(z>575&&x>1320&&x<1490))continue;
        const h=(.024+.034*random()**2)*(1+.18*Math.sin(cx*.34+cz*.28));
        color.setRGB(.12,.15,.052).lerp(straw,.42+.30*Math.sin(cx*.054+cz*.09)+random()*.16);
@@ -273,7 +274,7 @@ globalThis.RCBSVegetation=(()=>{
    }
    grass.count=n;
    grass.material.emissive.copy(grassEmissive).multiplyScalar(dayFactor);
-   const patchesBuilt=patches(grass,16,.15);
+   const patchesBuilt=patches(grass,16*(siteScale/.16),.15);
    grass.geometry.dispose();
    return patchesBuilt;
    }
@@ -306,7 +307,7 @@ globalThis.RCBSVegetation=(()=>{
      });
    }
    // Preserve the same world bounds and instance colours for both crown meshes.
-   const stands=patches(cores,64,4);
+   const stands=patches(cores,64*(siteScale/.16),4);
    const distant=new THREE.IcosahedronGeometry(.85,0);
    const farTint=[];
    const vertices=distant.attributes.position;

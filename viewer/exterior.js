@@ -1,6 +1,6 @@
 const KINMEN_MAIN_TOWER={x:-174,z:22,h:28};
 // Shared terminal layout in metres. +Z faces the apron.
-const KINMEN_TERMINAL_LAYOUT={metresToMap:34/40,facade:276,crossing:(294-276)/(34/40),walkwayOffset:11/(34/40)};
+const KINMEN_TERMINAL_LAYOUT={metresToMap:993/1852,facade:372,crossing:(294-276)/(34/40),walkwayOffset:11/(34/40)};
 function kinmenExterior(T,{gameMode=false,apron=KINMEN_TERMINAL_LAYOUT}={}) {
  const root=new T.Group(), batches=new Map(), cube=new T.BoxGeometry(), rod=new T.CylinderGeometry(1,1,1,16);
  const concrete=0xb8b5a9, steel=0x727b7b, white=0xe9e9de, glass=0x325666, dark=0x29363b, gold=0xe7cb83;

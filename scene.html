@@ -35,7 +35,13 @@ button:disabled{opacity:.45;cursor:default}
 .sep{width:1px;height:18px;background:rgba(129,201,180,.22)}
 #clock{font:700 13px Consolas,monospace;color:#fff;letter-spacing:.5px}
 .wind{display:inline-flex;align-items:center;gap:5px;font:600 12px Consolas,monospace;color:#a8d5c9;white-space:nowrap}
-.wind svg{width:18px;height:18px;stroke:#78d9bc;fill:none;stroke-width:1.7}
+.wind.wind-strong{color:#fde68a}
+.wind.wind-severe{color:#fca5a5}
+.wind svg{width:18px;height:18px;flex:0 0 auto;stroke:#78d9bc;fill:none;stroke-width:1.6}
+.wind #wind-arrow{transform-origin:12px 12px;transition:transform .4s ease}
+.wind #wind-arrow path{fill:#78d9bc;stroke:none}
+.wind.wind-strong #wind-arrow path{fill:#fbbf24}
+.wind.wind-severe #wind-arrow path{fill:#f87171}
 .rwy-group{display:inline-flex;align-items:center;gap:4px}
 .status{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:5px;background:rgba(20,36,40,.78);border:1px solid #354f52;font:900 13.5px/1 "Arial Black","Segoe UI Black","Microsoft JhengHei",sans-serif;letter-spacing:.3px;color:#688480;white-space:nowrap}
 .status.rwy-open{background:rgba(24,88,68,.88);border-color:#4ade80;color:#dcfce7;box-shadow:0 0 8px rgba(74,222,128,.35)}
@@ -134,7 +140,7 @@ button:disabled{opacity:.45;cursor:default}
 .strip-hdr.dep{background:rgba(2,132,199,.92);color:#f0f9ff}
 .strip-hdr.arr{background:rgba(217,119,6,.92);color:#fffbeb}
 .strip-col-list{display:flex;flex-direction:column;gap:4px;min-width:0}
-.strip{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,.68fr) minmax(0,1.04fr);width:100%;height:40px;align-items:stretch;padding:0;border:none;border-left:4px solid #0284c7;border-radius:3px;position:relative;overflow:hidden;text-align:left;box-shadow:none;transition:opacity .75s ease,transform .75s cubic-bezier(.4,0,1,1),background .15s ease,border-color .15s ease}
+.strip{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,.68fr) minmax(0,1.04fr);width:100%;height:40px;align-items:stretch;padding:0;border:none;border-left:4px solid #0284c7;border-radius:3px;position:relative;overflow:hidden;text-align:left;box-shadow:none;transition:opacity .42s ease,transform .42s cubic-bezier(.22,1,.36,1),background .18s ease,border-color .18s ease}
 .strip.retiring{opacity:0;transform:translateX(-28px);pointer-events:none}
 .strip.dep{background:rgba(220,232,242,.82);color:#0f172a;border-left-color:#0284c7}
 .strip.arr{background:rgba(254,243,199,.82);color:#1e1b18;border-left-color:#d97706}
@@ -256,7 +262,7 @@ button:disabled{opacity:.45;cursor:default}
 .brief-notes p{font-size:12px;color:#a7c4bb}
 #mission-picker{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}#mission-picker a{color:#82d4b8;font-size:12px}
 @media(max-width:600px){.brief-notes{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="css/mission-briefing.css?v=briefing33"><link rel="stylesheet" href="css/quality.css?v=efsts-dark1"><link rel="stylesheet" href="css/scene-mobile.css?v=landscape-glass17"><link rel="stylesheet" href="css/scene-modals.css?v=efsts-dark1"></head><body>
+</style><link rel="stylesheet" href="css/mission-briefing.css?v=briefing33"><link rel="stylesheet" href="css/quality.css?v=efsts-dark1"><link rel="stylesheet" href="css/scene-mobile.css?v=wind-rose3"><link rel="stylesheet" href="css/scene-modals.css?v=efsts-dark1"></head><body>
 <dialog id="landscape-notice" class="landscape-notice" aria-labelledby="landscape-title">
  <h2 id="landscape-title">請將手機橫放</h2>
  <p>直向時模擬暫停，橫放後即可繼續。</p>
@@ -303,7 +309,7 @@ button:disabled{opacity:.45;cursor:default}
 <header class="topbar glass">
  <div class="clock-wind">
   <span id="clock">09:20</span>
-  <span class="wind" id="wind-pill" title="地面風向風速"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 5l2.5 7-2.5-1.5L9.5 12z"/></svg><span id="wind-text">060° 12KT</span></span>
+  <span class="wind" id="wind-pill" title="地面風向風速（陣風詳見 ATIS）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="2.2" x2="12" y2="4.4" stroke-width="1.6"/><g id="wind-arrow"><path d="M12 4.5l4.2 12.2-4.2-2.6-4.2 2.6z"/></g></svg><span id="wind-text">060° 12KT</span></span>
  </div>
  <span class="rwy-group">
   <span class="bar-lbl">跑道狀態</span>
@@ -350,6 +356,40 @@ button:disabled{opacity:.45;cursor:default}
  </div>
 </header>
 <div id="atis-bar" class="atis-bar glass" role="status" aria-live="polite"><span class="ch ch-ATIS">ATIS</span><div class="mq-track"><span class="mq-text" id="atis-bar-msg"></span></div></div>
+<div id="mobile-wind-dial" class="mobile-wind-dial" role="img" aria-label="地面風向 060 度，風速 12 浬" title="跑道狀態與地面風向風速（陣風詳見 ATIS）">
+ <svg viewBox="0 0 88 88" aria-hidden="true">
+  <circle cx="44" cy="44" r="39.5" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1"/>
+  <g class="dial-ticks" stroke="rgba(242,248,252,.22)" stroke-width="1.1" stroke-linecap="round">
+   <line x1="44" y1="3" x2="44" y2="7.5" stroke="rgba(242,248,252,.58)" stroke-width="1.4"/>
+   <line x1="44" y1="80.5" x2="44" y2="85"/>
+   <line x1="3" y1="44" x2="7.5" y2="44"/>
+   <line x1="80.5" y1="44" x2="85" y2="44"/>
+   <line x1="44" y1="4" x2="44" y2="6.5" transform="rotate(30 44 44)"/>
+   <line x1="44" y1="4" x2="44" y2="6.5" transform="rotate(60 44 44)"/>
+   <line x1="44" y1="4" x2="44" y2="6.5" transform="rotate(120 44 44)"/>
+   <line x1="44" y1="4" x2="44" y2="6.5" transform="rotate(150 44 44)"/>
+   <line x1="44" y1="4" x2="44" y2="6.5" transform="rotate(210 44 44)"/>
+   <line x1="44" y1="4" x2="44" y2="6.5" transform="rotate(240 44 44)"/>
+   <line x1="44" y1="4" x2="44" y2="6.5" transform="rotate(300 44 44)"/>
+   <line x1="44" y1="4" x2="44" y2="6.5" transform="rotate(330 44 44)"/>
+  </g>
+  <g id="mobile-wind-ring">
+   <path class="dial-arc" d="M35.5 5.6 A39.5 39.5 0 0 1 52.5 5.6" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+   <path class="dial-dart" d="M44 13.5 L39 4.5 L44 6.8 L49 4.5 Z"/>
+  </g>
+  <text id="mobile-wind-spd" class="dial-spd" x="44" y="36" text-anchor="middle">12</text>
+  <text class="dial-unit" x="44" y="44.5" text-anchor="middle">KT</text>
+  <line x1="22" y1="48" x2="66" y2="48" stroke="rgba(255,255,255,.15)" stroke-width="1"/>
+  <g id="dial-rwy-06" class="dial-rwy rwy-open" transform="translate(29.5 59.5)">
+   <rect x="-12.5" y="-8" width="25" height="16" rx="8"/>
+   <text x="0" y="4.5" text-anchor="middle">06</text>
+  </g>
+  <g id="dial-rwy-24" class="dial-rwy" transform="translate(58.5 59.5)">
+   <rect x="-12.5" y="-8" width="25" height="16" rx="8"/>
+   <text x="0" y="4.5" text-anchor="middle">24</text>
+  </g>
+ </svg>
+</div>
 </div>
 </div>
 
@@ -492,7 +532,7 @@ button:disabled{opacity:.45;cursor:default}
  </div>
 </div>
 
-<script type="application/json" id="scene-scripts">["js/quality.js?v=quality-labels3", "vendor/three.min.js", "js/airport-landscape.js?v=scenery-v3", "js/kinmen-dem.js?v=hd3", "js/kinmen-osm.js?v=hd3", "js/airport-region.js?v=scenery-v3", "js/airport-site.js?v=tar-radar1", "js/kinmen-sat.js", "viewer/exterior.js?v=tar-radar1", "js/kinmen-shore.js?v=1", "js/ultra-coast.js?v=scenery-v3", "js/vegetation-v2.js?v=scenery-v3", "js/ultra-terminal.js?v=lod23", "js/ultra-aircraft.js?v=heat2", "js/ultra-weather.js?v=shore-aa1", "js/scene-v2.js?v=scenery-v3", "js/pushback.js?v=perf24", "js/marshaller.js?v=perf24", "js/compact.js?v=compact-seam2", "js/compact-batches.js?v=1", "js/airport-lighting.js?v=tar-radar1", "js/aircraft/b737-800/b738-v2-measurements.js", "js/aircraft/b737-800/b738-v2-wing-measurements.js", "js/aircraft/b737-800/b738-v2-wing-surfaces.js?v=finlight2", "js/aircraft/b737-800/b738-v2-detail-measurements.js?v=20261210-b738-v2r7", "js/aircraft/b737-800/b738-v2.js?v=b738night2", "js/aircraft/atr72-600/atr-v2.js?v=glb-12", "js/aircraft/a321-200/a321-v2.js?v=a321night1", "js/airport-geometry-runtime.js?v=atr-glb-7", "js/airport-details.js?v=fence-rw2", "js/airport-session.js?v=typhoon-divert6", "js/airport-audio.js?v=mobile-resume39", "js/airport-console.js?v=landscape-glass7", "js/performance.js?v=auto24", "js/airport-3d.js?v=label-glass5"]</script><script defer src="js/scene-bootstrap.js?v=parallel1"></script>
+<script type="application/json" id="scene-scripts">["js/quality.js?v=quality-labels3", "vendor/three.min.js", "js/airport-landscape.js?v=scale1to1-2", "js/kinmen-dem.js?v=hd3", "js/kinmen-osm.js?v=hd3", "js/airport-region.js?v=scenery-v3", "js/airport-site.js?v=scale1to1-2", "js/kinmen-sat.js", "viewer/exterior.js?v=scale1to1-2", "js/kinmen-shore.js?v=1", "js/ultra-coast.js?v=scale1to1-2", "js/vegetation-v2.js?v=scale1to1-2", "js/ultra-terminal.js?v=scale1to1-2", "js/ultra-aircraft.js?v=heat2", "js/ultra-weather.js?v=shore-aa1", "js/scene-v2.js?v=scale1to1-2", "js/pushback.js?v=perf24", "js/marshaller.js?v=perf24", "js/compact.js?v=scale1to1-2", "js/compact-batches.js?v=1", "js/airport-lighting.js?v=scale1to1-2", "js/aircraft/b737-800/b738-v2-measurements.js", "js/aircraft/b737-800/b738-v2-wing-measurements.js", "js/aircraft/b737-800/b738-v2-wing-surfaces.js?v=finlight2", "js/aircraft/b737-800/b738-v2-detail-measurements.js?v=20261210-b738-v2r7", "js/aircraft/b737-800/b738-v2.js?v=b738night2", "js/aircraft/atr72-600/atr-v2.js?v=glb-12", "js/aircraft/a321-200/a321-v2.js?v=a321night1", "js/airport-geometry-runtime.js?v=atr-glb-7", "js/airport-details.js?v=scale1to1-2", "js/airport-session.js?v=scale1to1-2", "js/airport-audio.js?v=mobile-resume39", "js/airport-console.js?v=scale1to1-2", "js/performance.js?v=auto24", "js/airport-3d.js?v=scale1to1-2"]</script><script defer src="js/scene-bootstrap.js?v=parallel1"></script>
 </body></html>
 
 
