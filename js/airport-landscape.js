@@ -103,8 +103,8 @@ function buildEnvironmentDetails(){
    for(let i=1;i<points.length;i+=4)modelRibbon(points.slice(i-1,i+1),.45,'#dad9c0',(x,z)=>terrainHeight(x,z)+.075);
   }
  });
- // Distributed solid trees, with trunks, varied silhouettes (broadleaf clouds, tall accents, shrubs).
- const forestPalette=['#4a8238','#5c943e','#6ea344','#4e8a45','#639b41','#7ab04b'];
+ // Distributed solid trees: ~65% dusty pine-green Casuarina windbreaks + ~35% warm-olive Acacia/broadleaf.
+ const forestPalette=['#456650','#4d7055','#3f614c','#54785a','#4a6c52','#5b7c42','#668747','#53753f'];
  for(let cluster=0;cluster<8;cluster++)siteGroup('Solid forest trees sector '+(cluster+1),()=>{
   for(let i=0;i<480;i++){
    const x=cluster*209+rand()*209,z=rand()*415;
@@ -137,7 +137,7 @@ function buildEnvironmentDetails(){
  siteGroup('Western woodland and coastal windbreak',()=>{
   let seed=617;
   const pick=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const coastPalette=['#477d36','#578f3c','#4d8642','#659b40','#548c3e','#72a747'];
+  const coastPalette=['#41634e','#4a6d53','#3e5f4a','#527458','#486a50','#597942','#638246'];
   function tree(x,z,r){
    const kind=pick();
    const leaf=coastPalette[Math.floor(pick()*coastPalette.length)];
@@ -179,7 +179,7 @@ function buildEnvironmentDetails(){
   if(!terrain)return;
   let outerSeed=84217;
   const pick=()=>((outerSeed=(Math.imul(outerSeed,1664525)+1013904223)>>>0)/4294967296);
-  const outerPalette=['#477d36','#578f3c','#659b40','#4e8541','#5c933f'];
+  const outerPalette=['#43654f','#4c6f54','#40604c','#527558','#587843','#628146'];
   function placeOuterTree(x,z,falloff){
    if(pick()>falloff||!terrain.onLand(x,z))return;
    const shore=coastLine(x);

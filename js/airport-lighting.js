@@ -734,14 +734,14 @@ function createAirportRenderer(surface) {
   vec3 turfTexMid=texture2D(turfMap,(mat2(.8,.6,-.6,.8)*vGPos.xz)*.085).rgb;
   vec3 turfTexClose=texture2D(turfMap,vGPos.xz*.34).rgb;
   vec3 turfDetail=mix(turfTexMid,turfTexClose,.48*bladeFade+.22);
-  vec3 sod=mix(vec3(.045,.128,.028),vec3(.115,.235,.046),smoothstep(.16,.56,dry));
-  sod=mix(sod,vec3(.215,.285,.062),smoothstep(.54,.84,dry));
+  vec3 sod=mix(vec3(.048,.112,.034),vec3(.112,.198,.052),smoothstep(.16,.56,dry));
+  sod=mix(sod,vec3(.205,.248,.076),smoothstep(.54,.84,dry));
   sod*=mix(vec3(1.),.68+.68*turfDetail,max(patchFade,.45));
   float banks=exp(-pow(abs(p.y-492.)/14.,2.))*exp(-pow(abs(p.x-460.)/150.,2.))
              +exp(-pow(abs(p.y-594.)/16.,2.))*exp(-pow(abs(p.x-735.)/95.,2.));
   float west=1.-smoothstep(70.,280.,p.x);
-  float bare=smoothstep(.76,.91,dry+.13*banks+.07*west+.09*(fleck-.5));
-  sod=mix(sod,vec3(.245,.225,.110),bare*.38);
+  float bare=smoothstep(.74,.90,dry+.14*banks+.08*west+.09*(fleck-.5));
+  sod=mix(sod,vec3(.255,.195,.105),bare*.42);
   float edge=smoothstep(358.,445.,p.y+26.*(broad-.5));
   sod=mix(sod*vec3(.79,.94,.74),sod,edge);
   float dune=smoothstep(646.,676.,p.y+(broad-.5)*24.+(fleck-.5)*10.);

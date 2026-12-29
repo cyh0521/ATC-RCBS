@@ -19,7 +19,7 @@ globalThis.RCBSVegetation=(()=>{
      const x=tree.x+random()*5-2.5,z=tree.z+random()*5-2.5;
      const h=.31+random()**2*1.14;
      crown(x,z,terrainHeight(x,z)+h*.67,2+random()*4,2+random()*3,h,
-       random()<.5?'#608f3d':'#4d7c38');
+       random()<.6?'#4d6d52':'#5b7a44');
    }
    const wind={value:0};
    const pose=new THREE.Object3D(), color=new THREE.Color();
@@ -50,61 +50,81 @@ globalThis.RCBSVegetation=(()=>{
      pos.setXYZ(i,x*k,y*k,z*k);
      const top=Math.max(0,Math.min(1,.5+.5*y));
      const ripple=.09*Math.sin(16*z+11*x);
-     // Warm sunlit upper crown vs airy cool-mid shaded underside (never crushed black).
-     const r=Math.max(.50,.56+.62*top+ripple);
-     const g=Math.max(.58,.68+.56*top+ripple);
-     const b=Math.max(.44,.52+.36*top+ripple*.7);
+     // Warm sunlit upper crown vs cool sage-green shaded underside (authentic coastal Casuarina).
+     const r=Math.max(.46,.52+.58*top+ripple);
+     const g=Math.max(.56,.64+.50*top+ripple);
+     const b=Math.max(.50,.58+.38*top+ripple*.7);
      tint.push(r,g,b);
    }
    hull.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
    const cores=batch('Windbreak crowns',hull,new THREE.MeshLambertMaterial({vertexColors:true}),crowns.length,true);
-   // Subtle ambient foliage scatter so shaded tree undersides stay lush instead of black.
-   cores.material.emissive.setRGB(.028,.052,.016);
+   // Subtle cool-sage ambient scatter so shaded Casuarina undersides stay airy and never crush to black.
+   cores.material.emissive.setRGB(.020,.038,.022);
    const atlas=document.createElement('canvas');
    atlas.width=atlas.height=512;
    const g=atlas.getContext('2d');
-   // Pass 1: subtle woody twigs radiating from the lower center.
+   // Pass 1: slender woody twigs radiating from the lower center.
    for(let b=0;b<28;b++){
      const a=b*2.39996,r=85+135*random(),dx=Math.cos(a)*r,dy=Math.sin(a)*r;
-     g.strokeStyle='#6e624d';g.lineWidth=3+random()*2.5;
+     g.strokeStyle='#685c4b';g.lineWidth=2.5+random()*2.2;
      g.beginPath();g.moveTo(256,296);g.lineTo(256+dx,256+dy);g.stroke();
    }
-   // Pass 2: shaded back-layer leaf puffs (kept bright/low-sat so instanceColor tints cleanly without double-darkening).
-   for(let c=0;c<34;c++){
-     const a=c*2.39996+random()*.35,rad=Math.sqrt(random())*172;
-     const cx=256+Math.cos(a)*rad,cy=262+Math.sin(a)*rad*.92;
-     for(let j=0;j<10;j++){
-       const lx=cx+(random()-.5)*46,ly=cy+(random()-.5)*42;
-       const l=Math.floor(42+random()*14);
-       g.fillStyle='hsl('+(100+Math.floor(random()*10))+',22%,'+l+'%)';
-       g.beginPath();
-       g.ellipse(lx,ly,12+random()*14,7+random()*9,random()*Math.PI,0,Math.PI*2);
-       g.fill();
-     }
-   }
-   // Pass 3: lush mid-tone leaf clusters.
-   for(let c=0;c<46;c++){
-     const a=c*2.39996+random()*.4,rad=Math.sqrt(random())*188;
-     const cx=256+Math.cos(a)*rad,cy=248+Math.sin(a)*rad*.9;
-     for(let j=0;j<12;j++){
-       const lx=cx+(random()-.5)*42,ly=cy+(random()-.5)*38;
-       const l=Math.floor(60+random()*16);
-       g.fillStyle='hsl('+(88+Math.floor(random()*14))+',24%,'+l+'%)';
-       g.beginPath();
-       g.ellipse(lx,ly,9+random()*12,5+random()*7,random()*Math.PI,0,Math.PI*2);
-       g.fill();
-     }
-   }
-   // Pass 4: sunlit warm yellow-green leaf tips biased toward upper crown.
-   for(let c=0;c<38;c++){
-     const a=c*2.39996+random()*.5,rad=Math.sqrt(random())*176;
-     const cx=256+Math.cos(a)*rad,cy=218+Math.sin(a)*rad*.82;
+   // Pass 2: shaded back-layer feathery foliage volume (cool sage tint, kept bright for instanceColor tinting).
+   for(let c=0;c<32;c++){
+     const a=c*2.39996+random()*.35,rad=Math.sqrt(random())*170;
+     const cx=256+Math.cos(a)*rad,cy=260+Math.sin(a)*rad*.92;
      for(let j=0;j<9;j++){
-       const lx=cx+(random()-.5)*34,ly=cy+(random()-.5)*30;
-       const l=Math.floor(78+random()*16);
-       g.fillStyle='hsl('+(76+Math.floor(random()*14))+',28%,'+l+'%)';
+       const lx=cx+(random()-.5)*46,ly=cy+(random()-.5)*42;
+       const l=Math.floor(40+random()*14);
+       g.fillStyle='hsl('+(124+Math.floor(random()*16))+',15%,'+l+'%)';
        g.beginPath();
-       g.ellipse(lx,ly,7+random()*10,4+random()*6,random()*Math.PI,0,Math.PI*2);
+       g.ellipse(lx,ly,11+random()*13,6+random()*8,random()*Math.PI,0,Math.PI*2);
+       g.fill();
+     }
+   }
+   // Pass 3: drooping feathery Casuarina needle sprays + fine broadleaf clusters.
+   for(let c=0;c<58;c++){
+     const a=c*2.39996+random()*.45,rad=Math.sqrt(random())*186;
+     const cx=256+Math.cos(a)*rad,cy=244+Math.sin(a)*rad*.90;
+     const l=Math.floor(56+random()*18);
+     g.strokeStyle='hsl('+(116+Math.floor(random()*20))+',17%,'+l+'%)';
+     g.lineWidth=1.4+random()*1.4;
+     for(let k=0;k<11;k++){
+       const fan=(k/10-.5)*2.1+(random()-.5)*.35;
+       const len=18+random()*24;
+       const ex=cx+Math.sin(fan)*len,ey=cy+Math.abs(Math.cos(fan*.7))*len*.85+6;
+       g.beginPath();
+       g.moveTo(cx+(random()-.5)*14,cy+(random()-.5)*12);
+       g.quadraticCurveTo((cx+ex)*.5,cy+len*.25,ex,ey);
+       g.stroke();
+     }
+     // Small mixed broadleaf tufts between needle sprays.
+     g.fillStyle='hsl('+(102+Math.floor(random()*18))+',18%,'+(l+4)+'%)';
+     for(let j=0;j<5;j++){
+       g.beginPath();
+       g.ellipse(cx+(random()-.5)*34,cy+(random()-.5)*30,7+random()*8,3.5+random()*4.5,random()*Math.PI,0,Math.PI*2);
+       g.fill();
+     }
+   }
+   // Pass 4: sunlit warm olive-gold needle tips & leaf highlights biased toward upper crown.
+   for(let c=0;c<40;c++){
+     const a=c*2.39996+random()*.5,rad=Math.sqrt(random())*174;
+     const cx=256+Math.cos(a)*rad,cy=212+Math.sin(a)*rad*.80;
+     const l=Math.floor(74+random()*18);
+     g.strokeStyle='hsl('+(84+Math.floor(random()*18))+',22%,'+l+'%)';
+     g.lineWidth=1.2+random()*1.1;
+     for(let k=0;k<7;k++){
+       const fan=(k/6-.5)*1.9;
+       const len=12+random()*16;
+       g.beginPath();
+       g.moveTo(cx+(random()-.5)*18,cy+(random()-.5)*14);
+       g.lineTo(cx+Math.sin(fan)*len,cy+Math.abs(Math.cos(fan*.7))*len*.8+3);
+       g.stroke();
+     }
+     g.fillStyle='hsl('+(82+Math.floor(random()*16))+',22%,'+l+'%)';
+     for(let j=0;j<4;j++){
+       g.beginPath();
+       g.ellipse(cx+(random()-.5)*28,cy+(random()-.5)*24,5+random()*7,3+random()*4,random()*Math.PI,0,Math.PI*2);
        g.fill();
      }
    }
@@ -185,8 +205,8 @@ globalThis.RCBSVegetation=(()=>{
    const contact=new THREE.CanvasTexture(contactImage(RCBSQuality.compact?512:2048));
    contact.flipY=false;
    function buildFoliage(){
-     const sprayMat=sway(new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.36,side:THREE.DoubleSide}),.036);
-     sprayMat.emissive.setRGB(.022,.042,.012);
+     const sprayMat=sway(new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.34,side:THREE.DoubleSide}),.036);
+     sprayMat.emissive.setRGB(.016,.032,.018);
      globalThis.RCBSCoast?.applyAerial?.(sprayMat);
      const twigs=batch('Leaf sprays',new THREE.PlaneGeometry(1,1),sprayMat,crowns.length*sprayLayers,false);
      const previousSeed=seed;
@@ -318,8 +338,8 @@ globalThis.RCBSVegetation=(()=>{
    brush.fillStyle=light;
    brush.fillRect(0,0,256,256);
    brush.globalCompositeOperation='source-over';
-   const card=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(stampMap),alphaTest:.36});
-   card.emissive.setRGB(.024,.044,.014);
+   const card=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(stampMap),alphaTest:.34});
+   card.emissive.setRGB(.018,.034,.020);
    card.onBeforeCompile=shader=>{
      shader.vertexShader=shader.vertexShader
        .replace('#include <defaultnormal_vertex>',`
