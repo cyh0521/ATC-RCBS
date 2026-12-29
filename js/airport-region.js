@@ -331,4 +331,5 @@ function buildKinmenSurroundings(){
   volume(footprint(twx-32,twy-18,26,28),.25,13.5,'#e2e8ec',true);
   volume(footprint(twx+12,twy-18,26,28),.25,13.5,'#e2e8ec',true);
  });
+ globalThis.RCBSTerrain={elevation:islandElevation,onLand:inAnyKinmen};
 }

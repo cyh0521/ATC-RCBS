@@ -165,6 +165,54 @@ function buildEnvironmentDetails(){
    if(!globalThis.RCBSCoast||z+size<RCBSCoast.sandStart(x,coastLine(x)))tree(x,z,size);
   }
  });
+ siteGroup('Outer perimeter transition woodland',()=>{
+  const terrain=globalThis.RCBSTerrain;
+  if(!terrain)return;
+  let outerSeed=84217;
+  const pick=()=>((outerSeed=(Math.imul(outerSeed,1664525)+1013904223)>>>0)/4294967296);
+  const outerPalette=['#2b5830','#396a35','#48783a','#32613b','#427138'];
+  function placeOuterTree(x,z,falloff){
+   if(pick()>falloff||!terrain.onLand(x,z))return;
+   const shore=coastLine(x);
+   if(z>shore-16)return;
+   // Keep clear of RWY 06 / 24 approach & departure corridors.
+   const rwyDist=Math.abs(z-(544.3-.0062*x));
+   if(rwyDist<54&&(x<100||x>1600))return;
+   const base=terrain.elevation(x,z);
+   if(base<-.15)return;
+   const col=outerPalette[Math.floor(pick()*outerPalette.length)];
+   const tall=pick()<.28;
+   const r=(tall?3.6:5.2)+pick()*3.8;
+   const h=tall?(2.3+pick()*2.0):(1.4+pick()*1.6);
+   modelColumn(x,z,.38,base,h,'#5a4e3b',6);
+   if(tall){
+    crown(x,z,base+h*.82,r*.85,r*.82,1.1+pick()*.5,col,8,4);
+    crown(x+(pick()-.5)*r*.3,z+(pick()-.5)*r*.3,base+h+1.0,r*.62,r*.60,1.0+pick()*.45,col,8,4);
+   }else{
+    crown(x,z,base+h+.35,r*.92,r*.88,.9+pick()*.45,col,8,4);
+    if(pick()<.65)crown(x+(pick()-.5)*r*.5,z+(pick()-.5)*r*.5,base+h+.7,r*.68,r*.65,.8+pick()*.4,col,7,4);
+   }
+  }
+  // West approach flanks (beyond x=0).
+  for(let i=0;i<520;i++){
+   const u=pick();
+   const x=-10-u*460,z=-140+pick()*760;
+   placeOuterTree(x,z,Math.pow(1-u,1.25));
+  }
+  // North hillside backdrop (beyond z=0).
+  for(let i=0;i<720;i++){
+   const v=pick();
+   const x=-280+pick()*2240,z=4-v*380;
+   if(x>1110&&x<1558&&z>-35)continue;
+   placeOuterTree(x,z,Math.pow(1-v,1.3));
+  }
+  // East departure / RWY 24 flanks (beyond x=1672).
+  for(let i=0;i<480;i++){
+   const u=pick();
+   const x=1674+u*490,z=-140+pick()*770;
+   placeOuterTree(x,z,Math.pow(1-u,1.25));
+  }
+ });
  siteGroup('Ground equipment shelters',()=>{
   for(const [x,z] of [[324,330],[384,333],[1343,584],[1390,603]]){
    box(siteX(x),siteZ(z),2.4,1.2,.85,['#ced2c5','#a4b2a6','#8a9b90']);

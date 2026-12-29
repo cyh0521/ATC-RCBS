@@ -66,17 +66,17 @@ globalThis.RCBSVegetation=(()=>{
    // Pass 1: subtle woody twigs radiating from the lower center.
    for(let b=0;b<28;b++){
      const a=b*2.39996,r=85+135*random(),dx=Math.cos(a)*r,dy=Math.sin(a)*r;
-     g.strokeStyle='#4a3f2d';g.lineWidth=3+random()*2.5;
+     g.strokeStyle='#6e624d';g.lineWidth=3+random()*2.5;
      g.beginPath();g.moveTo(256,296);g.lineTo(256+dx,256+dy);g.stroke();
    }
-   // Pass 2: deep shaded back-layer leaf puffs for organic volumetric silhouette.
+   // Pass 2: shaded back-layer leaf puffs (kept bright/low-sat so instanceColor tints cleanly without double-darkening).
    for(let c=0;c<34;c++){
      const a=c*2.39996+random()*.35,rad=Math.sqrt(random())*172;
      const cx=256+Math.cos(a)*rad,cy=262+Math.sin(a)*rad*.92;
      for(let j=0;j<10;j++){
        const lx=cx+(random()-.5)*46,ly=cy+(random()-.5)*42;
-       const l=Math.floor(20+random()*12);
-       g.fillStyle='hsl('+(102+Math.floor(random()*10))+',36%,'+l+'%)';
+       const l=Math.floor(42+random()*14);
+       g.fillStyle='hsl('+(100+Math.floor(random()*10))+',22%,'+l+'%)';
        g.beginPath();
        g.ellipse(lx,ly,12+random()*14,7+random()*9,random()*Math.PI,0,Math.PI*2);
        g.fill();
@@ -88,8 +88,8 @@ globalThis.RCBSVegetation=(()=>{
      const cx=256+Math.cos(a)*rad,cy=248+Math.sin(a)*rad*.9;
      for(let j=0;j<12;j++){
        const lx=cx+(random()-.5)*42,ly=cy+(random()-.5)*38;
-       const l=Math.floor(33+random()*15);
-       g.fillStyle='hsl('+(90+Math.floor(random()*14))+',42%,'+l+'%)';
+       const l=Math.floor(60+random()*16);
+       g.fillStyle='hsl('+(88+Math.floor(random()*14))+',24%,'+l+'%)';
        g.beginPath();
        g.ellipse(lx,ly,9+random()*12,5+random()*7,random()*Math.PI,0,Math.PI*2);
        g.fill();
@@ -101,8 +101,8 @@ globalThis.RCBSVegetation=(()=>{
      const cx=256+Math.cos(a)*rad,cy=218+Math.sin(a)*rad*.82;
      for(let j=0;j<9;j++){
        const lx=cx+(random()-.5)*34,ly=cy+(random()-.5)*30;
-       const l=Math.floor(49+random()*18);
-       g.fillStyle='hsl('+(78+Math.floor(random()*14))+',50%,'+l+'%)';
+       const l=Math.floor(78+random()*16);
+       g.fillStyle='hsl('+(76+Math.floor(random()*14))+',28%,'+l+'%)';
        g.beginPath();
        g.ellipse(lx,ly,7+random()*10,4+random()*6,random()*Math.PI,0,Math.PI*2);
        g.fill();
@@ -211,30 +211,35 @@ globalThis.RCBSVegetation=(()=>{
    const blocked=ctx.getImageData(0,0,2048,768).data;
    mask.width=mask.height=0;
    const blades=[],tones=[];
-   for(let i=0;i<9;i++){
-     const a=2.4*i,x=.63*Math.cos(a),z=.63*Math.sin(a),h=.48+.52*random();
-     const dx=.29*Math.sin(a),dz=.29*Math.cos(a); blades.push(x-dx,0,z+dz,x+dx,0,z-dz,x*1.52+.16,h,z*1.52);
-     tones.push(.53,.57,.40,.62,.68,.46,1.34,1.32,1.04);
+   for(let i=0;i<7;i++){
+     const a=2.39996*i,x=.56*Math.cos(a),z=.56*Math.sin(a),h=.52+.54*random();
+     const dx=.32*Math.sin(a),dz=.32*Math.cos(a);
+     blades.push(x-dx,0,z+dz,x+dx,0,z-dz,x*1.58+.14,h,z*1.58);
+     tones.push(.42,.48,.32,.48,.55,.36,1.22,1.28,.96);
    }
    const tuft=new THREE.BufferGeometry();
    tuft.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));
    tuft.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
-   tuft.setAttribute('uv',new THREE.Float32BufferAttribute(Array.from({length:9},()=>[0,0,1,0,.5,1]).flat(),2));
+   tuft.setAttribute('uv',new THREE.Float32BufferAttribute(Array.from({length:7},()=>[0,0,1,0,.5,1]).flat(),2));
    tuft.computeVertexNormals();
    const straw=new THREE.Color(.34,.28,.11);
    const grassMat=sway(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),.32);
    globalThis.RCBSCoast?.applyAerial?.(grassMat);
    const grass=batch('Infield tussocks',tuft,grassMat,grassCapacity,false);
    let n=0;
+   const priorityCount=Math.floor(grassCapacity*.72);
    for(let i=0;i<26000&&n<grassCapacity;i++){
-     const cx=30+random()*1600,cz=339+random()*296;
+     // Focus 72% of tufts near apron, parallel taxiway N, links A-D, and runway shoulders.
+     const nearOps=n<priorityCount;
+     const cx=nearOps?(680+random()*970):(30+random()*1600);
+     const cz=nearOps?(245+random()*355):(339+random()*296);
      for(let j=0;j<6&&n<grassCapacity;j++){
        const x=cx+random()*4,z=cz+random()*3;
-       if(blocked[4*(Math.floor(z)*2048+Math.floor(x))+3]||Math.abs(z-544.3+.0062*x)<36||
+       if(blocked[4*(Math.floor(z)*2048+Math.floor(x))+3]||Math.abs(z-544.3+.0062*x)<32||
           (z>566&&(x<150||x>1510))||(x<740&&z<443)||(z>575&&x>1320&&x<1490))continue;
-       const h=(.025+.036*random()**2)*(1+.18*Math.sin(cx*.34+cz*.28));
-       color.setRGB(.10,.175,.046).lerp(straw,.34+.28*Math.sin(cx*.054+cz*.09)+random()*.15);
-       place(grass,n++,siteX(x),terrainHeight(x,z)-.002,siteZ(z),.064,h,.059,random()*6.28,color);
+       const h=(.024+.034*random()**2)*(1+.18*Math.sin(cx*.34+cz*.28));
+       color.setRGB(.09,.168,.044).lerp(straw,.30+.26*Math.sin(cx*.054+cz*.09)+random()*.14);
+       place(grass,n++,siteX(x),terrainHeight(x,z)-.002,siteZ(z),.068,h,.062,random()*6.28,color);
      }
    }
    grass.count=n;
@@ -303,9 +308,9 @@ globalThis.RCBSVegetation=(()=>{
    brush.drawImage(atlas,0,0,256,256);
    brush.globalCompositeOperation='source-atop';
    const light=brush.createLinearGradient(0,18,0,238);
-   light.addColorStop(0,'rgba(255,255,235,0.22)');
-   light.addColorStop(0.55,'rgba(255,255,255,0)');
-   light.addColorStop(1,'rgba(12,26,14,0.48)');
+   light.addColorStop(0,'rgba(255,255,245,0.42)');
+   light.addColorStop(0.55,'rgba(255,255,255,0.12)');
+   light.addColorStop(1,'rgba(24,36,24,0.38)');
    brush.fillStyle=light;
    brush.fillRect(0,0,256,256);
    brush.globalCompositeOperation='source-over';
@@ -355,7 +360,7 @@ globalThis.RCBSVegetation=(()=>{
    }
    let turf=null, turfCapacity=0;
    function updateGrass(q){
-     const capacity=q.grass>0?(RCBSQuality.compact?8500:85000):0;
+     const capacity=q.grass>0?(RCBSQuality.compact?6500:48000):0;
      if(capacity!==turfCapacity){
        // Release the old allocation before building its replacement.
        const material=turf?.[0]?.material;

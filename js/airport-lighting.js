@@ -605,6 +605,8 @@ function createAirportRenderer(surface) {
     shader.uniforms.hasSat=uniforms.hasSat;
     shader.uniforms.satNear=uniforms.satNear;
     shader.uniforms.hasNear=uniforms.hasNear;
+    shader.uniforms.turfMap={value:turfTextures.map};
+    shader.uniforms.turfNormal={value:turfTextures.normal};
    }
    shader.fragmentShader=shader.fragmentShader.replace(groundGLSL,groundGLSL+helpers+'\n');
    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n'+fragment);
@@ -633,16 +635,84 @@ function createAirportRenderer(surface) {
   return mask;
  }
  const vergeGLSL=`
- uniform sampler2D vergeMask,satMap,satNear;
+ uniform sampler2D vergeMask,satMap,satNear,turfMap,turfNormal;
  uniform float hasSat,hasNear;
  float pavingCoverage(vec2 pos){
   return texture2D(vergeMask,(pos-vec2(0.,160.))/vec2(2048.,512.)).a;
  }
  vec3 vergeTint(vec2 pos){
   float mixDry=.35*kNoise(pos*.22)+.65*kNoise(pos*1.63);
-  return mix(vec3(.114,.128,.055),vec3(.39,.31,.182),mixDry);
+  vec3 turfTex=texture2D(turfMap,pos*.09).rgb;
+  return mix(vec3(.095,.122,.048),vec3(.34,.28,.165),mixDry)*(.82+.36*turfTex);
  }
  `;
+ // Tileable 512x512 procedural turf albedo + tangent-space normal map for close-up detail.
+ function makeTurfTextures(){
+  const size=512;
+  const alb=document.createElement('canvas');
+  alb.width=alb.height=size;
+  const g=alb.getContext('2d');
+  g.fillStyle='#7e8c68';
+  g.fillRect(0,0,size,size);
+  const hgt=new Float32Array(size*size);
+  let s=135791;
+  const rnd=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
+  // Soft organic soil/moss blotches wrapped across edges for seamless tiling.
+  for(let i=0;i<240;i++){
+   const x=rnd()*size,y=rnd()*size,r=14+rnd()*26;
+   const l=42+Math.floor(rnd()*22),sat=16+Math.floor(rnd()*16),hue=74+Math.floor(rnd()*26);
+   g.fillStyle=`hsla(${hue},${sat}%,${l}%,0.18)`;
+   for(const ox of [-size,0,size])for(const oy of [-size,0,size]){
+    if(x+ox+r<0||x+ox-r>size||y+oy+r<0||y+oy-r>size)continue;
+    g.beginPath();g.arc(x+ox,y+oy,r,0,Math.PI*2);g.fill();
+   }
+  }
+  // Multi-directional fine grass blades & thatch strokes.
+  for(let i=0;i<4200;i++){
+   const x=rnd()*size,y=rnd()*size,len=5+rnd()*10,ang=rnd()*Math.PI*2;
+   const dx=Math.cos(ang)*len,dy=Math.sin(ang)*len;
+   const hue=70+Math.floor(rnd()*34),sat=22+Math.floor(rnd()*26),lit=36+Math.floor(rnd()*34);
+   g.strokeStyle=`hsla(${hue},${sat}%,${lit}%,0.55)`;
+   g.lineWidth=1+rnd()*1.3;
+   for(const ox of [-size,0,size])for(const oy of [-size,0,size]){
+    const px=x+ox,py=y+oy;
+    if(px+16<0||px-16>size||py+16<0||py-16>size)continue;
+    g.beginPath();g.moveTo(px,py);g.lineTo(px+dx,py+dy);g.stroke();
+   }
+   // Stamp blade elevation into heightfield for matching normal map.
+   const steps=6;
+   for(let k=0;k<=steps;k++){
+    const ix=((Math.round(x+dx*k/steps)%size)+size)%size;
+    const iy=((Math.round(y+dy*k/steps)%size)+size)%size;
+    hgt[iy*size+ix]=Math.min(1,hgt[iy*size+ix]+.28*(k/steps));
+   }
+  }
+  const nrmCanvas=document.createElement('canvas');
+  nrmCanvas.width=nrmCanvas.height=size;
+  const ng=nrmCanvas.getContext('2d');
+  const img=ng.createImageData(size,size),d=img.data;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const xm=(x-1+size)%size,xp=(x+1)%size,ym=(y-1+size)%size,yp=(y+1)%size;
+   const gx=(hgt[y*size+xp]-hgt[y*size+xm])*1.65;
+   const gy=(hgt[yp*size+x]-hgt[ym*size+x])*1.65;
+   const inv=1/Math.hypot(gx,gy,1);
+   const idx=4*(y*size+x);
+   d[idx]=Math.round((-gx*inv*.5+.5)*255);
+   d[idx+1]=Math.round((-gy*inv*.5+.5)*255);
+   d[idx+2]=Math.round((inv*.5+.5)*255);
+   d[idx+3]=255;
+  }
+  ng.putImageData(img,0,0);
+  const map=new THREE.CanvasTexture(alb);
+  const normal=new THREE.CanvasTexture(nrmCanvas);
+  for(const t of [map,normal]){
+   t.wrapS=t.wrapT=THREE.RepeatWrapping;
+   t.anisotropy=4;
+   t.needsUpdate=true;
+  }
+  return {map,normal};
+ }
+ const turfTextures=makeTurfTextures();
  const meadow=fieldMaterial('rcbs-meadow-4',`
   vec2 p=vGPos.xz/.16+vec2(836.,470.5);
   vec2 q=mat2(.83,.56,-.56,.83)*p;
@@ -660,8 +730,13 @@ function createAirportRenderer(surface) {
   }
   float fleck=.5+.48*mottling*patchFade+dot(blades,vec2(.31,.21));
   float dry=broad*.45+kNoise(p*.103)*.34+fleck*.21;
+  // Sample tileable turf texture at two rotated scales to avoid repetition while staying crisp up close.
+  vec3 turfTexA=texture2D(turfMap,vGPos.xz*.38).rgb;
+  vec3 turfTexB=texture2D(turfMap,(mat2(.8,.6,-.6,.8)*vGPos.xz)*.17).rgb;
+  vec3 turfDetail=mix(turfTexA,turfTexB,.45);
   vec3 sod=mix(vec3(.048,.102,.032),vec3(.138,.212,.058),smoothstep(.18,.58,dry));
   sod=mix(sod,vec3(.245,.252,.092),smoothstep(.54,.84,dry));
+  sod*=mix(vec3(1.),.74+.58*turfDetail,patchFade);
   float banks=exp(-pow(abs(p.y-492.)/14.,2.))*exp(-pow(abs(p.x-460.)/150.,2.))
              +exp(-pow(abs(p.y-594.)/16.,2.))*exp(-pow(abs(p.x-735.)/95.,2.));
   float west=1.-smoothstep(70.,280.,p.x);
@@ -713,6 +788,19 @@ function createAirportRenderer(surface) {
    diffuseColor.rgb=fieldCol;
   }
  `,vergeGLSL);
+ meadow.onBeforeCompile=(() => {
+  const prev=meadow.onBeforeCompile;
+  return s=>{
+   prev.call(meadow,s);
+   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
+    #include <normal_fragment_maps>
+    if(bladeFade>.001&&keepField>.001){
+     vec2 tN=texture2D(turfNormal,vGPos.xz*.38).xy*2.-1.;
+     normal=normalize(normal+mat3(viewMatrix)*vec3(tN.x,0.,tN.y)*.28*bladeFade*keepField*(1.-pv)*(1.-dune));
+    }
+   `);
+  };
+ })();
  const wornPaint=fieldMaterial('rcbs-worn-1',`
   float pigment=kNoise(vGPos.xz*3.5)*.54+kNoise(vGPos.xz*17.)*.46;
   diffuseColor.rgb=mix(vec3(.083,.093,.098),diffuseColor.rgb,.28+.59*smoothstep(.22,.69,pigment));
