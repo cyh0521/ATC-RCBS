@@ -31,7 +31,7 @@
   }
   if(!Array.isArray(m.events))return [...errors,'事件必須是陣列'];
   for(const e of m.events){
-   if(!e||!['time','phase'].includes(e.trigger)||!['weather','message','goAround'].includes(e.action)){errors.push('事件類型無效');continue;}
+   if(!e||!['time','phase'].includes(e.trigger)||!['weather','message','goAround','airportClose'].includes(e.action)){errors.push('事件類型無效');continue;}
    if(e.trigger==='time'&&!num(e.at,0,86400))errors.push('事件時間無效');
    if(e.trigger==='phase'&&(!ids.has(e.flight)||!['gate','arrival','holding','approach','roll','parked','takeoff','air','departed','missed'].includes(e.phase)))errors.push('事件目標或階段無效');
    if(e.action==='weather'&&!wx(e))errors.push('事件天候無效');

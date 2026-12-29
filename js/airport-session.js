@@ -105,6 +105,14 @@ function pushbackFacing(f,rwy){
 }
 
 const isProp=f=>/ATR|DH8|Q400|SF34|C[\s-]?130/i.test(f?.model||'');
+function approachWindProfile(f){
+ const m=String(f?.model||'');
+ if(/ATR|DH8|Q400|SF34/i.test(m))return {vFinal:118,maxCrab:.24,gustScale:1.35,gustFreq:1.22,wingLowMax:.068,decrabStart:.945,decrabEnd:.992,flarePitch:.048};
+ if(/C[\s-]?130/i.test(m))return {vFinal:125,maxCrab:.22,gustScale:.95,gustFreq:.90,wingLowMax:.052,decrabStart:.945,decrabEnd:.992,flarePitch:.045};
+ if(/MD-?82/i.test(m))return {vFinal:140,maxCrab:.21,gustScale:.95,gustFreq:1.0,wingLowMax:.045,decrabStart:.948,decrabEnd:.994,flarePitch:.068};
+ if(/A321/i.test(m))return {vFinal:148,maxCrab:.20,gustScale:.78,gustFreq:.88,wingLowMax:.036,decrabStart:.950,decrabEnd:.995,flarePitch:.058};
+ return {vFinal:145,maxCrab:.20,gustScale:.90,gustFreq:.95,wingLowMax:.040,decrabStart:.948,decrabEnd:.994,flarePitch:.062};
+}
 const airPace=3.5;
 const AIR_SPEEDS={
  jet:{arrival:250,hold:210,initial:200,final:145,climb:135,accel:205,depart:250,missed:215},
@@ -238,7 +246,7 @@ const radioDur=msg=>Math.max(2.6,Math.min(5.8,1.4+msg.length*.095));
 class AirportSession {
  constructor(mission=globalThis.ATC_MISSION){
   this.rate=1;this.lang='zh';
-  this.time=0;this.realTime=0;this.seat='GND';this.selected=0;this.paused=false;this.done=false;this.crash=null;this.allDoneAt=null;this.runway=null;this.runwayClosedUntil=0;this.rain=0;this.misses=0;this.score=0;this.scoreEvents=[];this.conflict=null;this.weather='morning';this.airportStatus='';this.events=[];this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};this.wind={dir:60,spd:12};this.atisSeq=0;this.atisCodeIdx=0;this.atisKey='';this.atisStarted=true;
+  this.time=0;this.realTime=0;this.seat='GND';this.selected=0;this.paused=false;this.done=false;this.crash=null;this.allDoneAt=null;this.runway=null;this.runwayClosedUntil=0;this.airportClosed=false;this.rain=0;this.misses=0;this.score=0;this.scoreEvents=[];this.conflict=null;this.weather='morning';this.airportStatus='';this.events=[];this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};this.wind={dir:60,spd:12};this.atisSeq=0;this.atisCodeIdx=0;this.atisKey='';this.atisStarted=true;
   if(mission){this.loadMission(mission);return;}
   const flight=(id,model,owner,phase,position,airline,route,sched,gear=1)=>({id,model,owner,radio:owner,phase,position,airline,route,sched,actualTime:null,heading:0,pitch:0,bank:0,gear,path:[],busy:0,reported:false,last:'尚無許可',handoff:null,wait:0,idleWait:0,held:false,slowed:false});
   this.planes=[
@@ -297,9 +305,9 @@ class AirportSession {
   m=FleetVariants.normalizeMission(m);
   this.mission=JSON.parse(JSON.stringify(m));this.missionEvents=this.mission.events.map(e=>({...e,at:typeof e.at==='number'?toSimSec(e.at):e.at,fired:false}));
   this.freeMode=!!m.freeMode;this.startMinutes=typeof m.startMinutes==='number'?m.startMinutes:null;
-  this.divertOnGoAround=!!m.divertOnGoAround;
+  this.divertOnGoAround=typeof m.divertOnGoAround==='number'?Math.max(0,Math.floor(m.divertOnGoAround)):(m.divertOnGoAround?1:0);
   this.weather=m.weather.preset;this.wind={dir:m.weather.dir,spd:m.weather.spd};
-  this.rain=typeof m.weather.rain==='number'?m.weather.rain:0;this.runwayClosedUntil=0;
+  this.rain=typeof m.weather.rain==='number'?m.weather.rain:0;this.runwayClosedUntil=0;this.airportClosed=false;this.airportStatus='';
   this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};
   this.planes=m.flights.map(d=>{
    const arrival=d.kind==='arrival',owner=arrival?'APP':'GND';
@@ -329,6 +337,21 @@ class AirportSession {
    if(e.action==='weather'){this.setWeather(e.preset);this.wind={dir:e.dir,spd:e.spd};if(typeof e.rain==='number')this.rain=e.rain;this.atisKey='';this.updateAtis();}
    if(e.action==='message')this.note('TWR','任務',e.message,e.message);
    if(e.action==='goAround'&&f&&['approach','holding','arrival'].includes(f.phase))this.goAround(f);
+   if(e.action==='airportClose'){
+    this.airportClosed=true;
+    this.airportStatus=e.status||'颱風關場（僅供離場撤離）';
+    this.atisKey='';this.updateAtis();
+    this.raiseConflict(this.t('⚠ 颱風關場！暫停進場，所有未落地來機主動折返本島','⚠ Airport closed due to typhoon! All inbound flights diverting'),8);
+    for(const p of this.planes){
+     if(p.kind==='arrival'&&['arrival','holding','approach','missed'].includes(p.phase)){
+      if(p.spawnAt>this.time){
+       p.spawnAt=0;p.phase='departed';p.returnRoute='';p.diverted=true;p.completedAt=this.time;
+      }else{
+       this.divertFlight(p,true);
+      }
+     }
+    }
+   }
   }
  }
  t(zh,en){return this.lang==='en'?en:zh}
@@ -518,18 +541,20 @@ class AirportSession {
     }else if(f._holdMenu==='SANDY'){
      out.push(['holdSandy3000','3000 呎'],['holdSandy4000','4000 呎'],['holdSandy5000','5000 呎'],['holdMenuBack','返回']);
     }else{
-     out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
-     if(this.canVisualApproach(f))out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
+     if(!this.airportClosed){
+      out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
+      if(this.canVisualApproach(f))out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
+     }
      out.push(['menuSpica','SPICA 盤旋'],['menuSandy','SANDY 盤旋']);
-     if(this.divertOnGoAround)out.push(['divert','指示折返本島']);
     }
     break;
    case 'holding':{
     const fix=f.holdFix||'SPICA',cur=f.holdAltFt||(fix==='SANDY'?3000:4000);
     const alts=fix==='SANDY'?[3000,4000,5000]:[4000,5000,6000];
-    out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
-    if(this.canVisualApproach(f))out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
-    if(this.divertOnGoAround)out.push(['divert','指示折返本島']);
+    if(!this.airportClosed){
+     out.push(['ils','06 ILS 進場'],['ils24','24 ILS 進場']);
+     if(this.canVisualApproach(f))out.push(['vis06','06 目視進場'],['vis24','24 目視進場']);
+    }
     for(const a of alts){
      if(a!==cur)out.push(['alt'+fix+a,(a<cur?'降至 ':'升至 ')+a+' 呎']);
     }
@@ -538,7 +563,7 @@ class AirportSession {
    case 'approach':
     if(s==='APP'&&!f.slowed&&f.path.length>1)out.push(['slow','減速']);
     if(s==='TWR'){
-     if(!f.land&&!(this.runwayClosedUntil>this.time)){
+     if(!f.land&&!this.airportClosed&&!(this.runwayClosedUntil>this.time)){
       if(isProp(f)){
        if(f.rwy==='24')out.push(['landB','落地／B 脫離'],['landC','落地／C 脫離']);
        else out.push(['landC','落地／C 脫離'],['land','落地／B 脫離']);
@@ -863,6 +888,7 @@ class AirportSession {
  }
  goAround(f,reason){
   f.land=false;f.visualApproach=false;f.pendingActs=[];
+  f._goArounds=(f._goArounds||0)+1;
   if(reason==='crosswind'||reason==='fog'){
    f._wxGoArounds=(f._wxGoArounds||0)+1;
    if(reason==='crosswind'){
@@ -898,7 +924,7 @@ class AirportSession {
   this.addScore(100,f.id+' 安全折返本島');
  }
  restartApproach(f){
-  if(this.divertOnGoAround){this.divertFlight(f,false);return;}
+  if(this.divertOnGoAround&&(f._goArounds||0)>=this.divertOnGoAround){this.divertFlight(f,false);return;}
   const rwy=f.rwy||'06';this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.SPICA,spicaAltitude),'arrival']]));f.last='重新排序至 SPICA';this.note('APP',f.id,'重新加入，請求 ILS '+rwy+'。','Re-established, request ILS Runway '+rwy+' approach, '+f.id+'.');
  }
  arrived(f){
@@ -939,7 +965,7 @@ class AirportSession {
      const msg=this.t('⚠ 跑道衝突：'+this.runway+' 正在使用跑道','⚠ Runway conflict: '+this.runway+' using runway');
      this.note('TWR',f.id,msg);this.raiseConflict(msg);
     }
-    this.runway=f.id;f.actualTime=this.time;this.addScore(f.priority?200:100,f.id+(f.priority?' 醫療後送優先接地':' 安全接地'));
+    this.runway=f.id;f._goArounds=0;f.actualTime=this.time;this.addScore(f.priority?200:100,f.id+(f.priority?' 醫療後送優先接地':' 安全接地'));
     {const baseRoll=isProp(f)?18:(f.exitName==='A'||f.exitName==='D'?30:24);
     const rollDur=this.rain?Math.round(baseRoll*1.35):baseRoll;
     if(f.rwy==='24')this.route(f,'roll',[[[f.exitX+34,rx(f.exitX+34),0],rollDur,null,'rollout']]);
@@ -965,7 +991,7 @@ class AirportSession {
      this.note('GND',f.id,'已停妥。','Parked at bay, '+f.id+'.');
     }
     break;
-   case 'missed':if(this.divertOnGoAround){this.divertFlight(f,false);}else if(f.owner==='APP'&&!f.handoff)this.restartApproach(f);break;
+   case 'missed':if(this.divertOnGoAround&&(f._goArounds||0)>=this.divertOnGoAround){this.divertFlight(f,false);}else if(f.owner==='APP'&&!f.handoff)this.restartApproach(f);break;
   }
  }
  tick(dt){
@@ -1117,28 +1143,58 @@ class AirportSession {
      targetHeading=heading;
      f.towBarHeading=barHeading;
     }else if(leg.reverse)targetHeading+=Math.PI;
+    const smooth=(a,b,v)=>{const u=Math.max(0,Math.min(1,(v-a)/(b-a)));return u*u*(3-2*u)};
+    const prof=approachWindProfile(f);
     if(['arrival','holding','approach','missed','air','departed'].includes(f.phase)){
-     let crab=0,gustBank=0,gustPitch=0;
-     if(f.phase==='approach'&&f.position[2]<1800/sceneFeet){
+     let crab=0,gustBank=0,gustPitch=0,wingLowBank=0,decrabProgress=0;
+     const inFinal=f.phase==='approach'&&f.path.length===1;
+     if(f.phase==='approach'&&f.position[2]<2000/sceneFeet){
+      if(f._gustSeed===undefined){
+       let h=0;for(let k=0;k<(f.id||'').length;k++)h=(h*31+f.id.charCodeAt(k))%997;
+       f._gustSeed=(h/997)*Math.PI*2;
+      }
       const rwyHdg=f.rwy==='24'?243.39*Math.PI/180:63.36*Math.PI/180;
       const crossKt=Math.sin(this.wind.dir*Math.PI/180-rwyHdg)*this.wind.spd;
-      const decrab=f.path.length===1?1-Math.max(0,Math.min(1,(p-.84)/.12)):1;
-      crab=Math.max(-.11,Math.min(.11,crossKt*.0045))*decrab;
-      const gustAmp=Math.max(.003,Math.min(.018,this.wind.spd/1200));
-      const altFade=Math.min(1,f.position[2]/3)*decrab;
-      gustBank=(Math.sin(this.time*.55+1.1)+.5*Math.sin(this.time*.95+2.7))*gustAmp*altFade;
-      gustPitch=Math.sin(this.time*.7)*.003*(this.wind.spd/20)*altFade;
+      const xwAbs=Math.abs(crossKt);
+      if(inFinal){
+       const rawCrab=Math.asin(Math.max(-.35,Math.min(.35,crossKt/prof.vFinal)));
+       const fullCrab=Math.max(-prof.maxCrab,Math.min(prof.maxCrab,rawCrab));
+       const crabIn=Math.min(1,p/.08);
+       decrabProgress=smooth(prof.decrabStart,prof.decrabEnd,p);
+       crab=fullCrab*crabIn*(1-decrabProgress);
+       const xwFactor=Math.max(0,Math.min(1,(xwAbs-6)/20));
+       const wingLowEnv=Math.sin(Math.PI*smooth(prof.decrabStart-.02,.996,p));
+       wingLowBank=Math.sign(crossKt)*prof.wingLowMax*xwFactor*wingLowEnv;
+      }
+      const effWind=this.wind.spd+xwAbs*.45+(this.rain>0?this.rain*5:0);
+      const turb=Math.max(0,(effWind-6)/28);
+      const gustRollAmp=Math.min(.11,(.004+turb*.058)*prof.gustScale);
+      const gustPitchAmp=Math.min(.026,(.0015+turb*.015)*prof.gustScale);
+      const wt=this.time*prof.gustFreq+f._gustSeed;
+      const rollWave=.52*Math.sin(wt*1.15)+.33*Math.sin(wt*2.37+1.4)+.15*Math.sin(wt*4.1+2.9);
+      const pitchWave=.60*Math.sin(wt*.92+.7)+.40*Math.sin(wt*2.05+2.1);
+      const touchFade=inFinal?(1-smooth(.975,.998,p)):1;
+      const altFade=Math.min(1,f.position[2]/.8)*touchFade;
+      gustBank=rollWave*gustRollAmp*altFade;
+      gustPitch=pitchWave*gustPitchAmp*altFade;
      }
-     const diff=((targetHeading+crab-f.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
+     // Keep crab/decrab rudder yaw decoupled from coordinated turn bank.
+     const prevCrab=f._crab||0;
+     const baseHeading=f.heading-prevCrab;
+     const trackDiff=((targetHeading-baseHeading+Math.PI*3)%(Math.PI*2))-Math.PI;
      const maxTurn=.20*step;
-     const turn=Math.sign(diff)*Math.min(Math.abs(diff),maxTurn,Math.abs(diff)*1.4*step);
-     f.heading+=turn;
-     const rawTurnRate=step>1e-5?turn/step:0;
+     const trackTurn=Math.sign(trackDiff)*Math.min(Math.abs(trackDiff),maxTurn,Math.abs(trackDiff)*1.4*step);
+     const crabDiff=crab-prevCrab;
+     const crabRate=decrabProgress>0?.55:.24;
+     const crabStep=Math.sign(crabDiff)*Math.min(Math.abs(crabDiff),crabRate*step,Math.abs(crabDiff)*(decrabProgress>0?6.5:2.8)*step);
+     f._crab=prevCrab+crabStep;
+     f.heading=baseHeading+trackTurn+f._crab;
+     const rawTurnRate=step>1e-5?trackTurn/step:0;
      f._turnRate=(f._turnRate||0)+(rawTurnRate-(f._turnRate||0))*Math.min(1,2.8*step);
      const bankGain=isProp(f)?3.8:4.8;
-     const targetBank=Math.max(-.48,Math.min(.48,Math.atan(f._turnRate*bankGain)+gustBank));
-     const bankDiff=targetBank-(f.bank||0),maxBankStep=.32*step;
-     f.bank=(f.bank||0)+Math.sign(bankDiff)*Math.min(Math.abs(bankDiff),maxBankStep,Math.abs(bankDiff)*2.4*step);
+     const targetBank=Math.max(-.48,Math.min(.48,Math.atan(f._turnRate*bankGain)+wingLowBank+gustBank));
+     const bankDiff=targetBank-(f.bank||0),maxBankStep=(inFinal?.42:.32)*step;
+     f.bank=(f.bank||0)+Math.sign(bankDiff)*Math.min(Math.abs(bankDiff),maxBankStep,Math.abs(bankDiff)*(inFinal?3.2:2.4)*step);
      f._gustPitch=gustPitch;
     }else{
      const diff=((targetHeading-f.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
@@ -1147,17 +1203,17 @@ class AirportSession {
      // sideways drift. Keep the turn-rate limit for initial large alignment.
      if(bend&&f.position[2]<.3&&Math.abs(diff)<.4)f.heading+=diff;
      else f.heading+=Math.sign(diff)*Math.min(Math.abs(diff),maxTurn);
+     f._crab=0;
      f.bank=(f.bank||0)*(1-Math.min(1,5*step));
      f._gustPitch=0;
     }
-    const smooth=(a,b,v)=>{const u=Math.max(0,Math.min(1,(v-a)/(b-a)));return u*u*(3-2*u)};
     let targetPitch=0;
     if(f.phase==='takeoff'){const lo=isProp(f)?.54:.68;targetPitch=.11*smooth(lo-.13,lo,p)+.09*smooth(lo,lo+.16,p);}
     else if(f.phase==='air'||f.phase==='missed'||f.phase==='departed'){
      const vsFps=step>1e-5?(f.position[2]-prevZ)*sceneFeet/step:0,leveled=f.maxAltFt&&f.phase==='air'&&Math.abs(f.position[2]*sceneFeet-f.maxAltFt)<=40&&Math.abs(vsFps)<12;
      targetPitch=vsFps<-15?-.03:(leveled?.02:.20-.05*smooth(60,120,f.position[2]));
     }
-    else if(f.phase==='approach')targetPitch=(f.path.length===1?.025+.06*smooth(.93,.99,p):.025)+(f._gustPitch||0);
+    else if(f.phase==='approach')targetPitch=(f.path.length===1?.022+prof.flarePitch*smooth(.93,.99,p):.022)+(f._gustPitch||0);
     const pitchRate=f.phase==='takeoff'?2.4:f.phase==='roll'?.9:f.phase==='missed'?1.3:1.8;
     f.pitch=(f.pitch||0)+(targetPitch-(f.pitch||0))*Math.min(1,pitchRate*step);
     let targetGear=1;

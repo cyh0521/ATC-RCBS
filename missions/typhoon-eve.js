@@ -3,8 +3,8 @@ window.ATC_MISSION = {
   "id": "typhoon-eve",
   "title": "颱風前夕・搶班撤離",
   "startMinutes": 840,
-  "divertOnGoAround": true,
-  "description": "下午 14:00，颱風外圍環流逼近金門尚義機場，陣風與雨勢將逐步增強。場內三架班機正準備撤離返回臺灣本島，七架本島來機也搶在關場前趕來接運旅客。落地後的班機必須儘速整備返航躲避風雨；若進場班機因強側風與暴雨無法落地而重飛，將被迫直接折返本島。",
+  "divertOnGoAround": 2,
+  "description": "颱風外圍環流逼近金門，陣風與雨勢將逐步增強。班機搶在關場前趕來疏運旅客，落地後必須儘速整備，返回臺灣本島躲避風雨；若進場班機因強側風與暴雨無法落地而重飛，可能放棄降落直接折返。",
   "weather": {
     "preset": "crosswind",
     "dir": 10,
@@ -57,30 +57,6 @@ window.ATC_MISSION = {
       "returnDestEn": "",
       "callZh": "金門地面，4 號停機位，已抄收資訊 A，往高雄防颱撤離，申請 IFR 離場許可，B78812。",
       "callEn": "Kinmen Ground, B78812 at Bay 4, Information Alpha, destination Kaohsiung, request IFR clearance.",
-      "approachAltitude": 4000,
-      "variant": "standard"
-    },
-    {
-      "id": "FE064",
-      "model": "MD-82",
-      "livery": "fat",
-      "airline": "遠東航空",
-      "route": "往 台北松山 (RCSS)",
-      "kind": "departure",
-      "position": [
-        1476,
-        307.6,
-        0
-      ],
-      "altitude": 0,
-      "sched": 1440,
-      "enterAt": 0,
-      "callAt": 228,
-      "returnRoute": "",
-      "returnDestZh": "",
-      "returnDestEn": "",
-      "callZh": "金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，FE064。",
-      "callEn": "Kinmen Ground, FE064 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.",
       "approachAltitude": 4000,
       "variant": "standard"
     },
@@ -260,7 +236,7 @@ window.ATC_MISSION = {
       "trigger": "time",
       "at": 1920,
       "action": "message",
-      "message": "【颱風警報】颱風外圍雨帶移入，轉為大雨且地面風達 345° 24 浬！濕滑跑道側風重飛風險大增，未成功落地班機重飛後將被迫折返本島，請儘速協助場內班機返台撤離。"
+      "message": "【颱風警報】颱風外圍雨帶移入，轉為大雨且地面風達 345° 24 浬！濕滑跑道側風重飛風險大增，進場班機若連續兩次重飛將被迫折返本島，請儘速協助場內班機返台撤離。"
     },
     {
       "trigger": "time",
@@ -275,11 +251,22 @@ window.ATC_MISSION = {
       "trigger": "time",
       "at": 3360,
       "action": "message",
-      "message": "【關場預告】陣風增強至 335° 28 浬，金門機場即將關場！來機若無法安全降落或經近場指示皆將折返本島，請優先清空場內所有撤離航班。"
+      "message": "【關場預告】陣風增強至 335° 28 浬，金門機場即將關場！來機若連續兩次重飛將被迫折返本島，請優先清空場內所有撤離航班。"
+    },
+    {
+      "trigger": "time",
+      "at": 4200,
+      "action": "airportClose"
+    },
+    {
+      "trigger": "time",
+      "at": 4200,
+      "action": "message",
+      "message": "【颱風關場】受颱風強風豪雨影響，金門機場正式關閉進場！空中所有未落地來機已主動折返本島，請儘速協助場內航班完成撤離。"
     }
   ],
   "briefing": {
-    "objective": "在颱風關場前將場內所有航班（含成功落地之班機整備返航）安全送回臺灣本島；未能成功降落的來機則於重飛後或由近場指示折返本島。",
-    "focus": "本關隨時間由小雨轉為暴雨強側風，落地滾行距離加長且重飛機率大幅提升；ATR 可利用交叉口加速離場，近場席亦可使用「指示折返本島」主動疏散高風險來機。"
+    "objective": "在颱風關場前將場內所有航班（含成功落地之班機整備返航）安全送回臺灣本島；連續兩次重飛的來機將自行折返本島。",
+    "focus": "本關隨時間由小雨轉為暴雨強側風，落地滾行距離加長且重飛機率大幅提升；ATR 可利用交叉口加速離場，並留意連續重飛折返與場內撤離順序。"
   }
 };
