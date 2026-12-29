@@ -839,3 +839,129 @@ function westApronBuildings(T){
  return root;
 }
 
+// Kinmen Terminal Surveillance Radar (TAR) — red/white checkerboard 2-story equipment
+// building with rooftop red safety railing, rotating red LVA SSR planar array, and steel lightning mast.
+function kinmenTarRadar(T){
+ const root=new T.Group(),cube=new T.BoxGeometry(),rod=new T.CylinderGeometry(1,1,1,12),batches=new Map();
+ root.name='Kinmen TAR radar';
+ function box(c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+  if(!batches.has(c))batches.set(c,[]);
+  const m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(w,h,d));
+  batches.get(c).push(m);
+ }
+ function checkerMat(cols,rows,startRed=true,recess=false){
+  const cv=document.createElement('canvas');
+  cv.width=cols*64;cv.height=rows*64;
+  const c=cv.getContext('2d');
+  for(let r=0;r<rows;r++)for(let col=0;col<cols;col++){
+   const isRed=((r+col)%2===0)===startRed;
+   c.fillStyle=isRed?'#cc2420':'#f0f1ec';
+   c.fillRect(col*64,r*64,64,64);
+  }
+  if(recess){
+   // Dark recessed 1F entrance and 2F balcony alcove on front-right (cols 3..4).
+   c.fillStyle='#2a3034';c.fillRect(3*64+6,2*64+10,2*64-24,2*64-10);
+   c.fillStyle='#5c7480';c.fillRect(3*64+14,3*64+4,46,56);c.fillRect(4*64+2,3*64+4,38,56);
+   c.fillStyle='#1f2529';c.fillRect(3*64+6,1*64+8,2*64-24,1*64-8);
+   c.fillStyle='#6d8591';c.fillRect(3*64+16,1*64+16,42,46);c.fillRect(4*64+2,1*64+16,36,46);
+  }
+  const tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;
+  return new T.MeshStandardMaterial({map:tex,roughness:.76,metalness:.04});
+ }
+ // Concrete compound pad & dark grey plinth.
+ box(0x9a9c95,0,.07,0,15.6,.14,11.6);
+ box(0x4b5054,0,.48,0,11.4,.84,7.6);
+ // Two-story 5x4 front/back, 3x4 side red-and-white checkerboard equipment building.
+ const wallMats=[
+  checkerMat(3,4,false,false), // +X right
+  checkerMat(3,4,true,false),  // -X left
+  new T.MeshStandardMaterial({color:new T.Color(0x888b88).convertSRGBToLinear(),roughness:.88}), // top
+  new T.MeshStandardMaterial({color:new T.Color(0x4b5054).convertSRGBToLinear(),roughness:.9}),  // bottom
+  checkerMat(5,4,true,true),   // +Z front (facing apron)
+  checkerMat(5,4,false,false)  // -Z back
+ ];
+ const body=new T.Mesh(new T.BoxGeometry(11.0,8.2,7.2),wallMats);
+ body.position.set(0,5.0,0);body.castShadow=body.receiveShadow=true;root.add(body);
+ // 2F balcony slab, red-white canopy overhang & galvanized handrail on front-right bay.
+ box(0xd8dad6,2.1,4.85,3.95,4.1,.28,1.1);
+ box(0xcc2420,2.1,7.35,4.05,4.2,.55,1.25);
+ box(0xf0f1ec,1.0,7.35,4.07,1.9,.55,1.26);
+ for(const gx of [.2,1.15,2.1,3.05,4.0])box(0xaab1b5,gx,5.48,4.42,.06,1.0,.06);
+ box(0xaab1b5,2.1,5.96,4.42,3.9,.06,.06);box(0xaab1b5,2.1,5.48,4.42,3.9,.05,.05);
+ // Front accessible concrete ramp & galvanized pipe railings.
+ box(0x949894,-.6,.42,4.35,8.8,.84,1.35);
+ box(0x8a8e8a,-4.8,.22,4.35,1.6,.44,1.35);
+ for(let rx=-4.6;rx<=3.8;rx+=1.2)box(0xb2b8bc,rx,1.35,4.96,.06,1.05,.06);
+ box(0xb2b8bc,-.4,1.85,4.96,8.6,.06,.06);box(0xb2b8bc,-.4,1.35,4.96,8.6,.05,.05);
+ // Rooftop raised radar pedestal room (red/white) + red tubular safety railing.
+ const pedMats=[
+  checkerMat(2,1,true,false),checkerMat(2,1,false,false),
+  new T.MeshStandardMaterial({color:new T.Color(0x909490).convertSRGBToLinear(),roughness:.85}),
+  new T.MeshStandardMaterial({color:new T.Color(0x4b5054).convertSRGBToLinear(),roughness:.9}),
+  checkerMat(3,1,true,false),checkerMat(3,1,false,false)
+ ];
+ const ped=new T.Mesh(new T.BoxGeometry(4.8,1.8,4.2),pedMats);
+ ped.position.set(0,10.0,0);ped.castShadow=ped.receiveShadow=true;root.add(ped);
+ // Red rooftop safety railing around the radar platform.
+ const rw=5.0,rd=4.4,ry=10.9;
+ for(const sx of [-1,1]){
+  box(0xc8231f,sx*rw/2,ry+1.15,0,.07,.07,rd);
+  box(0xc8231f,sx*rw/2,ry+.62,0,.06,.06,rd);
+  for(let z=-rd/2;z<=rd/2+.01;z+=rd/4)box(0xc8231f,sx*rw/2,ry+.6,z,.06,1.2,.06);
+ }
+ for(const sz of [-1,1]){
+  box(0xc8231f,0,ry+1.15,sz*rd/2,rw,.07,.07);
+  box(0xc8231f,0,ry+.62,sz*rd/2,rw,.06,.06);
+  for(let x=-rw/2;x<=rw/2+.01;x+=rw/4)box(0xc8231f,x,ry+.6,sz*rd/2,.06,1.2,.06);
+ }
+ // Stout red cylindrical radar turntable base.
+ const redMat=new T.MeshStandardMaterial({color:new T.Color(0xd2231e).convertSRGBToLinear(),roughness:.42,metalness:.28});
+ const turret=new T.Mesh(rod,redMat);
+ turret.scale.set(.68,1.55,.68);turret.position.set(0,11.68,0);turret.castShadow=true;root.add(turret);
+ // Rotating red open-grid LVA SSR planar array antenna.
+ const rotor=new T.Group();
+ rotor.position.set(0,12.45,0);
+ const hub=new T.Mesh(rod,redMat);hub.scale.set(.56,.38,.56);hub.position.y=.19;rotor.add(hub);
+ const array=new T.Group();
+ array.position.set(0,1.08,0);
+ array.rotation.x=-.07; // Slight upward tilt matching real LVA antenna
+ const aw=8.4,ah=1.55;
+ const addBar=(w,h,d,x,y,z,rx=0,ry=0,rz=0)=>{
+  const m=new T.Mesh(cube,redMat);
+  m.scale.set(w,h,d);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;array.add(m);
+ };
+ addBar(aw,.11,.14,0,ah/2,0);
+ addBar(aw,.11,.14,0,-ah/2,0);
+ addBar(aw,.08,.12,0,0,-.06);
+ for(let i=0;i<=24;i++)addBar(.075,ah,.10,-aw/2+aw*i/24,0,0);
+ // Rear support truss struts from antenna back to turntable hub.
+ for(const sx of [-1,1]){
+  addBar(.09,1.25,.09,sx*1.35,-.62,-.42,.38,0,sx*.62);
+  addBar(.09,1.45,.09,sx*2.65,-.45,-.48,.22,0,sx*1.02);
+ }
+ rotor.add(array);
+ root.add(rotor);
+ root.userData.rotor=rotor;
+ // Front-left short lightning rod + rear-right tall galvanized steel lattice lightning mast.
+ box(0xb8bec2,-5.1,10.2,3.2,.07,2.2,.07);
+ const mx=4.5,mz=-2.5;
+ for(const [lx,lz] of [[-.32,-.28],[.32,-.28],[0,.32]]){
+  box(0xaeb5b8,mx+lx*.7,13.8,mz+lz*.7,.07,9.5,.07);
+ }
+ for(let y=10.2;y<=18.2;y+=1.6){
+  const s=.64*(1-(y-9.1)/16);
+  box(0xaeb5b8,mx,y,mz-s*.45,s,.06,.06);
+  box(0xaeb5b8,mx-s*.25,y,mz+s*.15,.06,.06,s);
+  box(0xaeb5b8,mx+s*.25,y,mz+s*.15,.06,.06,s);
+ }
+ box(0xcad0d4,mx,19.6,mz,.05,2.4,.05); // Top lightning spike
+ const obsBulb=new T.Mesh(new T.SphereGeometry(.16,8,6),new T.MeshBasicMaterial({color:0xff3024,toneMapped:false}));
+ obsBulb.position.set(mx,18.6,mz);root.add(obsBulb);
+ root.userData.mastTop=[mx,18.6,mz];
+ for(const [color,items] of batches){
+  const mesh=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color:new T.Color(color).convertSRGBToLinear(),roughness:.72,metalness:.18}),items.length);
+  items.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);
+ }
+ return root;
+}
+

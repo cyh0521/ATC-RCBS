@@ -355,19 +355,86 @@ function buildAirportDetails(){
   }
   const fenceLoop=[...offsetOutward(west.slice(0,-1),3.2),...p,...offsetOutward(east.slice(1),3.2)];
   const fenceBase=(x,z)=>Math.max(.03,terrainHeight(Math.max(-256,Math.min(1904,x)),Math.max(0,Math.min(676,z))));
-  // Iconic red-and-white alternating frangible picket perimeter fence with dual white rails.
+  // Weathered red-and-white frangible picket perimeter fence with coastal aging and localized damage.
+  let fSeed=20261229;
+  const fRand=()=>((fSeed=(Math.imul(fSeed,1664525)+1013904223)>>>0)/4294967296);
+  const reds=['#a63a33','#96352f','#b24a3f','#8b342d','#7f3831','#9e433a'];
+  const whites=['#d0cec2','#c5c3b6','#d8d6ca','#b8b5a7','#c0bbb0','#cbc7ba'];
+  const railsCol=['#c8c5b8','#bab7aa','#cfcbbd','#a79e8e','#b3afa2'];
+  const damageZones=[[42,48],[195,204],[410,418],[685,695],[960,967],[1245,1255],[1560,1569],[1890,1898],[2145,2152]];
+  const inDamage=d=>damageZones.some(([s,e])=>d>=s&&d<=e);
   let cumDist=0;
   for(let i=1;i<fenceLoop.length;i++){
    const a=fenceLoop[i-1],b=fenceLoop[i],segLen=Math.hypot(b[0]-a[0],b[1]-a[1]);
    if(segLen<.1)continue;
+   const ux=(b[0]-a[0])/segLen,uz=(b[1]-a[1])/segLen,nx=-uz,nz=ux;
    const n=Math.max(1,Math.round(segLen/1.5));
-   const baseA=fenceBase(a[0],a[1]),baseB=fenceBase(b[0],b[1]);
+   const posts=[];
    for(let j=0;j<n;j++){
-    const t=j/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
-    const isRed=Math.floor((cumDist+segLen*t)/7.5)%2===0;
-    pole(x,z,.26,.68,fenceBase(x,z),isRed?'#c8372d':'#eceee8',4);
+    const t=j/n,d=cumDist+segLen*t,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+    const base=fenceBase(x,z),isRed=Math.floor(d/7.5)%2===0;
+    const coastal=z>610?.15:0,r1=fRand(),r2=fRand(),r3=fRand();
+    const pal=isRed?reds:whites;
+    const col=pal[Math.min(pal.length-1,Math.floor((r1+coastal)*pal.length*.85))];
+    const damaged=inDamage(d);
+    let state='ok';
+    if(damaged){
+     if(r2<.28)state='missing';
+     else if(r2<.64)state='broken';
+     else state='leaning';
+    }
+    if(state==='missing'){
+     posts.push({x,z,base,state,topX:x,topZ:z,h:0});
+     continue;
+    }
+    if(state==='broken'){
+     const stumpH=.16+r3*.22,tx=x+(r1-.5)*.16,tz=z+(r2-.5)*.16;
+     beam([x,z,base],[tx,tz,base+stumpH],.042,'#63564b');
+     if(r3>.32){
+      // Fallen broken picket resting near the stump.
+      const dir=r1>.5?1:-1,fx=x+nx*dir*(.25+r2*.55),fz=z+nz*dir*(.25+r2*.55);
+      const ex=fx+(ux*.55+nx*dir*.65)*2.1,ez=fz+(uz*.55+nz*dir*.65)*2.1;
+      beam([fx,fz,fenceBase(fx,fz)+.04],[ex,ez,fenceBase(ex,ez)+.04],.038,col);
+     }
+     posts.push({x,z,base,state,topX:tx,topZ:tz,h:stumpH});
+     continue;
+    }
+    const h=.65+(r3-.5)*.06;
+    const tiltAmt=state==='leaning'?(r1>.5?1:-1)*(.95+r2*1.15):(r1-.5)*.24;
+    const alongTilt=(r2-.5)*(state==='leaning'?.55:.16);
+    const topX=x+nx*tiltAmt+ux*alongTilt,topZ=z+nz*tiltAmt+uz*alongTilt;
+    // Lower weathered/rusted base sleeve + weathered painted upper post.
+    const rustH=.11+r3*.06,mx=x+(topX-x)*(rustH/h),mz=z+(topZ-z)*(rustH/h);
+    beam([x,z,base],[mx,mz,base+rustH],.042,r2>.5?'#645548':'#73695d');
+    beam([mx,mz,base+rustH],[topX,topZ,base+h],.040,col);
+    posts.push({x,z,base,state,topX,topZ,h});
    }
-   for(const h of [.24,.52])beam([a[0],a[1],baseA+h],[b[0],b[1],baseB+h],.024,'#e8eae4');
+   // Subdivide rails along posts so damaged sections can break, sag, or drop to the ground.
+   const endBase=fenceBase(b[0],b[1]);
+   posts.push({x:b[0],z:b[1],base:endBase,state:inDamage(cumDist+segLen)?'broken':'ok',topX:b[0],topZ:b[1],h:.66});
+   const step=Math.max(1,Math.min(4,posts.length-1));
+   for(let j=0;j<posts.length-1;j+=step){
+    const p0=posts[j],p1=posts[Math.min(posts.length-1,j+step)];
+    const rCol=railsCol[Math.floor(fRand()*railsCol.length)];
+    const dMid=cumDist+segLen*((j+step*.5)/Math.max(1,n));
+    const dmg=inDamage(dMid)||p0.state!=='ok'||p1.state!=='ok';
+    for(const h of [.24,.52]){
+     const rr=fRand();
+     if(dmg){
+      if(rr<.38)continue; // Missing broken rail span
+      if(rr<.78){
+       // Snapped rail hanging down toward the ground from one end.
+       const fromStart=rr<.58,anchor=fromStart?p0:p1,other=fromStart?p1:p0;
+       const tipX=anchor.x+(other.x-anchor.x)*.68,tipZ=anchor.z+(other.z-anchor.z)*.68;
+       beam([anchor.x,anchor.z,anchor.base+h*.88],[tipX,tipZ,fenceBase(tipX,tipZ)+.06],.023,rCol);
+       continue;
+      }
+     }
+     const sag=dmg?-.08:(rr-.5)*.025;
+     const y0=p0.base+h+sag,y1=p1.base+h-sag*.4;
+     beam([p0.x,p0.z,y0],[p1.x,p1.z,y1],.023,rCol);
+    }
+   }
    cumDist+=segLen;
   }
  });

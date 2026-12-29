@@ -154,6 +154,16 @@ function createAirportRenderer(surface) {
   westApron.rotation.y=Math.atan2(5,106);
   scene.add(westApron);
  }
+ const tarRadar=surface.id==='lit-scene'&&typeof kinmenTarRadar==='function'&&kinmenTarRadar(THREE);
+ if(tarRadar){
+  const tarScale=siteScale*(typeof KINMEN_TERMINAL_LAYOUT!=='undefined'?KINMEN_TERMINAL_LAYOUT.metresToMap:34/40);
+  const tarBase=typeof terrainHeight==='function'?Math.max(.055,terrainHeight(836,238)):.055;
+  tarRadar.scale.setScalar(tarScale);
+  tarRadar.position.set(siteX(836),tarBase,siteZ(238));
+  tarRadar.rotation.y=Math.atan2(5,106);
+  tarRadar.updateMatrixWorld(true);
+  scene.add(tarRadar);
+ }
  // The lead-ins run along Z. Only the stop bars are staggered.
  const doorCache=new WeakMap(),upAxis=new THREE.Vector3(0,1,0);
  let terminal, reflectApron, compactAssets;
@@ -932,7 +942,12 @@ function createAirportRenderer(surface) {
  const lamps=surface.id==="lit-scene"?fieldLights.slice():[];
  if(lamps.length){
   const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
-  for(const [lx,lz,y] of [[1425+x*k,facade+z*k,.055+(h+3.3)*k*siteScale],[841,242,4.05]])
+  let tarObs=[841,242,4.05];
+  if(tarRadar?.userData.mastTop){
+   const mw=new THREE.Vector3(...tarRadar.userData.mastTop).applyMatrix4(tarRadar.matrixWorld);
+   tarObs=[mw.x/siteScale+836,mw.z/siteScale+470.5,mw.y];
+  }
+  for(const [lx,lz,y] of [[1425+x*k,facade+z*k,.055+(h+3.3)*k*siteScale],tarObs])
    lamps.push({kind:'obstacle',x:lx,z:lz,y,a:0xff3024,b:0xff3024,seq:-1});
  }
  // Dim settlement lights sit on existing village frontages, never over water.
@@ -2324,6 +2339,7 @@ function createAirportRenderer(surface) {
   hemiLight.intensity=(surface.id!=='lit-scene'?.085:.014)+(wxCfg.hemiI-(surface.id!=='lit-scene'?.085:.014))*daylight;
   const darkness=weather==="night"?1:1-daylight;
   lightVillages(darkness,dpr);
+  if(tarRadar?.userData.rotor)tarRadar.userData.rotor.rotation.y=time*1.25;
   updateOptics(time,Math.max(darkness,weather==="fog"?.68:0),cam,dpr);
   waterMat.roughness=farSeaMat.roughness=.43+.36*darkness;
   for(const material of illuminatedSigns)material.color.setScalar(.62+.24*darkness);

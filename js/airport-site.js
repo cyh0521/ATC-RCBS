@@ -78,9 +78,6 @@ function buildSite(){
   if(i<2)face(outline.map(p=>sitePoint(p,h)),'#62705d',3,0);
  }));
  siteGroup('TAR radar and west airfield buildings',()=>{
-  // TAR radar tower north of MIL apron.
-  volume(footprint(836,238,8,8),0,3.2,'#b7beb8');
-  box(siteX(838),siteZ(241),.9,.35,.75,['#dde3dc','#cfd6cf','#95a39e'],3.25);
   // West woodland red-tiled long building and outbuildings.
   const wb=[[525,195],[585,135],[604,152],[544,212]],wh=terrainHeight(564,174);
   volume(wb,wh,wh+1.25,'#c2b8aa',false);
