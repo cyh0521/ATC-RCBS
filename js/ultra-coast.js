@@ -307,6 +307,7 @@ globalThis.RCBSCoast=(()=>{
          }
          vec3 beach=mix(drySand,wetSand,tide)*sandGrain;
          diffuseColor.rgb=mix(mix(diffuseColor.rgb,satColEdge,outer*satAvail),beach,sandCover);
+         beachMask=max(beachMask,sandCover);
        }
        // Match the regional satellite/DEM shader where the detailed strip ends.
        float join=max(1.-smoothstep(-600.,-410.,x),smoothstep(2130.,2352.,x));

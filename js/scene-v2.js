@@ -62,14 +62,15 @@ globalThis.RCBSUltra = (() => {
      shader.fragmentShader='uniform sampler2D canopyAO; uniform float lightDrift,cloudStrength;\n'+shader.fragmentShader;
      const detail=field ? `
        vec2 canopyUV=(ultraP+vec2(1092.,470.5))/vec2(2048.,768.);
-       diffuseColor.rgb*=1.-.54*texture2D(canopyAO,canopyUV).a;
+       float turfMask=keepField*(1.-beachMask);
+       diffuseColor.rgb*=1.-.54*texture2D(canopyAO,canopyUV).a*(1.-.65*beachMask);
        vec2 turf=mat2(.91,-.41,.41,.91)*ultraP;
        float thatch=.19*groundGrain(turf*vec2(.54,1.13))+.25*groundGrain(turf*vec2(1.89,3.8));
-       diffuseColor.rgb*=1.+thatch*keepField;
+       diffuseColor.rgb*=1.+thatch*turfMask;
        float undulate=(kNoise(turf*.038+patchTone*1.4)-.5)*.08;
        float ultraDry=smoothstep(.40,.80,patchTone+.15*aggregate);
        vec3 turfTint=mix(vec3(.92,.98,.86),vec3(1.16,1.06,.82),ultraDry);
-       diffuseColor.rgb*=mix(vec3(1.),turfTint*(.98+undulate+.15*aggregate),keepField);
+       diffuseColor.rgb*=mix(vec3(1.),turfTint*(.98+undulate+.15*aggregate),turfMask);
      ` : `
        float streak=kNoise(ultraP*vec2(.11,1.9));
        diffuseColor.rgb*=.93+.14*patchTone+.19*aggregate;

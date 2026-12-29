@@ -505,7 +505,7 @@ function createAirportRenderer(surface) {
   float x=p.x,d=p.y-(544.3-.0062*x);
   float a=smoothstep(322.,488.,x)*(1.-smoothstep(553.,823.,x));
   float b=smoothstep(1108.,1360.,x)*(1.-smoothstep(1435.,1595.,x));
-  float zone=a+.89*b;
+  float zone=a+.52*b;
   float line=kNoise(vec2(x*.012,d*3.8))*.55+kNoise(vec2(x*.052,d*1.75))*.45;
   float grit=kNoise(vec2(x*.58,d*4.8));
   float band=abs(d+.34*sin(x*.028));
@@ -745,6 +745,7 @@ function createAirportRenderer(surface) {
   float edge=smoothstep(358.,445.,p.y+26.*(broad-.5));
   sod=mix(sod*vec3(.79,.94,.74),sod,edge);
   float dune=smoothstep(646.,676.,p.y+(broad-.5)*24.+(fleck-.5)*10.);
+  float beachMask=dune;
   // Shallow grass-lined drains. Break at each paved crossing.
   float crossDist=min(min(abs(p.x-780.),abs(p.x-1027.)),min(abs(p.x-1278.),abs(p.x-1623.)));
   float along=p.y+.0062*p.x;

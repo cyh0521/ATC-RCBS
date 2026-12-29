@@ -912,14 +912,54 @@ class AirportSession {
   else{const tx=Math.max(1500,f.position[0]+900);this.route(f,'missed',buildAirLegs(f,f.position,[[[tx,rx(tx),Math.max(f.position[2]+14,700/sceneFeet)],'missed',null,'toga'],[mapFix(fixes.SANDY,3000/sceneFeet),'missed',[4600,rx(4600),1800/sceneFeet]]]));}
  }
  divertFlight(f,byAtc=false){
+  const prevPhase=f.phase;
   f.land=false;f.visualApproach=false;f.pendingActs=[];f.returnRoute='';f.diverted=true;
-  f.owner='APP';f.radio='APP';f.handoff=null;f.maxAltFt=null;
-  f.last='因風雨折返本島';
-  this.route(f,'departed',buildAirLegs(f,f.position,[[mapFix(fixes.CUBON,7500/sceneFeet),'depart'],[mapFix([44,-39],9500/sceneFeet),'depart']]));
+  f.owner='APP';f.radio='APP';f.handoff=null;f.maxAltFt=null;f._altManaged=true;
+  f.last=byAtc?'颱風關場・經既定航線折返本島':'連續重飛・經既定航線折返本島';
+  const curAltFt=Math.max(3000,Math.round(f.position[2]*sceneFeet));
+  const [e,n]=radarPoint(f.position[0],f.position[1]);
+  const legs=[];
+  if(prevPhase==='approach'){
+   // Execute standard missed approach climb along runway axis to SANDY, then join CUBON outbound.
+   if(f.rwy==='24'){
+    const tx=Math.min(100,f.position[0]-900);
+    legs.push([[tx,rx(tx),Math.max(f.position[2]+14,700/sceneFeet)],'missed',null,'toga']);
+    legs.push([mapFix(fixes.SANDY,4500/sceneFeet),'missed',[-2800,rx(-2800),2200/sceneFeet]]);
+   }else{
+    const tx=Math.max(1500,f.position[0]+900);
+    legs.push([[tx,rx(tx),Math.max(f.position[2]+14,700/sceneFeet)],'missed',null,'toga']);
+    legs.push([mapFix(fixes.SANDY,4500/sceneFeet),'missed',[4600,rx(4600),2200/sceneFeet]]);
+   }
+   legs.push([mapFix(fixes.CUBON,7500/sceneFeet),'depart',mapFix([21.5,-14.2],6200/sceneFeet)]);
+   legs.push([mapFix([44,-39],9500/sceneFeet),'depart']);
+  }else if(prevPhase==='missed'){
+   // Finish established missed-approach leg to SANDY before departing via CUBON.
+   const distSandy=Math.hypot(e-fixes.SANDY[0],n-fixes.SANDY[1]);
+   if(distSandy>2.5){
+    const ctrl=f.rwy==='24'?[-2800,rx(-2800),Math.max(curAltFt,2200)/sceneFeet]:[4600,rx(4600),Math.max(curAltFt,2200)/sceneFeet];
+    legs.push([mapFix(fixes.SANDY,Math.max(curAltFt,4500)/sceneFeet),'missed',distSandy>8?ctrl:null]);
+   }
+   legs.push([mapFix(fixes.CUBON,7500/sceneFeet),'depart',mapFix([21.5,-14.2],6200/sceneFeet)]);
+   legs.push([mapFix([44,-39],9500/sceneFeet),'depart']);
+  }else if(e>16){
+   // Still eastbound on CUBON 1C arrival: make a smooth south-side left U-turn back onto the CUBON airway.
+   const turnAlt=Math.max(curAltFt,7500)/sceneFeet;
+   legs.push([mapFix([e-1.6,n-2.8],turnAlt),'depart',mapFix([e-2.6,n+0.5],f.position[2])]);
+   legs.push([mapFix(fixes.CUBON,Math.max(curAltFt,8500)/sceneFeet),'depart']);
+   legs.push([mapFix([44,-39],9500/sceneFeet),'depart']);
+  }else{
+   // At SPICA / holding / west sector: join established SANDY -> CUBON south-side departure corridor.
+   const sandyAlt=Math.max(curAltFt,5500)/sceneFeet;
+   const distSandy=Math.hypot(e-fixes.SANDY[0],n-fixes.SANDY[1]);
+   if(distSandy>2.5)legs.push([mapFix(fixes.SANDY,sandyAlt),'depart']);
+   legs.push([mapFix(fixes.CUBON,7500/sceneFeet),'depart',mapFix([21.5,-14.2],6500/sceneFeet)]);
+   legs.push([mapFix([44,-39],9500/sceneFeet),'depart']);
+  }
+  this.route(f,'departed',buildAirLegs(f,f.position,legs));
   f.completedAt=this.time;
   if(!byAtc){
    this.raiseConflict(this.t('⚠ '+f.id+' 因風雨過大被迫折返本島','⚠ '+f.id+' diverting back to Taiwan due to typhoon'),5);
-   this.note('APP',f.id,'風雨過大無法再次進場，執行折返原起飛機場。','Weather below minimums, diverting back to origin airport, '+f.id+'.');
+   this.note('APP',f.id,'風雨過大無法再次進場，依程序經 SANDY、CUBON 折返原起飛機場。','Weather below minimums, diverting via SANDY and CUBON back to origin airport, '+f.id+'.');
   }
   this.addScore(100,f.id+' 安全折返本島');
  }

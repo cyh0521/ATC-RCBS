@@ -345,10 +345,30 @@ function buildAirportDetails(){
    path(road,5,.061,'#b9ae91');
    path(road,3.6,.067,'#918b7a');
   }else path([...west,...p,...east],4,.06,'#999b8a');
-  for(let i=1;i<p.length;i++){
-   const a=p[i-1],b=p[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4);
-   for(let j=0;j<=n;j++){const t=j/n;pole(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,.18,.6,.04,'#929f96',4)}
-   for(const h of [.13,.26,.39,.52,.63])beam([...a,h],[...b,h],.012,'#a6b2a5');
+  // Offset west & east fence lines slightly outward from the service road center; coastal `p` is already outward.
+  function offsetOutward(pts,dist){
+   return pts.map((pt,i)=>{
+    const prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)];
+    const dx=next[0]-prev[0],dz=next[1]-prev[1],l=Math.hypot(dx,dz)||1;
+    return [pt[0]-dz/l*dist,pt[1]+dx/l*dist];
+   });
+  }
+  const fenceLoop=[...offsetOutward(west.slice(0,-1),3.2),...p,...offsetOutward(east.slice(1),3.2)];
+  const fenceBase=(x,z)=>Math.max(.03,terrainHeight(Math.max(-256,Math.min(1904,x)),Math.max(0,Math.min(676,z))));
+  // Iconic red-and-white alternating frangible picket perimeter fence with dual white rails.
+  let cumDist=0;
+  for(let i=1;i<fenceLoop.length;i++){
+   const a=fenceLoop[i-1],b=fenceLoop[i],segLen=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   if(segLen<.1)continue;
+   const n=Math.max(1,Math.round(segLen/1.5));
+   const baseA=fenceBase(a[0],a[1]),baseB=fenceBase(b[0],b[1]);
+   for(let j=0;j<n;j++){
+    const t=j/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+    const isRed=Math.floor((cumDist+segLen*t)/7.5)%2===0;
+    pole(x,z,.26,.68,fenceBase(x,z),isRed?'#c8372d':'#eceee8',4);
+   }
+   for(const h of [.24,.52])beam([a[0],a[1],baseA+h],[b[0],b[1],baseB+h],.024,'#e8eae4');
+   cumDist+=segLen;
   }
  });
  siteGroup('Windsocks and ILS antennas',()=>{

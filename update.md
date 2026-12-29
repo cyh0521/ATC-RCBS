@@ -1,6 +1,46 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
 更新於 2026-12-29
 
+## 2026-12-29 傍晚：任務 02／03 調整、颱風關場事件與分機型強側風降落姿態
+
+本節記錄 `2026-12-29` 上午至傍晚於 `missions/dusk-rush.js`、`missions/typhoon-eve.js`、`MISSION_RULES.md`、`js/airport-session.js`、`js/mission-format.js`、`css/scene-mobile.css` 與 `scene.html` 的更新（尚未重跑瀏覽器實機與自動化回歸測試，待實機確認颱風關場折返航線與強側風降落姿態表現）。
+
+- **任務 03「颱風前夕・搶班撤離」與颱風關場機制（`missions/typhoon-eve.js`、`js/airport-session.js`、`js/mission-format.js`、`scene.html`）**：
+  - 初始場內離場班機由 3 架調整為 **2 架**（保留 1 號位 `AE1264` 與 4 號位 `B78812`，移除 2 號位 `FE064`，全關 9 架航班），並更新任務說明與簡報文字。
+  - **連續兩次重飛才折返**：`divertOnGoAround` 支援數值門檻（任務 03 設為 `2`），於 `goAround()` 累計 `f._goArounds`（落地時歸零），第 1 次重飛依原流程回 `SPICA` 再次排隊，連續第 2 次重飛才觸發折返。
+  - **移除近場席「指示折返本島」按鈕**：依真實民航管制權責（機場未關閉前轉降／折返由機長決定），從 `arrival` 與 `holding` 階段指令選單移除 `divert`。
+  - **新增 `airportClose` 颱風關場事件**：於 `js/mission-format.js` 加入格式驗證、於 `js/airport-session.js` 實作關場處理（更新 ATIS 狀態、停止核發新進場／落地許可，已落地及場內班機仍可完成撤離），並於任務 03 遊戲時間 `4200` 秒（`15:10`）觸發關場。
+  - **折返航線改沿既定程序航道（`divertFlight()`）**：修正原先直接拉直線飛往 `CUBON` 的問題，改依航機當下階段與位置銜接既定程序——`approach` 先執行標準重飛爬升至 `SANDY` 再經 `CUBON` 離場；`missed` 續飛至 `SANDY → CUBON`；`SPICA`／西側轉往 `SANDY → CUBON`；東側 `CUBON 1C` 來機則於南側劃出平滑左轉弧線接回 `CUBON` 航路返航。
+- **分機型強側風降落姿態與去蟹形動畫升級（`js/airport-session.js`）**：
+  - 新增 `approachWindProfile()`，針對 `ATR 72-600`、`B737-800`、`A321-200`、`MD-82`（與預留 `C-130`）分別設定進場空速、蟹形角上限（`11.5°–13.8°`）、陣風搖晃倍率／頻率、迎風壓翼上限（`2.1°–3.9°`）、拉平仰角與去蟹形視窗。
+  - **真實蟹形與去蟹形時機**：於最後進場航段依 $\arcsin(V_{\text{側風}} / V_{\text{進場}})$ 計算蟹形角，維持至拉平階段（`p = 0.945 → 0.995`）才加速踩舵對正跑道中線；將偏航量 `f._crab` 與航跡轉向 `trackTurn` 拆離，消除去蟹形時的順風側錯誤滾轉，並於強側風（`> 6 kt`）去蟹形瞬間加入輕微迎風壓翼（Wing-low）於接地時自動回平。
+  - **分級多頻陣風搖晃**：依風速、側風分量、降雨與機型敏感度疊加三組非整數倍頻率波形，並為每架航機加入獨立相位種子（`_gustSeed`），一路維持至接地前平順收斂歸零。
+- **任務 02 簡報、任務規範與介面微調（`missions/dusk-rush.js`、`MISSION_RULES.md`、`css/scene-mobile.css`、`scene.html`）**：
+  - 任務 02 標題簡化為「黃昏尖峰」，更新簡報內容並將任務提示改為列點格式。
+  - `MISSION_RULES.md` 明確說明起始當地時間不限定於三組預設值（新任務與自由模式皆可變化），並修訂非原航線往返時應「重新分派新離場班號」。
+  - 移除手機直式航班標籤選取狀態下紅色提醒圓點的白色外框（`css/scene-mobile.css`），更新 `scene.html` 快取版本為 `airport-session.js?v=typhoon-divert6`。
+
+## 2026-12-29 下午：金門木麻黃植被、粗獷海岸草皮、紅白圍籬與手機接縫修復（`experiment/scenery-blend`）
+
+本節記錄 `2026-12-29` 下午於分支 `experiment/scenery-blend`（`main` 維持未動）對 `js/vegetation-v2.js`、`js/airport-landscape.js`、`js/airport-region.js`、`js/airport-lighting.js`、`js/ultra-coast.js`、`js/scene-v2.js`、`js/airport-details.js`、`js/compact.js` 與 `scene.html` 的更新（全部修改 JS 檔皆已通過 `node --check` 語法檢查，並已於本機瀏覽器確認塔台機坪、06 跑道端與紅白圍籬 3D 畫面無 Console／Shader 錯誤；手機端 `compact` 裂縫修復與夜間模式關燈待實機 Push 後確認）。
+
+- **樹木質感與金門在地植物配比升級（`js/vegetation-v2.js`、`js/airport-landscape.js`、`js/airport-region.js`、`js/ultra-coast.js`、`js/scene-v2.js`）**：
+  - **修復大氣透視霧與夜間自發光**：於 `ultra-coast.js` 匯出冪等 `RCBSCoast.applyAerial`，讓延遲建立的 `Leaf sprays`、`Infield tussocks` 與遠景 `card` 正確套用大氣霧；並於 `vegetation-v2.js` 新增 `daylight(factor)` 隨 `scene-v2.js` 日照係數（夜間歸零）縮放 `emissive`，解決夜間樹林發綠光的問題。
+  - **512×512 木麻黃羽毛針葉＋闊葉 Atlas 與近景頂冠**：重繪 `leafMap` 加入下垂羽毛狀針葉筆觸與細碎闊葉團塊（同步升級遠景 `stampMap` 為 256×256 有機葉團輪廓），為近景樹冠新增第 4 層傾斜頂冠葉簇，並修正葉片長寬比避免垂直拉長。
+  - **金門防風林樹型與色調**：`airport-landscape.js` 改為寬幅蓬鬆闊葉、高瘦點綴樹與矮灌木三種錯落輪廓，配色調整為約 65% 灰松綠木麻黃搭配 35% 暖橄欖綠闊葉。
+  - **機場外圍過渡緩衝林**：`airport-region.js` 匯出 `RCBSTerrain`（`elevation`、`onLand`），`airport-landscape.js` 新增 `Outer perimeter transition woodland`，沿 06 進場兩翼、北側山坡與 24 離場兩翼向外延伸密度漸淡的 3D 過渡樹群（避開跑道中心線與海域）。
+- **草皮近距紋理、場內外融合與海灘／割草紋修正（`js/airport-lighting.js`、`js/scene-v2.js`、`js/ultra-coast.js`、`js/vegetation-v2.js`）**：
+  - **512×512 無縫草皮 Albedo + Normal**：於 `airport-lighting.js` 程式生成可平鋪 `turfMap` 與切線空間 `turfNormal`（`anisotropy = 4`），搭配多尺度採樣與 `vergeTint` 路緣漸層，取代近距純雜訊模糊感；並將場內草皮色調調整為貼合金門海岸的粗獷橄欖綠、枯黃草斑與局部紅褐裸土，同時加寬邊界羽化並提高衛星圖混色比例。
+  - **移除規律割草條紋**：移除 `scene-v2.js`（`swath`）與 `airport-lighting.js`（`cut`）兩層平行正弦波條紋，改為低頻不規則自然草色起伏。
+  - **隔離海灘遮罩**：於 `airport-lighting.js`、`ultra-coast.js` 與 `scene-v2.js` 補上 `beachMask`，確保草皮著色與法線不滲入南側海灘沙地。
+  - **聚焦並減半 3D 草叢負載**：`vegetation-v2.js` 將草叢改為 7 片較寬柔葉片、總容量由 `85,000` 降為 `48,000`（行動版 `6,500`），整體三角形數減少約 56%，並將 72% 草叢集中於機坪、N 滑行道、A–D 聯絡道與跑道肩近景區域。
+- **紅白相間易折式圍籬與 24 跑道胎痕微調（`js/airport-details.js`、`js/airport-lighting.js`）**：
+  - `airport-details.js` 將圍籬補回 06 西側圓弧繞行段、南側靠海段與 24 東側段，改為紅白交替成段柵欄柱（`#c8372d`／`#eceee8`）搭配雙道白色橫桿，並貼齊巡場道外側地表高度。
+  - `airport-lighting.js` 將 24 跑道落地帶胎痕權重由 `0.89` 下修至 `0.52`，反映實際較低使用率。
+- **手機模式 06 西側 L 型地形裂縫修復與快取更新（`js/compact.js`、`scene.html`）**：
+  - 修正 `compact.js` 中 `simplify()` 區域網格保護框西側邊界（`x > -104` → `x > -240 && x < 252 && z > -82 && z < 130`，沙灘水線保護放寬至 `z < 126`），解決 06 跑道西側與海灘交界在 `compact` 模式下被拉扯出 L 型海水裂縫的問題。
+  - 同步更新 `scene.html` 快取版本（`scenery-v3`、`fence-rw1`、`compact-seam2`）。
+
 ## 2026-12-29 凌晨：手機橫／直版暗色航電 EFSTS 管制條、全版本機型全稱與 WebGL 降級重試
 
 本節記錄 `2026-12-28` 晚間至 `2026-12-29` 凌晨於 `css/scene-mobile.css`、`js/airport-console.js`、`js/airport-lighting.js` 與 `scene.html` 的更新（已透過無頭 Microsoft Edge 確認 `js/airport-console.js` V8 語法檢查為 `OK`，實際手機直／橫版與電腦版畫面由使用者即時檢視回饋微調）。

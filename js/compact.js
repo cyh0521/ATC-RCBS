@@ -83,9 +83,9 @@ globalThis.RCBSCompact=(()=>{
   const cells=new Map(),indices=[];
   function vertex(i){
    const x=pos.getX(i),z=pos.getZ(i);
-   const border=regional&&x>-104&&x<245&&z>-80&&z<130;
-   // Keep all survey points along the shared water edge.
-   if(!regional&&z>27.9&&z<100){
+   const border=regional&&x>-240&&x<252&&z>-82&&z<130;
+   // Keep all survey points along the shared water edge (including the western beach up to z~114).
+   if(!regional&&z>27.9&&z<126){
     const shore=siteZ(RCBSCoast.shoreline(x/siteScale+836));
     if(z<=shore+.1)return i;
    }
