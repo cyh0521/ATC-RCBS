@@ -103,52 +103,61 @@ function buildEnvironmentDetails(){
    for(let i=1;i<points.length;i+=4)modelRibbon(points.slice(i-1,i+1),.45,'#dad9c0',(x,z)=>terrainHeight(x,z)+.075);
   }
  });
- // Distributed solid trees, with trunks, varied silhouettes (tall windbreak, broadleaf, shrub) and tiered crowns.
- const forestPalette=['#2e5f32','#3e7237','#51833c','#34693e','#477939','#5e8b41'];
+ // Distributed solid trees, with trunks, varied silhouettes (broadleaf clouds, tall accents, shrubs).
+ const forestPalette=['#4a8238','#5c943e','#6ea344','#4e8a45','#639b41','#7ab04b'];
  for(let cluster=0;cluster<8;cluster++)siteGroup('Solid forest trees sector '+(cluster+1),()=>{
   for(let i=0;i<480;i++){
    const x=cluster*209+rand()*209,z=rand()*415;
    if((x>730&&z>335)||(x>812&&z>227)||(x>1110&&x<1558&&z>65)||(x>515&&x<625&&z>130&&z<260)||roadDistance(x,z)<10)continue;
    const base=terrainHeight(x,z),kind=rand();
    const col=forestPalette[Math.floor(rand()*forestPalette.length)];
-   if(kind<.24){
-    // Tall slender casuarina / windbreak tree rising above the canopy line.
-    const r=3.2+rand()*2.1,h=2.4+rand()*2.2;
-    modelColumn(x,z,.38,base,h,'#5a4e3b',7);
-    crown(x,z,base+h*.78,r*.88,r*.84,1.15+rand()*.55,col,10,5);
-    crown(x+(rand()-.5)*r*.4,z+(rand()-.5)*r*.4,base+h+1.05+rand()*.45,r*.64,r*.62,1.1+rand()*.55,col,10,5);
-   }else if(kind<.82){
-    // Rounded subtropical broadleaf tree with tiered sunlit crown puffs.
-    const r=4.8+rand()*3.6,h=1.7+rand()*1.8;
-    modelColumn(x,z,.46,base,h,'#5e523e',7);
+   if(kind<.18){
+    // Tall slender accent tree (natural proportions, stacked puffs).
+    const r=3.6+rand()*2.2,h=1.7+rand()*1.5;
+    modelColumn(x,z,.32,base,h,'#5a4e3b',7);
+    crown(x,z,base+h*.78,r*.92,r*.88,.62+rand()*.28,col,10,5);
+    crown(x+(rand()-.5)*r*.35,z+(rand()-.5)*r*.35,base+h+.58+rand()*.28,r*.72,r*.68,.58+rand()*.25,col,10,5);
+   }else if(kind<.80){
+    // Wide, fluffy subtropical broadleaf tree (wider than tall, undulating multi-puff canopy).
+    const r=5.4+rand()*4.2,h=1.0+rand()*1.3;
+    modelColumn(x,z,.40,base,h,'#5e523e',7);
     for(let k=0;k<3;k++){
-     const ang=k*2.094+rand()*.5,xx=x+Math.cos(ang)*r*.42,zz=z+Math.sin(ang)*r*.42;
-     crown(xx,zz,base+h+.25+k*.14,r*.72,r*.69,.92+rand()*.46,col,10,5);
+     const ang=k*2.094+rand()*.6,xx=x+Math.cos(ang)*r*.44,zz=z+Math.sin(ang)*r*.44;
+     crown(xx,zz,base+h+.12+k*.08,r*.86,r*.82,.52+rand()*.28,col,10,5);
     }
-    crown(x+(rand()-.5)*r*.25,z+(rand()-.5)*r*.25,base+h+.95+rand()*.35,r*.58,r*.56,.88+rand()*.42,col,10,5);
+    crown(x+(rand()-.5)*r*.25,z+(rand()-.5)*r*.25,base+h+.52+rand()*.22,r*.68,r*.65,.48+rand()*.24,col,10,5);
    }else{
-    // Compact low sapling / dense shrub.
-    const r=3.0+rand()*2.5,h=.65+rand()*.65;
-    modelColumn(x,z,.28,base,h,'#594d3b',5);
-    crown(x,z,base+h+.28,r*.85,r*.80,.72+rand()*.38,col,8,4);
+    // Compact low sapling / dense shrub hugging the ground.
+    const r=3.4+rand()*2.8,h=.32+rand()*.42;
+    modelColumn(x,z,.24,base,h,'#594d3b',5);
+    crown(x,z,base+h+.16,r*.92,r*.88,.42+rand()*.22,col,8,4);
    }
   }
  });
  siteGroup('Western woodland and coastal windbreak',()=>{
   let seed=617;
   const pick=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const coastPalette=['#2b5b31','#3c6d36','#31623a','#4c7c3b','#39693d','#588540'];
+  const coastPalette=['#477d36','#578f3c','#4d8642','#659b40','#548c3e','#72a747'];
   function tree(x,z,r){
-   const tall=pick()<.26;
-   const h=tall?(.72+r*.28):(.38+r*.20);
-   modelColumn(x,z,.32,-.09,h,'#594937',5);
+   const kind=pick();
    const leaf=coastPalette[Math.floor(pick()*coastPalette.length)];
-   if(tall){
-    crown(x,z,h*.9,r*.72,r*.68,r*.28,leaf,7,4);
-    crown(x+r*.18,z-r*.14,h+r*.24,r*.52,r*.50,r*.26,leaf,6,4);
+   if(kind<.18){
+    // Occasional taller accent tree breaking up the windbreak roofline.
+    const h=.55+r*.15;
+    modelColumn(x,z,.28,-.09,h,'#594937',5);
+    crown(x,z,h*.85,r*.88,r*.84,r*.16,leaf,7,4);
+    crown(x+r*.16,z-r*.12,h+r*.14,r*.66,r*.62,r*.15,leaf,6,4);
+   }else if(kind<.82){
+    // Wide, fluffy broadleaf cluster with varied heights.
+    const h=.28+r*.12;
+    modelColumn(x,z,.30,-.09,h,'#594937',5);
+    crown(x,z,h+.08,r*1.12,r*1.04,r*.125,leaf,7,4);
+    crown(x+r*.42,z-r*.28,h+.22,r*.82,r*.78,r*.115,leaf,6,4);
+    if(pick()<.55)crown(x-r*.34,z+r*.26,h+.16,r*.76,r*.72,r*.11,leaf,6,4);
    }else{
-    crown(x,z,h+.14,r*.96,r*.88,r*.22,leaf,7,4);
-    crown(x+r*.38,z-r*.26,h+.38,r*.70,r*.66,r*.21,leaf,6,4);
+    // Low coastal shrub softening the forest edge into the grass.
+    const h=.12+r*.06;
+    crown(x,z,h+.08,r*.95,r*.88,r*.095,leaf,6,4);
    }
   }
   for(let i=0;i<1480;i++){
@@ -170,7 +179,7 @@ function buildEnvironmentDetails(){
   if(!terrain)return;
   let outerSeed=84217;
   const pick=()=>((outerSeed=(Math.imul(outerSeed,1664525)+1013904223)>>>0)/4294967296);
-  const outerPalette=['#2b5830','#396a35','#48783a','#32613b','#427138'];
+  const outerPalette=['#477d36','#578f3c','#659b40','#4e8541','#5c933f'];
   function placeOuterTree(x,z,falloff){
    if(pick()>falloff||!terrain.onLand(x,z))return;
    const shore=coastLine(x);
@@ -181,16 +190,16 @@ function buildEnvironmentDetails(){
    const base=terrain.elevation(x,z);
    if(base<-.15)return;
    const col=outerPalette[Math.floor(pick()*outerPalette.length)];
-   const tall=pick()<.28;
-   const r=(tall?3.6:5.2)+pick()*3.8;
-   const h=tall?(2.3+pick()*2.0):(1.4+pick()*1.6);
-   modelColumn(x,z,.38,base,h,'#5a4e3b',6);
+   const tall=pick()<.20;
+   const r=(tall?4.0:5.6)+pick()*4.0;
+   const h=tall?(1.5+pick()*1.3):(.85+pick()*1.1);
+   modelColumn(x,z,.34,base,h,'#5a4e3b',6);
    if(tall){
-    crown(x,z,base+h*.82,r*.85,r*.82,1.1+pick()*.5,col,8,4);
-    crown(x+(pick()-.5)*r*.3,z+(pick()-.5)*r*.3,base+h+1.0,r*.62,r*.60,1.0+pick()*.45,col,8,4);
+    crown(x,z,base+h*.82,r*.92,r*.88,.62+pick()*.26,col,8,4);
+    crown(x+(pick()-.5)*r*.3,z+(pick()-.5)*r*.3,base+h+.58,r*.68,r*.65,.55+pick()*.24,col,8,4);
    }else{
-    crown(x,z,base+h+.35,r*.92,r*.88,.9+pick()*.45,col,8,4);
-    if(pick()<.65)crown(x+(pick()-.5)*r*.5,z+(pick()-.5)*r*.5,base+h+.7,r*.68,r*.65,.8+pick()*.4,col,7,4);
+    crown(x,z,base+h+.18,r*1.04,r*.98,.52+pick()*.26,col,8,4);
+    if(pick()<.68)crown(x+(pick()-.5)*r*.5,z+(pick()-.5)*r*.5,base+h+.42,r*.78,r*.74,.48+pick()*.22,col,7,4);
    }
   }
   // West approach flanks (beyond x=0).

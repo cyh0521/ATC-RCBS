@@ -19,7 +19,7 @@ globalThis.RCBSVegetation=(()=>{
      const x=tree.x+random()*5-2.5,z=tree.z+random()*5-2.5;
      const h=.31+random()**2*1.14;
      crown(x,z,terrainHeight(x,z)+h*.67,2+random()*4,2+random()*3,h,
-       random()<.5?'#4d6e35':'#3b5d30');
+       random()<.5?'#608f3d':'#4d7c38');
    }
    const wind={value:0};
    const pose=new THREE.Object3D(), color=new THREE.Color();
@@ -50,16 +50,16 @@ globalThis.RCBSVegetation=(()=>{
      pos.setXYZ(i,x*k,y*k,z*k);
      const top=Math.max(0,Math.min(1,.5+.5*y));
      const ripple=.09*Math.sin(16*z+11*x);
-     // Warm sunlit upper crown vs deep cool-green shaded underside.
-     const r=Math.max(.32,.46+.62*top+ripple);
-     const g=Math.max(.38,.56+.58*top+ripple);
-     const b=Math.max(.30,.44+.42*top+ripple*.7);
+     // Warm sunlit upper crown vs airy cool-mid shaded underside (never crushed black).
+     const r=Math.max(.50,.56+.62*top+ripple);
+     const g=Math.max(.58,.68+.56*top+ripple);
+     const b=Math.max(.44,.52+.36*top+ripple*.7);
      tint.push(r,g,b);
    }
    hull.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
    const cores=batch('Windbreak crowns',hull,new THREE.MeshLambertMaterial({vertexColors:true}),crowns.length,true);
-   // Break up the solid silhouette with the same spray texture as the fringe.
-   cores.material.emissive.setRGB(.007,.014,.005);
+   // Subtle ambient foliage scatter so shaded tree undersides stay lush instead of black.
+   cores.material.emissive.setRGB(.028,.052,.016);
    const atlas=document.createElement('canvas');
    atlas.width=atlas.height=512;
    const g=atlas.getContext('2d');
@@ -121,7 +121,7 @@ globalThis.RCBSVegetation=(()=>{
        vec2 leafUV=crownLocal.xy+vec2(.46,-.52)*crownLocal.z;
        vec4 bract=texture2D(sprays,fract(leafUV*.78));
        vec4 detail=texture2D(sprays,fract(leafUV*2.1+.37));
-       diffuseColor.rgb*=.58+bract.g*bract.a*.92+.68*detail.g*detail.a;
+       diffuseColor.rgb*=.68+bract.g*bract.a*.76+.52*detail.g*detail.a;
      `);
    };
    function sway(mat,amount){
@@ -148,20 +148,23 @@ globalThis.RCBSVegetation=(()=>{
    function populateCrowns(twigs){
     crowns.forEach(({x,z,y,rx,rz,ry,color:hex},i)=>{
      const w=rx*siteScale,d=rz*siteScale,angle=random()*6.28;
-     color.set(hex).convertSRGBToLinear().multiplyScalar(.78+random()*.48);
-     const crownHeight=ry*(.87+.29*random());
+     color.set(hex).convertSRGBToLinear().multiplyScalar(.82+random()*.42);
+     const crownHeight=ry*(.86+.28*random());
      if(!twigs)place(cores,i,siteX(x),y,siteZ(z),w,crownHeight,d,angle,color);
-     color.multiplyScalar(1.85);
+     color.multiplyScalar(1.65);
+     // Keep leaf spray cards near-square so foliage puffs never stretch into vertical strips.
+     const leafW=w*2.15;
+     const leafH=Math.min(leafW*1.12,Math.max(leafW*.82,crownHeight*2.05));
      for(let j=0;j<3;j++){
-       const u=angle+j*2.094,leafHeight=ry*(2.15+random()*.58);
-       if(twigs)place(twigs,j*crowns.length+i,siteX(x)+.42*w*Math.sin(u),y+.14*ry,siteZ(z)+.42*d*Math.cos(u),
-         w*2.42,leafHeight,d,u,color,-.18);
+       const u=angle+j*2.094;
+       if(twigs)place(twigs,j*crowns.length+i,siteX(x)+.46*w*Math.sin(u),y+.10*crownHeight,siteZ(z)+.46*d*Math.cos(u),
+         leafW,leafH*(.92+.18*random()),d,u,color,-.14);
      }
      // Fourth layer: tilted upper crown cap visible from elevated takeoff/landing angles and apron close-ups.
      if(twigs){
-       color.multiplyScalar(1.12);
-       place(twigs,3*crowns.length+i,siteX(x),y+.54*crownHeight,siteZ(z),
-         w*2.25,Math.max(w*1.65,crownHeight*1.8),d,angle+1.05,color,-.58);
+       color.multiplyScalar(1.10);
+       place(twigs,3*crowns.length+i,siteX(x),y+.48*crownHeight,siteZ(z),
+         leafW*1.04,leafW*.96,d,angle+1.05,color,-.54);
      }
     });
    }
@@ -182,7 +185,8 @@ globalThis.RCBSVegetation=(()=>{
    const contact=new THREE.CanvasTexture(contactImage(RCBSQuality.compact?512:2048));
    contact.flipY=false;
    function buildFoliage(){
-     const sprayMat=sway(new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.42,side:THREE.DoubleSide}),.036);
+     const sprayMat=sway(new THREE.MeshLambertMaterial({map:leafMap,alphaTest:.36,side:THREE.DoubleSide}),.036);
+     sprayMat.emissive.setRGB(.022,.042,.012);
      globalThis.RCBSCoast?.applyAerial?.(sprayMat);
      const twigs=batch('Leaf sprays',new THREE.PlaneGeometry(1,1),sprayMat,crowns.length*sprayLayers,false);
      const previousSeed=seed;
@@ -314,7 +318,8 @@ globalThis.RCBSVegetation=(()=>{
    brush.fillStyle=light;
    brush.fillRect(0,0,256,256);
    brush.globalCompositeOperation='source-over';
-   const card=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(stampMap),alphaTest:.40});
+   const card=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(stampMap),alphaTest:.36});
+   card.emissive.setRGB(.024,.044,.014);
    card.onBeforeCompile=shader=>{
      shader.vertexShader=shader.vertexShader
        .replace('#include <defaultnormal_vertex>',`

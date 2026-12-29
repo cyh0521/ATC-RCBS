@@ -67,8 +67,8 @@ globalThis.RCBSUltra = (() => {
        float thatch=.19*groundGrain(turf*vec2(.54,1.13))+.25*groundGrain(turf*vec2(1.89,3.8));
        diffuseColor.rgb*=1.+thatch*keepField;
        float swath=sin(ultraP.y*.79+ultraP.x*.005+.33*patchTone);
-       float ultraDry=smoothstep(.42,.82,patchTone+.14*aggregate);
-       vec3 turfTint=mix(vec3(.88,1.03,.86),vec3(1.14,1.06,.82),ultraDry);
+       float ultraDry=smoothstep(.44,.84,patchTone+.14*aggregate);
+       vec3 turfTint=mix(vec3(.92,1.06,.84),vec3(1.08,1.12,.78),ultraDry);
        diffuseColor.rgb*=mix(vec3(1.),turfTint*(.97+.045*swath+.15*aggregate),keepField);
      ` : `
        float streak=kNoise(ultraP*vec2(.11,1.9));
