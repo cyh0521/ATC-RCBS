@@ -752,10 +752,10 @@ function createAirportRenderer(surface) {
   float southDrain=(1.-smoothstep(.3,3.,abs(along-622.)))*smoothstep(62.,90.,p.x);
   float moisture=max(northDrain,southDrain)*(1.-smoothstep(1560.,1580.,p.x));
   sod*=1.-moisture*(.04+.14*fleck);
-  // Faint passes parallel to the runway, interrupted by drainage and dry patches.
-  float cut=sin(along*1.08+1.7*broad+.4*mottling);
+  // Subtle irregular grass growth undulation instead of regular mowing stripes.
+  float undul=(kNoise(q*.14+broad*2.1)-.5)*.045;
   float maintained=(1.-smoothstep(49.,93.,abs(along-544.3)))*(1.-bare);
-  sod*=1.+.018*cut*maintained*patchFade+.53*(fleck-.5)+.18*(blades.x-blades.y);
+  sod*=1.+undul*maintained*patchFade+.53*(fleck-.5)+.18*(blades.x-blades.y);
   sod=mix(sod,vec3(.057,.105,.042),moisture*.44);
   float pv=pavingCoverage(p);
   float margin=smoothstep(.015,.44,pv+.18*(fleck-.5));
