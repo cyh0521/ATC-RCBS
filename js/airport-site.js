@@ -61,7 +61,7 @@ function buildTerrain(){buildLandscape()}
 function buildSite(){
  buildKinmenSurroundings();
  siteGroup('Coastal relief',buildTerrain);
- siteGroup('Runway 06-24',()=>modelSurface([[29,527],[1639,517],[1642,551],[27,561]],.055));
+ siteGroup('Runway 06-24',()=>modelSurface([[29,526],[1639,516],[1642,552],[27,562]],.055));
  siteGroup('Parallel taxiway',()=>modelSurface([[762,437],[1618,432],[1622,450],[762,455]],.045));
  const links=[[780,446,539],[1027,444,538],[1409,442,536],[1628,441,534]];
  links.forEach(([x,top,bottom],i)=>siteGroup('Runway link '+(i+1),()=>{
@@ -131,9 +131,9 @@ function runwayTurn(rwy){
   return [x,544.3-x*.0062+v,0];
  };
  return {at,start:at(78),legs:[
-  [at(53,13),5,at(66)],[at(27,26),5,at(40,26)],
-  [at(14,13),4,at(14,26)],[at(27),4,at(14)],
-  [at(44),5,null,'brake']
+  [at(53,13),9,at(66)],[at(27,26),9,at(40,26)],
+  [at(14,13),7,at(14,26)],[at(27),7,at(14)],
+  [at(44),8,null,'brake']
  ]};
 }
 
@@ -168,16 +168,16 @@ function makeFieldLights(){
   const x=29+1610*i/50;
   for(const side of [-1,1]){
    const inset=side<0&&[780,1027,1409,1628].some(t=>Math.abs(t-x)<20);
-   add(inset?'inset':'edge',x,center(x)+side*13.5,inset?.096:.216,
+   add(inset?'inset':'edge',x,center(x)+side*14.3,inset?.096:.216,
     x<286?red:x>=1639-600*unit?amber:white,x<=29+600*unit?amber:white);
   }
  }
- for(let s=-11;s<=11;s+=2.75){
+ for(let s=-12;s<=12;s+=3){
   add('inset',286,center(286)+s,.096,green,0);
   add('inset',1639,center(1639)+s,.096,red,green);
   add('inset',29,center(29)+s,.096,0,red);
  }
- for(const side of [-1,1])for(let s=14;s<=21;s+=1.75)add('inset',286,center(286)+side*s,.096,green,0);
+ for(const side of [-1,1])for(let s=14.8;s<=21.8;s+=1.75)add('inset',286,center(286)+side*s,.096,green,0);
  for(let i=0;i<4;i++)add('papi',445,center(445)+17+i*2.6,.36,white,0,i);
  for(const dir of [1,-1]){
   const count=dir===1?12:7;

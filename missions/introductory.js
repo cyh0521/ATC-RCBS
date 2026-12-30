@@ -18,8 +18,8 @@ window.ATC_MISSION = {
       "route": "往 台北松山 (RCSS)",
       "kind": "departure",
       "position": [
-        1476,
-        307.6,
+        1538.17,
+        391.9,
         0
       ],
       "altitude": 0,
@@ -65,8 +65,8 @@ window.ATC_MISSION = {
       "route": "往 台北松山 (RCSS)",
       "kind": "departure",
       "position": [
-        1374,
-        315.4,
+        1473.83,
+        396.86,
         0
       ],
       "altitude": 0,

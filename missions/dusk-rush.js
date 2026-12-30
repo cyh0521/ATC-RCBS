@@ -17,8 +17,8 @@ window.ATC_MISSION = {
       "route": "往 台北松山 (TSA)",
       "kind": "departure",
       "position": [
-        1408,
-        312.8,
+        1495.28,
+        395.22,
         0
       ],
       "altitude": 0,
@@ -41,8 +41,8 @@ window.ATC_MISSION = {
       "route": "往 台北松山 (TSA)",
       "kind": "departure",
       "position": [
-        1510,
-        307.6,
+        1559.62,
+        391.9,
         0
       ],
       "altitude": 0,
@@ -65,8 +65,8 @@ window.ATC_MISSION = {
       "route": "往 高雄 (KHH)",
       "kind": "departure",
       "position": [
-        1476,
-        307.6,
+        1538.17,
+        391.9,
         0
       ],
       "altitude": 0,

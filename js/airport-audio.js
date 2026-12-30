@@ -143,7 +143,7 @@
   masterGain.connect(compressor);
 
   sfxGain = ctx.createGain();
-  sfxGain.gain.value = enabled && !hidden ? 0.72 : 0;
+  sfxGain.gain.value = enabled && !hidden ? 0.90 : 0;
   sfxGain.connect(compressor);
 
   compressor.connect(ctx.destination);
@@ -663,9 +663,9 @@
 
   const now = ac.currentTime;
   const active = enabled && !paused && !hidden;
-  const targetMaster = active ? (now < duckUntil ? 0.32 : 0.46) : 0;
+  const targetMaster = active ? (now < duckUntil ? 0.48 : 0.72) : 0;
   masterGain.gain.setTargetAtTime(targetMaster, now, 0.06);
-  if (sfxGain) sfxGain.gain.setTargetAtTime(enabled && !hidden ? 0.72 : 0, now, 0.04);
+  if (sfxGain) sfxGain.gain.setTargetAtTime(enabled && !hidden ? 0.90 : 0, now, 0.04);
   syncBgm();
 
   if (!active || !sources || !sources.length) {
@@ -709,7 +709,7 @@
    const forward = depth * cp + dy * sp;
    const dist = Math.hypot(right, up, eyeDist - forward);
 
-   const att = 1 / (1 + Math.pow(dist / 24, 1.55));
+   const att = 1 / (1 + Math.pow(dist / 42, 1.45));
    if (att < 0.004) continue;
 
    const isFreshStart = s.phase === 'pushback';
@@ -938,10 +938,10 @@
   const now = ctx.currentTime;
   if (masterGain) {
    const active = enabled && !paused && !hidden;
-   masterGain.gain.setTargetAtTime(active ? (now < duckUntil ? 0.32 : 0.46) : 0, now, 0.05);
+   masterGain.gain.setTargetAtTime(active ? (now < duckUntil ? 0.48 : 0.72) : 0, now, 0.05);
   }
   if (sfxGain) {
-   sfxGain.gain.setTargetAtTime(enabled && !hidden ? 0.72 : 0, now, 0.04);
+   sfxGain.gain.setTargetAtTime(enabled && !hidden ? 0.90 : 0, now, 0.04);
   }
   syncBgm();
  }

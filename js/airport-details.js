@@ -28,25 +28,25 @@ function buildAirportDetails(){
  function curve(a,b,c,steps=20){return Array.from({length:steps+1},(_,i)=>{const t=i/steps;return [(1-t)**2*a[0]+2*t*(1-t)*b[0]+t*t*c[0],(1-t)**2*a[1]+2*t*(1-t)*b[1]+t*t*c[1]]})}
  siteGroup('Runway pavement, shoulders and painted markings',()=>{
   const center=x=>544.3-x*.0062;
-  strip([29,center(29)],[1640,center(1640)],34,.065,'#7e8174');
-  strip([29,center(29)],[1640,center(1640)],24.2,.08,'#434b4e',5);
-  strip([30,center(30)-11.6],[1640,center(1640)-11.6],.55,.095,white);
-  for(const [a,b] of [[30,286],[350,1575]])strip([a,center(a)+11.6],[b,center(b)+11.6],.55,.095,white);
+  strip([29,center(29)],[1640,center(1640)],36.4,.065,'#676c68');
+  strip([29,center(29)],[1640,center(1640)],26.0,.08,'#434b4e',5);
+  strip([30,center(30)-12.55],[1640,center(1640)-12.55],.48,.095,white);
+  for(const [a,b] of [[30,286],[350,1575]])strip([a,center(a)+12.55],[b,center(b)+12.55],.48,.095,white);
   for(let x=348;x<1572;x+=32)strip([x,center(x)],[x+16,center(x+16)],.65,.099,white,12);
   for(const end of ['06','24']){
    const {at,start,legs}=runwayTurn(end);
-   const rim=[at(0,12),at(0,31),at(37,31),at(64,12)];
+   const rim=[at(0,12.9),at(0,31.5),at(37,31.5),at(64,12.9)];
    quad(rim,.081,'#59605f');
    path(rim,.45,.096,'#d6d4bd');
-   for(let u=5;u<37;u+=8)strip(at(u,12.5),at(u,30.5),.12,.088,'#494e4e');
+   for(let u=5;u<37;u+=8)strip(at(u,13.4),at(u,31.0),.12,.088,'#494e4e');
    for(const side of [-1,1]){
     for(let i=0;i<6;i++){
-     const z=side*(1.6+i*1.75);
-     strip(at(2,z),at(end==='24'?10:15,z),.95,.101,white);
+     const z=side*(1.65+i*1.88);
+     strip(at(2,z),at(end==='24'?10:15,z),.98,.101,white);
     }
     for(const u of [80,160,240,320]){
      const aim=u===160;
-     strip(at(u,side*6.4),at(u+(aim?28:13),side*6.4),aim?3.2:1.1,.101,white);
+     strip(at(u,side*6.8),at(u+(aim?28:13),side*6.8),aim?3.3:1.15,.101,white);
     }
    }
    // Game guidance through the turn pad, joining the white runway axis.
@@ -91,16 +91,16 @@ function buildAirportDetails(){
   }
   // Displaced 06 threshold on full asphalt pavement with standard white arrows and threshold bar.
   const slab=(x,d)=>[x,center(x)+d];
-  strip([30,center(30)-11.5],[30,center(30)+11.5],1.1,.105,white);
-  strip([284,center(284)-11.5],[284,center(284)+11.5],1.5,.106,white);
+  strip([30,center(30)-12.45],[30,center(30)+12.45],1.1,.105,white);
+  strip([284,center(284)-12.45],[284,center(284)+12.45],1.5,.106,white);
   for(let x=59;x<280;x+=32){
    strip([x-24,center(x)],[x-1,center(x)],.65,.105,white);
    path([[x-7,center(x)-2.2],[x,center(x)],[x-7,center(x)+2.2]],.65,.105,white);
   }
   // RWY 24 threshold bar, east blast pad and yellow chevrons pointing toward runway.
-  strip([1639,center(1639)-11.5],[1639,center(1639)+11.5],1.5,.106,white);
-  strip(slab(1670,0),slab(1718,0),34,.073,'#a69e91');
-  strip(slab(1640,0),slab(1745,0),24,.078,'#707474',5);
+  strip([1639,center(1639)-12.45],[1639,center(1639)+12.45],1.5,.106,white);
+  strip(slab(1670,0),slab(1718,0),36.4,.073,'#a69e91');
+  strip(slab(1640,0),slab(1745,0),25.8,.078,'#707474',5);
   strip(slab(1730,0),slab(1754,0),30,.077,'#92928a');
   for(const cx of [1644,1648,1659,1663,1678,1695,1712,1729])path([[cx+8,center(cx)-7],[cx,center(cx)],[cx+8,center(cx)+7]],.7,.105,runwayYellow);
  });

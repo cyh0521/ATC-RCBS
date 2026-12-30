@@ -1,6 +1,30 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
 更新於 2026-12-30
 
+## 2026-12-30 中午：1:1 航線與起降速度調校、重飛物理、載入進度條、音效與螺旋槳修復、資源瘦身與專案清理
+
+本節記錄 `2026-12-30` 上午至中午在 1:1 跑道更新後，於 `js/airport-session.js`、`js/airport-site.js`、`js/airport-lighting.js`、`js/airport-audio.js`、`js/scene-bootstrap.js`、`js/airport-3d.js`、`scene.html`，以及資源瘦身與任務座標同步（`js/airport-geometry-runtime.js`、`js/kinmen-dem.js`、`js/aircraft/b737-800/b738-v2-*.js`、`missions/*.js`、`css/start-screen.css`、`css/mission-editor.css`、`assets/ui/*`）所做的全面檢視與修正：
+
+- **1:1 跑道起降性能、脫離道與起落架時機修正（`js/airport-session.js`）**：
+  - **RWY 24 落地脫離選項修正**：因應 1:1 更新後 `TWY B (1409)` 距 24 跑道頭僅 `429 m`（落地後可用距離僅 `203 m`），將 RWY 24 螺旋槳機脫離選項由 `B / C` 改為 `C (916 m) / D (1,376 m)`，噴射機改為 `D (1,302 m)` 脫離。
+  - **統一 06 / 24 起飛滾行距離並區分機型**：改以起點相對距離計算，使雙向離地距離一致並反映機型差異（`ATR 72` `801 m`、`C-130` `~905 m`、`B738` `1,664 m`、`A321` `1,791 m`、`MD-82` `1,845 m`）；24 跑道離場通話改稱 `CUBON 1B`。
+  - **起落架收放時機修正**：起飛階段（`takeoff`）納入收輪條件，通過 `~75 ft` AGL 即開始收輪；進場放輪提前至 `~1,605 ft` AGL（`68` 場景單位，FAP 前後），確保 `1,000 ft` 前完成落地構型。
+  - **兩階段離場後推選單與進場輔助指令**：`cleared` 階段改為先選跑道（`RWY 06 / 24 後推`）再選方向（`後推朝西` / `後推朝東`）；`APP` 席於進入五邊前新增 `正常速度`（`resumeSpeed`）取消減速（進入五邊後自動清除 `slowed` 標籤）；進場下降至 `500 ft` AGL 仍未收到落地許可時，由機師透過無線電主動提醒確認。
+- **空中分階段倍速、地面速度與重飛／折返物理平滑（`js/airport-session.js`、`js/airport-site.js`）**：
+  - **分階段空速倍速（`STAGE_PACE`）**：遠端 `arrival / depart` 維持 `3.5×`，近場 `final` 調降為 `1.45×`、`climb / toga` 為 `1.65×`、`accel / missed` 為 `2.25–2.35×`；`roll` 滑跑秒數改依實際煞停距離與接地末速反推，消除接地瞬間 `-198 kt` 驟降與起飛離地後暴衝至 `600–1,200 kt` 的異常。
+  - **重飛（Go-Around）與折返（Divert）物理**：`toga` 加入 `0.76*t + 0.24*t²` 發動機漸進加速、前 3～4 秒約 `30–35 ft` 安全慣性下沉改平再爬升，以及確認建立正爬升率（`t > 0.18`、`vsFps > 2`）後才收起落架；`divert` 俯仰目標改依實際垂直速率 `vsFps` 平滑計算（切換仰角速率由 `18.6°/s` 降至 `1.8°–3.1°/s`）。
+  - **全場地面速度調校**：調降過快的地面滑行與轉彎速度（後推 `~5 kt`、滑行道直線 `~21 kt`、90° 轉彎／進跑道／脫離 `~15–19 kt`、跑道回滑 `~22–31 kt`、180° 迴轉坪 `~11.5 kt`、進機位 `~9.6 kt`）。
+- **載入進度條、1:1 音效衰減、夕陽陰影與螺旋槳視覺修復（`js/scene-bootstrap.js`、`js/airport-3d.js`、`js/airport-audio.js`、`js/airport-lighting.js`、`scene.html`）**：
+  - **真實分段載入進度條**：`scene-bootstrap.js` 每載入完一個腳本推進 `12% → 58%`，`airport-3d.js` 於管制席初始化（`62%`）、WebGL 渲染器（`70%`）、逐架建立航機模型（`70% → 82%`）、網格上傳（`86%`）、衛星圖資首幀（`93%`）至完成（`100%`）連續更新，消除停在 `12%` 後一次跳完的現象。
+  - **1:1 場景音量補償**：將 `airport-audio.js` 距離衰減基準由舊尺度 `dist / 24` 調為 `dist / 42 (exp 1.45)`，並提升 `masterGain`（`0.72 / 0.48`）與 `sfxGain`（`0.90`）。
+  - **螺旋槳 MSFS 風格動態模糊與停機靜止修正**：`airport-lighting.js` 新增共享放射狀羽化 6 瓣模糊貼圖 `getPropBlurTexture()`（含柔和米白槳尖光環），低轉速（`< 3.5`）顯示 6 片實體 3D 槳葉、高轉速平順過渡至無 30 FPS 頻閃晃動的羽化模糊盤（視覺角速度上限 `3.8 rad/s`）；修正 `gate / cleared` 狀態殘留轉速導致開場先轉再停的問題。
+  - **黃昏陰影防抖動**：將 `sunLight.position` 的陰影方向量化為每 30 秒步進並提高最低陰影仰角至 `0.18`（`~10.3°`），消除任務 02 夕陽低角度下的陰影邊緣閃爍。
+- **靜態幾何／DEM 壓縮瘦身、UI 圖檔最佳化、無用檔清理與任務 1:1 座標同步（`js/airport-geometry-runtime.js`、`js/kinmen-dem.js`、`js/aircraft/b737-800/b738-v2-*.js`、`missions/*.js`、`css/start-screen.css`、`css/mission-editor.css`、`assets/ui/*`）**：
+  - **大型資料檔壓縮（總計縮減約 4.2 MB）**：`js/airport-geometry-runtime.js` 改以 Base64 `Float32Array` 頂點＋`Uint16Array` 索引（`_b64u8` / `_upPoly`）封裝（`2.89 MB → 317 KB`，`-89%`）；`js/kinmen-dem.js` 改以無失真 RLE-delta `Int16`＋Base64（`_demDec`）壓縮（`861 KB → 154 KB`，`-82%`）；`b738-v2-measurements.js`、`b738-v2-wing-measurements.js` 與 `b738-v2-detail-measurements.js` 浮點精度精簡至 5 位小數（合計 `1.99 MB → 944 KB`，`-53%`）。
+  - **UI 圖檔最佳化與未使用檔案清理**：開場背景由 `assets/ui/kinmen-opening-painted-v2.png` 轉存為 `.jpg` 並更新 `css/start-screen.css` 與 `css/mission-editor.css` 引用，更新 `assets/ui/atr-chibi-cute-k.png`；移除未使用之舊 UI 圖檔與 `.prompt.txt`（`kinmen-opening-painted.png`、`loading-gameplay.jpg`、`loading-runway.jpg`、`atr-chibi*.png`、`control-tower*.png` 等），並刪除臨時／重複腳本（`js/apron-review-temp.js`、`js/link-check.js`、`viewer/assets/three.min.js`）。
+  - **內建任務 1:1 停機位座標更新**：將 `missions/introductory.js`、`missions/dusk-rush.js`、`missions/typhoon-eve.js` 離場機初始停機位座標由舊 `1672×941` 直接更新為 1:1 `RCBS_LAYOUT` 座標（`1473.83–1559.62, 391.90–396.86`）。
+- **驗證狀態**：已執行 `node --check` 驗證上述全部修改之 JS 檔案語法通過，並以 Node 腳本完成 1:1 全航線起降性能、速度連續性、重飛逐秒物理與地面各階段速度模擬驗證。
+
 ## 2026-12-30 凌晨：RCBS 1:1 真實比例與機場配置重構、效能修復、動態風場陣風與放大雷達升級
 
 本節記錄 `2026-12-29` 深夜至 `2026-12-30` 凌晨於 `js/airport-site.js`、`viewer/exterior.js`、`js/airport-details.js`、`js/airport-lighting.js`、`js/ultra-terminal.js`、`js/ultra-coast.js`、`js/scene-v2.js`、`js/vegetation-v2.js`、`js/airport-landscape.js`、`js/compact.js`、`js/airport-session.js`、`js/mission-loader.js`、`js/mission-editor.js`、`js/airport-console.js`、`js/airport-3d.js`、`missions/typhoon-eve.js`、`css/scene-mobile.css` 與 `scene.html` 的更新（已於本機瀏覽器開啟 `scene.html` 確認 3D 全景、塔台、機坪近景與 SMR 雷達渲染無 JS Console 錯誤，並比對金門實拍照片驗證 A321 翼展與跑道寬度比例；動態完整起降壓線與輕量模式實測流暢度由使用者持續檢視回饋）。

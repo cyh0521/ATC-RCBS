@@ -294,7 +294,7 @@ function createAirportRenderer(surface) {
  // Decode one satellite image at a time. Compact files prevent full-size decode peaks.
  const satelliteLayers=[
   ['region-sat-outer','satOuter','hasOuter',null],
-  ['kinmen-sat-hd','satMap','hasSat',typeof KINMEN_SAT!=='undefined'?KINMEN_SAT:null],
+  ['kinmen-sat-hd','satMap','hasSat','js/kinmen-sat.js'],
   ['kinmen-sat-near','satNear','hasNear',null]
  ];
  let satelliteMode=null,satelliteGeneration=0,pendingSatellite=null;
@@ -339,7 +339,14 @@ function createAirportRenderer(surface) {
     img.onerror=()=>{
      if(generation!==satelliteGeneration)return;
      pendingSatellite=null;
-     if(fallbackSrc)load(fallbackSrc,null);
+     if(fallbackSrc==='js/kinmen-sat.js'){
+      if(typeof KINMEN_SAT!=='undefined'){load(KINMEN_SAT,null);return;}
+      const sc=document.createElement('script');
+      sc.src='js/kinmen-sat.js';
+      sc.onload=()=>{if(generation===satelliteGeneration&&typeof KINMEN_SAT!=='undefined')load(KINMEN_SAT,null);else loadLayer(index+1);};
+      sc.onerror=()=>{if(generation===satelliteGeneration){if(uniforms[targetKey].value===satTex)uniforms[flagKey].value=-1;loadLayer(index+1);}};
+      document.head.append(sc);
+     }else if(fallbackSrc)load(fallbackSrc,null);
      else{
       if(uniforms[targetKey].value===satTex)uniforms[flagKey].value=-1;
       console.warn('Satellite image unavailable',name,mode);
@@ -540,7 +547,7 @@ function createAirportRenderer(surface) {
    float d=vRPos.z/${siteScale.toFixed(6)}+470.5-(544.3-.0062*u);
    float rubber=deposits(vRPos.xz/${siteScale.toFixed(6)}+vec2(836.,470.5));
    float age=kNoise(vRPos.xz*.32)*.37+kNoise(vRPos.xz*2.3)*.19;
-   float edge=smoothstep(9.,13.,abs(d));
+   float edge=smoothstep(10.,14.,abs(d));
    float base=1.28+age+.06*groundGrain(vRPos.xz*24.)-.44*edge;
    diffuseColor.rgb*=vec3(1.12,1.04,.97)*base*(1.-rubber*.93);
    `
@@ -1757,124 +1764,42 @@ function createAirportRenderer(surface) {
   return mask;
  }
  const meshCache = new WeakMap();
- function buildB738GlbGroup() {
-  if (typeof B738_GLB_B64 === 'undefined') return null;
-  const binStr = atob(B738_GLB_B64);
-  const bytes = new Uint8Array(binStr.length);
-  for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-  const dv = new DataView(bytes.buffer);
-  const jsonLen = dv.getUint32(12, true);
-  const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen)));
-  const binOff = 20 + jsonLen + 8;
-  const bv = i => {
-   const v = gltf.bufferViews[i];
-   return bytes.subarray(binOff + (v.byteOffset || 0), binOff + (v.byteOffset || 0) + v.byteLength);
-  };
-  const acc = i => {
-   const a = gltf.accessors[i], sub = bv(a.bufferView), off = a.byteOffset || 0;
-   const nComp = a.type === 'VEC3' ? 3 : a.type === 'VEC2' ? 2 : 1;
-   const bpe = a.componentType === 5123 ? 2 : 4;
-   const copy = sub.slice(off, off + a.count * nComp * bpe).buffer;
-   if (a.componentType === 5123) return new Uint16Array(copy);
-   if (a.componentType === 5125) return new Uint32Array(copy);
-   return new Float32Array(copy);
-  };
-  const textures = (gltf.images || []).map(im => {
-   const imgBytes = bv(im.bufferView);
-   const texUrl = URL.createObjectURL(new Blob([imgBytes], { type: im.mimeType || 'image/png' }));
-   const tex = new THREE.Texture();
-   const img = new Image();
-   img.onload = () => { tex.image = img; tex.needsUpdate = true; URL.revokeObjectURL(texUrl); };
-   img.src = texUrl;
-   tex.flipY = false;
-   tex.wrapS = THREE.RepeatWrapping;
-   tex.wrapT = THREE.RepeatWrapping;
-   tex.encoding = THREE.sRGBEncoding;
-   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
-   return tex;
-  });
-  const mats = (gltf.materials || []).map(m => {
-   const pbr = m.pbrMetallicRoughness || {};
-   const cf = pbr.baseColorFactor || [1, 1, 1, 1];
-   const texIdx = pbr.baseColorTexture ? gltf.textures[pbr.baseColorTexture.index]?.source : -1;
-   const opts = {
-    color: new THREE.Color(cf[0], cf[1], cf[2]),
-    roughness: pbr.roughnessFactor !== undefined ? Math.max(0.25, pbr.roughnessFactor) : 0.45,
-    metalness: pbr.metallicFactor !== undefined ? pbr.metallicFactor : 0.1,
-    side: THREE.DoubleSide
-   };
-   if (texIdx >= 0 && textures[texIdx]) opts.map = textures[texIdx];
-   if (m.alphaMode === 'BLEND' || cf[3] < 0.99) { opts.transparent = true; opts.opacity = cf[3]; }
-   return new THREE.MeshStandardMaterial(opts);
-  });
-  const root = new THREE.Group();
-  const inner = new THREE.Group();
-  const s = 5.48 / 38.916;
-  inner.scale.set(s, s, s);
-  inner.rotation.order = 'YXZ';
-  inner.rotation.set(-Math.PI / 2, -Math.PI / 2, 0);
-  inner.position.set(0.525 * s, 1.622 * s, 0);
-  const gearObjs = [];
-  for (let mIdx = 0; mIdx < (gltf.meshes || []).length; mIdx++) {
-   const meshDef = gltf.meshes[mIdx];
-   for (const prim of meshDef.primitives || []) {
-    if (prim.mode !== undefined && prim.mode !== 4) continue;
-    const posArr = acc(prim.attributes.POSITION);
-    const nrmArr = prim.attributes.NORMAL !== undefined ? acc(prim.attributes.NORMAL) : null;
-    const uvArr = prim.attributes.TEXCOORD_0 !== undefined ? acc(prim.attributes.TEXCOORD_0) : null;
-    const idxArr = prim.indices !== undefined ? acc(prim.indices) : null;
-    const mat = mats[prim.material] || mats[0];
-    if ((mIdx === 8 || mIdx === 9) && idxArr) {
-     const vCnt = posArr.length / 3;
-     const par = new Int32Array(vCnt);
-     for (let v = 0; v < vCnt; v++) par[v] = v;
-     const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
-     const uni = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) par[rb] = ra; };
-     for (let t = 0; t < idxArr.length; t += 3) { uni(idxArr[t], idxArr[t + 1]); uni(idxArr[t], idxArr[t + 2]); }
-     const compBounds = new Map();
-     for (let v = 0; v < vCnt; v++) {
-      const r = find(v), z = posArr[v * 3 + 2];
-      let b = compBounds.get(r);
-      if (!b) { b = [z, z]; compBounds.set(r, b); }
-      else { if (z < b[0]) b[0] = z; if (z > b[1]) b[1] = z; }
-     }
-     const bodyIdx = [], gearIdx = [];
-     for (let t = 0; t < idxArr.length; t += 3) {
-      const b = compBounds.get(find(idxArr[t]));
-      const isGear = b && b[0] < -0.58 && b[1] < 1.2;
-      (isGear ? gearIdx : bodyIdx).push(idxArr[t], idxArr[t + 1], idxArr[t + 2]);
-     }
-     for (const [subIdx, isG] of [[bodyIdx, false], [gearIdx, true]]) {
-      if (!subIdx.length) continue;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-      if (nrmArr) geo.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
-      else geo.computeVertexNormals();
-      if (uvArr) geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
-      geo.setIndex(subIdx);
-      const m = new THREE.Mesh(geo, mat);
-      m.castShadow = true; m.receiveShadow = true;
-      inner.add(m);
-      if (isG) gearObjs.push(m);
-     }
-    } else {
-     const geo = new THREE.BufferGeometry();
-     geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-     if (nrmArr) geo.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
-     else geo.computeVertexNormals();
-     if (uvArr) geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
-     if (idxArr) geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
-     const m = new THREE.Mesh(geo, mat);
-     m.castShadow = true; m.receiveShadow = true;
-     inner.add(m);
-    }
+ const ownerGroups = new WeakMap();
+ let propBlurTex = null;
+ function getPropBlurTexture() {
+  if (propBlurTex) return propBlurTex;
+  const size = 256, c = size / 2, cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(size, size), d = img.data;
+  const rMax = c - 3;
+  for (let y = 0; y < size; y++) {
+   for (let x = 0; x < size; x++) {
+    const dx = x + 0.5 - c, dy = y + 0.5 - c, r = Math.hypot(dx, dy) / rMax;
+    if (r < 0.16 || r > 1.0) continue;
+    const ang = Math.atan2(dy, dx);
+    // Soft low-contrast 6-lobe radial blur (avoids harsh strobe/wobble at 30 fps).
+    const lobe = 0.5 + 0.5 * Math.cos(ang * 6);
+    const streak = 0.55 * lobe + 0.45 * (0.5 + 0.5 * Math.cos(ang * 6 + 0.45));
+    const innerFade = Math.min(1, (r - 0.16) / 0.10);
+    const outerFade = Math.min(1, (1.0 - r) / 0.05);
+    const chordEnv = (0.35 + 0.65 * Math.sin(Math.min(1, (r - 0.16) / 0.78) * Math.PI)) * innerFade * outerFade;
+    const tipBand = Math.exp(-Math.pow((r - 0.945) / 0.032, 2)) * (0.85 + 0.15 * lobe);
+    const bodyAlpha = (0.11 + 0.13 * streak) * chordEnv;
+    const tipAlpha = 0.42 * tipBand;
+    const alpha = Math.min(0.55, bodyAlpha + tipAlpha);
+    const tipMix = alpha > 1e-4 ? tipAlpha / (bodyAlpha + tipAlpha) : 0;
+    const idx = (y * size + x) * 4;
+    d[idx]     = Math.round(34 * (1 - tipMix) + 236 * tipMix);
+    d[idx + 1] = Math.round(42 * (1 - tipMix) + 226 * tipMix);
+    d[idx + 2] = Math.round(46 * (1 - tipMix) + 194 * tipMix);
+    d[idx + 3] = Math.round(alpha * 255);
    }
   }
-  root.add(inner);
-  root.userData.glbGears = gearObjs;
-  return root;
+  ctx.putImageData(img, 0, 0);
+  propBlurTex = new THREE.CanvasTexture(cv);
+  propBlurTex.encoding = THREE.sRGBEncoding;
+  return propBlurTex;
  }
- const ownerGroups = new WeakMap();
  const gearMetalMat = new THREE.MeshStandardMaterial({color:0xaebdc1,metalness:.6,roughness:.3});
  const gearRubberMat = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0,side:THREE.DoubleSide});
  const wheelShadowMat = new THREE.MeshBasicMaterial({color:0x101819,transparent:true,opacity:.24,depthWrite:false,side:THREE.DoubleSide});
@@ -2024,6 +1949,7 @@ function createAirportRenderer(surface) {
    });
   }
   if (rotors && rotors.length) {
+   const isPropModel = /ATR|DH8|Q400|SF34|C[\s-]?130/i.test(definition?.model || '');
    group.userData.rotors = rotors.map(r => {
     const pivotGrp = new THREE.Group();
     pivotGrp.position.set(r.pivot[0], r.pivot[1], r.pivot[2]);
@@ -2031,31 +1957,54 @@ function createAirportRenderer(surface) {
      ...poly,
      vertices: poly.vertices.map(v => [v[0] - r.pivot[0], v[1] - r.pivot[1], v[2] - r.pivot[2]])
     }));
-    const geo = buildGeometry(shifted, !!r.smooth);
-    const obj = new THREE.Mesh(geo, materials[0]);
-    obj.userData.origMat = materials[0];
-    obj.castShadow = true;
-    obj.receiveShadow = true;
-    pivotGrp.add(obj);
-    let blurMat = null, tipBlurMat = null;
-    if (r.blurRadius) {
-     const discGeo = new THREE.RingGeometry(0.048, r.blurRadius * 0.90, 32);
+    let maxR = 0;
+    for (const poly of shifted) for (const v of poly.vertices) { const rr = Math.hypot(v[1], v[2]); if (rr > maxR) maxR = rr; }
+    const usePropBlur = !!r.blurRadius || (isPropModel && maxR > 0.14);
+    const blurRadius = r.blurRadius || (usePropBlur ? maxR : 0);
+    let bladeMat = null, bladeObj = null, blurMat = null, tipBlurMat = null;
+    if (usePropBlur) {
+     const hubPolys = [], bladePolys = [];
+     for (const poly of shifted) {
+      let pr = 0;
+      for (const v of poly.vertices) { const rr = Math.hypot(v[1], v[2]); if (rr > pr) pr = rr; }
+      (pr > 0.058 ? bladePolys : hubPolys).push(poly);
+     }
+     if (hubPolys.length) {
+      const hubGeo = buildGeometry(hubPolys, !!r.smooth);
+      const hubObj = new THREE.Mesh(hubGeo, materials[0]);
+      hubObj.userData.origMat = materials[0];
+      hubObj.castShadow = true; hubObj.receiveShadow = true;
+      pivotGrp.add(hubObj);
+     }
+     if (bladePolys.length) {
+      const bladeGeo = buildGeometry(bladePolys, !!r.smooth);
+      bladeMat = materials[0].clone();
+      bladeMat.transparent = true; bladeMat.opacity = 1;
+      privateDisposables.push(bladeMat);
+      bladeObj = new THREE.Mesh(bladeGeo, bladeMat);
+      bladeObj.userData.origMat = bladeMat;
+      bladeObj.castShadow = true; bladeObj.receiveShadow = true;
+      pivotGrp.add(bladeObj);
+     }
+    } else {
+     const geo = buildGeometry(shifted, !!r.smooth);
+     const obj = new THREE.Mesh(geo, materials[0]);
+     obj.userData.origMat = materials[0];
+     obj.castShadow = true;
+     obj.receiveShadow = true;
+     pivotGrp.add(obj);
+    }
+    if (blurRadius) {
+     const discGeo = new THREE.CircleGeometry(blurRadius, 32);
      discGeo.rotateY(Math.PI / 2);
-     blurMat = new THREE.MeshBasicMaterial({ color: 0xc8d0cc, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+     blurMat = new THREE.MeshBasicMaterial({ map: getPropBlurTexture(), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
      privateDisposables.push(discGeo, blurMat);
      const disc = new THREE.Mesh(discGeo, blurMat);
      disc.position.x = r.blurOffset || 0;
      pivotGrp.add(disc);
-     const tipGeo = new THREE.RingGeometry(r.blurRadius * 0.90, r.blurRadius, 32);
-     tipGeo.rotateY(Math.PI / 2);
-     tipBlurMat = new THREE.MeshBasicMaterial({ color: 0xeadcb8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-     privateDisposables.push(tipGeo, tipBlurMat);
-     const tipDisc = new THREE.Mesh(tipGeo, tipBlurMat);
-     tipDisc.position.x = r.blurOffset || 0;
-     pivotGrp.add(tipDisc);
     }
     group.add(pivotGrp);
-    return { group: pivotGrp, dir: r.dir || 1, blurMat, tipBlurMat };
+    return { group: pivotGrp, dir: r.dir || 1, bladeMat, bladeObj, blurMat };
    });
   }
   if (surfaces && surfaces.length) {
@@ -2362,8 +2311,10 @@ function createAirportRenderer(surface) {
   skyMat.uniforms.horizonCol.value.multiplyScalar(.16+.84*daylight);
   scene.fog.color.multiplyScalar(.16+.84*daylight);
   // Approximate night fill opposite the sun, fading through zero at sunset.
-  const direction=elevation<0?-1:1;
-  const lx=direction*sunVec[0],ly=Math.max(.025,Math.abs(elevation)),lz=direction*sunVec[2];
+  // Quantize shadow light direction and clamp grazing elevation to prevent dusk shadow shimmer.
+  const shadowSunVec=computeKinmenSunDir(Math.round(localMinutes(time,weather)*2)/120,wxCfg.day);
+  const sElev=shadowSunVec[1],direction=sElev<0?-1:1;
+  const lx=direction*shadowSunVec[0],ly=Math.max(.18,Math.abs(sElev)),lz=direction*shadowSunVec[2];
   const lLen = Math.hypot(lx, ly, lz) || 1;
   sunLight.position.set(sx + (lx / lLen) * SUN_DIST, (ly / lLen) * SUN_DIST, sz + (lz / lLen) * SUN_DIST);
   skyMat.uniforms.sunDir.value.set(sunVec[0], sunVec[1], sunVec[2]).normalize();
@@ -2482,14 +2433,6 @@ function createAirportRenderer(surface) {
 
    const detailed=!item.airframe||inView(item.x,item.y,item.z,5);
    if(item.airframe){totalCount++;if(detailed)visibleCount++;}
-   if (grp.userData.glbGears) {
-    const showGear = (item.gear ?? 1) > 0.25;
-    for (const gm of grp.userData.glbGears) gm.visible = showGear;
-   }
-   if (grp.userData.glbGears) {
-    const showGear = (item.gear ?? 1) > 0.25;
-    for (const gm of grp.userData.glbGears) gm.visible = showGear;
-   }
    if (grp.userData.gears) {
     const extension=Math.max(0,Math.min(1,item.gear??1));
     const defs=grp.userData.gears.map(g=>g.definition),wheelbase=Math.abs(defs[0].wheels[0].centre[0]-defs[1].wheels[0].centre[0]);
@@ -2557,18 +2500,27 @@ function createAirportRenderer(surface) {
     let maxRpm = 0;
     for (const r of grp.userData.rotors) {
      const rTarget = item.engineRpms ? (r.group.position.z < 0 ? item.engineRpms[0] : item.engineRpms[1]) : fallbackRpm;
-     if (r.currentRpm === undefined) r.currentRpm = rTarget;
+     if (r.currentRpm === undefined || (rTarget === 0 && (item.flight?.phase === 'gate' || item.flight?.phase === 'cleared'))) r.currentRpm = rTarget;
      if (r.rotorAngle === undefined) r.rotorAngle = 0;
      const spoolRate = rTarget > r.currentRpm ? (r.currentRpm < 5 ? 1.1 : 2.2) : (rTarget <= 0.1 ? 0.42 : 1.5);
      r.currentRpm += (rTarget - r.currentRpm) * Math.min(1, dt * spoolRate);
      if (rTarget === 0 && r.currentRpm < 0.04) r.currentRpm = 0;
-     r.rotorAngle = (r.rotorAngle + dt * r.currentRpm) % (Math.PI * 2);
+     const blurAlpha = Math.max(0, Math.min(1, (r.currentRpm - 3.5) / 5.0));
+     const visualRpm = r.blurMat ? (r.currentRpm * (1 - blurAlpha) + Math.min(r.currentRpm, 3.8) * blurAlpha) : r.currentRpm;
+     r.rotorAngle = (r.rotorAngle + dt * visualRpm) % (Math.PI * 2);
      if (r.currentRpm > maxRpm) maxRpm = r.currentRpm;
-     const blurAlpha = Math.max(0, Math.min(1, (r.currentRpm - 10) / 16));
      if (detailed) {
       r.group.rotation.x = r.rotorAngle * r.dir;
-      if (r.blurMat) r.blurMat.opacity = blurAlpha * 0.24;
-      if (r.tipBlurMat) r.tipBlurMat.opacity = blurAlpha * 0.22;
+      if (r.bladeMat) {
+       const bladeOp = 1 - blurAlpha;
+       r.bladeMat.opacity = bladeOp;
+       r.bladeMat.depthWrite = bladeOp > 0.5;
+       if (r.bladeObj) {
+        r.bladeObj.visible = bladeOp > 0.04;
+        r.bladeObj.castShadow = bladeOp > 0.4;
+       }
+      }
+      if (r.blurMat) r.blurMat.opacity = blurAlpha * 0.95;
      }
     }
     grp.userData.currentRpm = maxRpm;
@@ -2703,7 +2655,7 @@ function createAirportRenderer(surface) {
   }
   quality?.sample(surface,paused,maxShadow,!!(camAnim||drag));
  };
- if(updateCoast)draw.isReady = () => typeof KINMEN_SAT === 'undefined' || uniforms.hasSat.value !== 0;
+ if(updateCoast)draw.isReady = () => uniforms.hasSat.value !== 0;
  draw.prepare=async items=>{
   await globalThis.RCBSOrientation?.waitForLandscape();
   diagnostics?.record('mesh-preparation');

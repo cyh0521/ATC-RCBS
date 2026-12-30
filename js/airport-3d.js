@@ -946,13 +946,15 @@ function warmAirframes(queue){
 let sceneReady=false;
 async function startAirportScene(){
  await globalThis.RCBSOrientation?.waitForLandscape();
- const loadingStatus=get('ld-status');
- if(loadingStatus)loadingStatus.textContent='建立機體模型…';
+ const ldScreen=get('loading-screen'),ldFill=get('ld-fill'),ldStatus=get('ld-status');
+ const setProgress=(pct,text)=>{if(ldFill)ldFill.style.width=pct+'%';if(ldStatus&&text)ldStatus.textContent=text;};
+ setProgress(62,'初始化管制席與任務航班…');
  startupDiagnostics?.record('console');
  initConsole();
  startupDiagnostics?.record('console','end');
  await startupPause();
  if(startupDiagnostics?.stop('webgl')){startupDiagnostics.stopped('webgl');return;}
+ setProgress(70,'建立 WebGL 渲染器與光影系統…');
  startupDiagnostics?.record('renderer');
  airportRenderer=createAirportRenderer(litCanvas);
  if(!airportRenderer)throw new Error('WebGL renderer 無法建立');
@@ -961,14 +963,22 @@ async function startAirportScene(){
  await startupPause();
  if(startupDiagnostics?.stop('renderer')){startupDiagnostics.stopped('renderer');return;}
  const pending=[];
+ const activeTotal=Math.max(1,flights.filter((_,idx)=>!(game.planes[idx].spawnAt>game.time)).length);
+ let builtCount=0;
  for(let index=0;index<flights.length;index++){
   const flight=flights[index];
   if(game.planes[index].spawnAt>game.time)pending.push(flight);
-  else{ensureAirframe(flight);await startupPause();}
+  else{
+   ensureAirframe(flight);
+   builtCount++;
+   setProgress(Math.round(70+(builtCount/activeTotal)*12),'建立航機 3D 模型…');
+   await startupPause();
+  }
  }
  if(startupDiagnostics?.stop('airframes')){startupDiagnostics.stopped('airframes');return;}
  if(startupDiagnostics?.disabled('draw')){startupDiagnostics.stopped('draw');return;}
  initializing=false;
+ setProgress(86,'上傳 3D 網格與編譯著色器…');
  startupDiagnostics?.record('scene-items');
  preparingScene=true;
  render();
@@ -979,9 +989,7 @@ async function startAirportScene(){
  preparingScene=false;
  preparedItems=null;
 document.addEventListener('visibilitychange',()=>{previous=null});
-const ldScreen=get('loading-screen'),ldFill=get('ld-fill'),ldStatus=get('ld-status');
-if(ldFill)ldFill.style.width='65%';
-if(ldStatus)ldStatus.textContent='編譯 3D 著色器與上傳地形網格…';
+setProgress(93,'載入衛星圖資與首幀渲染…');
 sceneReady=!ldScreen;
 function finishLoading(){
  if(sceneReady)return;

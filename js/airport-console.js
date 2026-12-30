@@ -260,7 +260,8 @@ function nextInstruction(f){
  }
  if(f.busy>game.time)return '無線電覆誦中…';
  if(game.seat!==f.owner)return '此機由 '+seats[f.owner].label+' 管制，可切席處理。';
- if(f.phase==='hold'&&game.seat==='TWR'&&game.planes[1]?.land)return game.planes[1].id+' 已獲落地許可。等待其脫離，再給 '+f.id+' 回滑許可。';
+ const landing=game.planes.find(p=>p.phase==='approach'&&p.land);
+ if(f.phase==='hold'&&game.seat==='TWR'&&landing)return landing.id+' 已獲落地許可。等待其脫離，再給 '+f.id+' 回滑許可。';
  if(f.phase==='approach'&&game.seat==='TWR'&&game.runway)return '跑道由 '+game.runway+' 占用。等待釋放，或指示重飛。';
  if(f.phase==='hold'&&game.seat==='TWR'&&game.actions(f).length)return '回滑、迴轉與起飛至少占用跑道 75 模擬秒。請對照進場時間再決定。';
  if(game.actions(f).length)return '選擇指令；如要等待，可先處理另一班。';
@@ -310,7 +311,7 @@ function restartSession(){
  render();
 }
 function isDepFlight(p){
- return p.id==='AE1262'||p.id==='B78806'||p.id==='AE102'||p.id==='B7306'||['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(p.phase);
+ return !p.diverted&&['gate','cleared','pushback','ready','taxi','hold','backtrack','turn','lined','takeoff','air','departed'].includes(p.phase);
 }
 let lastLandscapeScrollKey='';
 function positionStripActions(){
