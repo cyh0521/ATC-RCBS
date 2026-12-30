@@ -860,13 +860,14 @@ function createAirportRenderer(surface) {
   vec2 p=vGPos.xz/${siteScale.toFixed(6)}+vec2(836.,470.5);
   float fade=kNoise(p*.31);
   float chip=kNoise(p*3.9)*.62+kNoise(p*11.)*.38;
-  float abrasion=smoothstep(.54,.79,.7*chip+.3*fade);
+  float abrasion=smoothstep(.50,.78,.7*chip+.3*fade);
+  float wearPatch=smoothstep(.34,.74,kNoise(p*.55)*.58+kNoise(p*2.15)*.42);
   vec3 ink=diffuseColor.rgb;
   bool hatch=ink.r>ink.g*2.;
-  bool numeral=ink.r<.08;
-  float loss=(numeral?.06:(hatch?.22:.16))+.19*fade+.48*abrasion;
+  bool darkBorder=ink.r<.08;
+  float loss=(darkBorder?.14:(hatch?.22:.16))+.20*fade+.46*abrasion+(darkBorder?.24*wearPatch:0.);
   vec3 substrate=vec3(.313,.323,.272)*(.88+.16*kNoise(p*.12));
-  diffuseColor.rgb=mix(ink,substrate,min(loss,numeral?.28:.48));
+  diffuseColor.rgb=mix(ink,substrate,min(loss,darkBorder?.62:.48));
  `);
  const bias=(mat,f,u=f)=>{mat.polygonOffset=true;mat.polygonOffsetFactor=f;mat.polygonOffsetUnits=u;return mat;};
  const materials = {

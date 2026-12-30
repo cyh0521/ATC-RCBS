@@ -106,10 +106,11 @@ function buildAirportDetails(){
  });
  siteGroup('Taxiway fillets, guidance lines and holding points',()=>{
   const north=x=>450.2-x*.0058;
-  // ICAO high-contrast black borders flanking yellow taxiway & stand centerlines on light concrete.
-  const taxiBorder='#2b2f2d';
-  const yStrip=(a,b,w,h,c=yellow)=>{strip(a,b,w*2.05,h-.004,taxiBorder);strip(a,b,w,h,c);};
-  const yPath=(pts,w,h,c=yellow)=>{path(pts,w*2.05,h-.004,taxiBorder);path(pts,w,h,c);};
+  // ICAO high-contrast weathered black borders flanking yellow taxiway & stand centerlines on light concrete.
+  // Explicitly use mat 14 (apronInk, polygonOffset -4) so borders render cleanly above pavement on TWY N & links too.
+  const taxiBorder='#363b38';
+  const yStrip=(a,b,w,h,c=yellow)=>{strip(a,b,w*1.95,h-.004,taxiBorder,14);strip(a,b,w,h,c);};
+  const yPath=(pts,w,h,c=yellow)=>{path(pts,w*1.95,h-.004,taxiBorder,14);path(pts,w,h,c);};
   path([[762,north(762)],[1598,north(1598)],...curve([1598,north(1598)],[1628,north(1628)],[1628,469]),[1628,512],...curve([1628,512],[1628,533],[1608,534])],16.5,.07,'#8b918b',13);
   yPath([[803,north(803)],[1598,north(1598)],...curve([1598,north(1598)],[1628,north(1628)],[1628,469]),[1628,544.3-1628*.0062-21]],.55,.105,yellow);
   // N shoulder paint stops at the apron mouths and taxiway fillets.
