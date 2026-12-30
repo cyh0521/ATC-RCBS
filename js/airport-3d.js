@@ -79,7 +79,7 @@ function isRunwayTracking(subject){
  return !!subject&&runwayTrackPhases.has(subject.phase)&&planeInScene(subject);
 }
 function isFixedEyeTracking(){
- return camera.viewMode===2||(camera.tracking&&(camera.viewMode===3||camera.viewMode===4||camera.viewMode===6));
+ return camera.viewMode===2||(camera.tracking&&(camera.viewMode===3||camera.viewMode===4||camera.viewMode===5));
 }
 function poseEye(pose,w,h){
  const baseScale=Math.min(w/285,h/137);
@@ -104,7 +104,7 @@ function fixedEyePose(base,eye,yaw,pitch,w,h,viewMode=base.viewMode,tracking=tru
   plan:false,perspective:true
  };
 }
-function lookAtPose(eye,target,zoom,w,h,viewMode=6,tracking=true){
+function lookAtPose(eye,target,zoom,w,h,viewMode=5,tracking=true){
  const vx=eye.x-target.x,vz=eye.z-target.z,vy=eye.y-target.y,horiz=Math.max(1e-3,Math.hypot(vx,vz));
  const yaw=Math.atan2(vx,vz),pitch=clamp(Math.atan2(vy,horiz),-1.45,1.45);
  const baseScale=Math.min(w/285,h/137);
@@ -244,7 +244,7 @@ function directorPose(w,h){
  const subject=game.planes[game.selected];
  if(!subject||!planeInScene(subject)){
   director.flightIdx=game.selected;director.phase=subject?.phase||'';director.shot='v5';
-  return {...viewPose(5,w,h),viewMode:6};
+  return {...viewPose(6,w,h),viewMode:5};
  }
  const phase=subject.phase;
  const changedSubject=director.flightIdx!==game.selected;
@@ -265,18 +265,18 @@ function directorPose(w,h){
  else if(shot==='tug-pov'||shot==='tug-follow')pose=tugPose(subject,shot,w,h);
  else if(shot==='marsh-pov')pose=marshallerPose(subject,w,h);
  if(!pose){
-  const m=shot==='v1'?1:shot==='v2'?2:shot==='v3'?3:shot==='v4'?4:shot==='v5'?5:2;
+  const m=shot==='v1'?1:shot==='v2'?2:shot==='v3'?3:shot==='v4'?4:shot==='v5'?6:2;
   if(m===3||m===4){
    const base=m===3?runway06View:runway24View;
    if(isRunwayTracking(subject)){
     const [px,py,pz]=worldPoint(subject.position);
     const eye=poseEye(base,w,h);
-    pose=lookAtPose(eye,{x:px,y:py,z:pz},base.zoom,w,h,6,true);
+    pose=lookAtPose(eye,{x:px,y:py,z:pz},base.zoom,w,h,5,true);
    }else{
-    pose={...base,viewMode:6};
+    pose={...base,viewMode:5};
    }
   }else{
-   pose={...viewPose(m,w,h),viewMode:6};
+   pose={...viewPose(m,w,h),viewMode:5};
   }
  }
  director.shot=shot;
@@ -284,8 +284,8 @@ function directorPose(w,h){
  return pose;
 }
 const runwayWest=siteX(27),runwayEast=siteX(1642);
-const planView={viewMode:5,tracking:false,yaw:0,pitch:Math.PI/2,zoom:1,x:(runwayEast+runwayWest)/2,y:0,z:siteZ(455),plan:true,perspective:false};
-const camera = {...viewPose(5),manualOrbit:false,clay:location.hash==='#clay'};
+const planView={viewMode:6,tracking:false,yaw:0,pitch:Math.PI/2,zoom:1,x:(runwayEast+runwayWest)/2,y:0,z:siteZ(455),plan:true,perspective:false};
+const camera = {...viewPose(6),manualOrbit:false,clay:location.hash==='#clay'};
 let lastPlanPortrait=null;
 let game=new AirportSession(),previous=null,hits=[],scale=1,camAnim=null;
 function worldPoint(p){return [siteX(p[0]),p[2]+tyreContactHeight,siteZ(p[1])]}
@@ -303,8 +303,8 @@ function followBodyHeight(airframe){
  return followBodyCenters.get(airframe);
 }
 function viewPose(mode,w,h,followZoom){
- if(mode===6)return directorPose(w,h);
- if(mode===5)return {...planView,yaw:portraitSceneLayout.matches?Math.PI/2:0,x:portraitSceneLayout.matches?(siteX(D-70)+siteX(1710))/2:planView.x};
+ if(mode===5)return directorPose(w,h);
+ if(mode===6)return {...planView,yaw:portraitSceneLayout.matches?Math.PI/2:0,x:portraitSceneLayout.matches?(siteX(D-70)+siteX(1710))/2:planView.x};
  const subject=game.planes[game.selected];
  if(mode===3||mode===4){
   const base=mode===3?runway06View:runway24View;
@@ -315,7 +315,7 @@ function viewPose(mode,w,h,followZoom){
   const yaw=Math.atan2(vx,vz),pitch=clamp(Math.atan2(vy,horiz),-1.45,1.45);
   return fixedEyePose(base,eye,yaw,pitch,w,h);
  }
- if(!planeInScene(subject))return viewPose(5,w,h);
+ if(!planeInScene(subject))return viewPose(6,w,h);
  const [px,py,pz]=worldPoint(subject.position);
  const shiftPx=(!portraitSceneLayout.matches&&(w>768||mobileSceneLayout.matches))?Math.min(w*.085,130):0;
  const baseScale=Math.min(w/285,h/137);
@@ -339,10 +339,10 @@ function setView(mode){
  const subject=game.planes[game.selected];
  if((mode===1||mode===2)&&!planeInScene(subject))return;
  camera.manualOrbit=false;
- if(mode===6){
+ if(mode===5){
   camAnim=null;
   director.flightIdx=-1;
-  camera.viewMode=6;
+  camera.viewMode=5;
   Object.assign(camera,directorPose(w,h));
   render();
   return;
@@ -389,7 +389,7 @@ function render(){
   camera.plan=false;camera.perspective=true;
   if(t>=1){
    camAnim=null;
-   if(to.viewMode===5)Object.assign(camera,to);
+   if(to.viewMode===6)Object.assign(camera,to);
    else Object.assign(camera,to);
   }
  }else if(camera.viewMode===1||camera.viewMode===2){
@@ -399,7 +399,7 @@ function render(){
    if(camera.viewMode===2||!camera.manualOrbit){camera.yaw=pose.yaw;camera.pitch=pose.pitch}
    if(camera.viewMode===2)camera.zoom=pose.zoom;
   }else Object.assign(camera,planView);
- }else if(camera.viewMode===6){
+ }else if(camera.viewMode===5){
   Object.assign(camera,directorPose(w,h));
  }else if(camera.viewMode===3||camera.viewMode===4){
   const pose=viewPose(camera.viewMode,w,h);
@@ -419,7 +419,7 @@ function render(){
  if(camera.manualOrbit&&camera.viewMode===1&&camera.y<.5)camera.pitch=Math.max(.13,camera.pitch);
  if(camera.plan){
   const portrait=portraitSceneLayout.matches;
-  if(portrait!==lastPlanPortrait){const pose=viewPose(5,w,h);camera.yaw=pose.yaw;camera.x=pose.x;lastPlanPortrait=portrait;}
+  if(portrait!==lastPlanPortrait){const pose=viewPose(6,w,h);camera.yaw=pose.yaw;camera.x=pose.x;lastPlanPortrait=portrait;}
  }
  // Two percent of the canvas width remains beyond each runway end.
  scale=(camera.plan ? (portraitSceneLayout.matches?Math.min(h*.90/(siteX(1710)-siteX(D-70)),w*.90/90):w*.96/(runwayEast-runwayWest)) : Math.min(w/285,h/137))*camera.zoom;
@@ -704,8 +704,8 @@ function render(){
   drawPath3D(previewRoute.origin,previewRoute.legs,'#6ef2b8',true,camera.plan?2.4:3);
  }
  // Floating 3D aircraft callsign labels (Option B: frosted glass bubble + DEP/ARR badge, no leader line).
- const hideLabels=camera.viewMode===5;
- const focusSelectedOnly=camera.viewMode===1||camera.viewMode===2||camera.viewMode===6;
+ const hideLabels=camera.viewMode===6;
+ const focusSelectedOnly=camera.viewMode===1||camera.viewMode===2||camera.viewMode===5;
  const labelRect=(x,y,rw,rh,r)=>{
   ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+rw,y,x+rw,y+rh,r);ctx.arcTo(x+rw,y+rh,x,y+rh,r);ctx.arcTo(x,y+rh,x,y,r);ctx.arcTo(x,y,x+rw,y,r);ctx.closePath();
  };
@@ -794,9 +794,9 @@ function select(i){
  game.selected=i;
  if(game.actions(game.planes[i]).some(([key])=>previewLegsFor(game.planes[i],key)?.length)){
   if(savedViewBeforeHold===null)savedViewBeforeHold=camera.viewMode;
-  return setView(5);
+  return setView(6);
  }
- if(camera.viewMode===6)setView(6);
+ if(camera.viewMode===5)setView(5);
  else if(planeInScene(game.planes[i]))setView(camera.viewMode===2?2:1);else render();
 }
 let drag=null,pinchDist=0;

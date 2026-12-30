@@ -367,7 +367,7 @@ function buildAirportDetails(){
   const railsCol=['#c8c5b8','#bab7aa','#cfcbbd','#a79e8e','#b3afa2'];
   const damageZones=[[42,48],[195,204],[410,418],[685,695],[960,967],[1245,1255],[1560,1569],[1890,1898],[2145,2152]];
   const inDamage=d=>damageZones.some(([s,e])=>d>=s&&d<=e);
-  let cumDist=0;
+  let cumDist=0,postIdx=0;
   for(let i=1;i<fenceLoop.length;i++){
    const a=fenceLoop[i-1],b=fenceLoop[i],segLen=Math.hypot(b[0]-a[0],b[1]-a[1]);
    if(segLen<.1)continue;
@@ -376,7 +376,7 @@ function buildAirportDetails(){
    const posts=[];
    for(let j=0;j<n;j++){
     const t=j/n,d=cumDist+segLen*t,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
-    const base=fenceBase(x,z),isRed=Math.floor(d/7.5)%2===0;
+    const base=fenceBase(x,z),isRed=Math.floor((postIdx++)/15)%2===0;
     const coastal=z>610?.15:0,r1=fRand(),r2=fRand(),r3=fRand();
     const redCol=reds[Math.min(reds.length-1,Math.floor((r1+coastal)*reds.length*.85))];
     const whiteCol=whites[Math.min(whites.length-1,Math.floor((r1+coastal)*whites.length*.85))];

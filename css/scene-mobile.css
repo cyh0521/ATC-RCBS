@@ -281,9 +281,42 @@
  /* Right-edge 3 circular glass FABs */
  #portrait-fab-stack {
   position:fixed; right:max(10px, env(safe-area-inset-right)); bottom:max(10px, env(safe-area-inset-bottom));
-  z-index:44; display:flex; flex-direction:column; gap:6px; pointer-events:auto;
+  z-index:48; display:flex; flex-direction:column; align-items:flex-end; gap:6px; pointer-events:auto;
  }
- #portrait-fab-stack .mobile-camera,
+ .portrait-cam-wrap {position:relative; display:flex; align-items:center; justify-content:flex-end}
+ .portrait-view-tray {
+  position:absolute; right:calc(100% + 8px); top:50%;
+  display:flex; align-items:center; gap:2px;
+  padding:2px 6px; border-radius:999px;
+  background:rgba(20, 34, 46, .78);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(255, 255, 255, .2);
+  box-shadow:0 6px 18px rgba(0, 0, 0, .34);
+  transform:translateY(-50%) translateX(14px) scale(.92);
+  opacity:0; pointer-events:none;
+  transition:transform .22s cubic-bezier(.22, 1, .36, 1), opacity .18s ease;
+ }
+ .portrait-cam-wrap.open .portrait-view-tray {
+  transform:translateY(-50%) translateX(0) scale(1);
+  opacity:1; pointer-events:auto;
+ }
+ .portrait-view-btn {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:30px; height:30px; min-width:30px; min-height:30px; padding:0;
+  border:0; border-radius:0;
+  background:transparent;
+  color:#dcecf4;
+  box-shadow:none;
+  transition:color .15s, filter .15s, transform .1s;
+ }
+ .portrait-view-btn svg.portrait-symbol {width:19px; height:19px}
+ .portrait-view-btn[aria-pressed="true"] {
+  background:transparent; border:0; box-shadow:none;
+  color:#5ef5ce;
+  filter:drop-shadow(0 0 6px rgba(94, 245, 206, .55));
+ }
+ .portrait-view-btn:active:not(:disabled) {transform:scale(.92)}
+ .portrait-view-btn:disabled {opacity:.34}
  #portrait-fab-stack .portrait-fab {
   position:relative; display:flex; align-items:center; justify-content:center;
   width:34px; height:34px; min-width:34px; min-height:34px; padding:0;
@@ -293,14 +326,15 @@
   border:1px solid rgba(255, 255, 255, .2);
   color:#eef6fa; box-shadow:0 4px 12px rgba(0, 0, 0, .28);
  }
- #portrait-fab-stack .mobile-camera {color:#3cf2c4; border-color:rgba(60, 242, 196, .42)}
- #portrait-fab-stack .mobile-camera svg:not(.portrait-symbol) {display:none}
+ #portrait-fab-stack #portrait-cam-fab[aria-expanded=true] {
+  background:rgba(32, 48, 62, .78); border-color:rgba(255, 255, 255, .36); color:#eef6fa;
+ }
  #portrait-fab-stack svg.portrait-symbol {
   display:block; width:17px; height:17px;
   fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round;
   pointer-events:none;
  }
- #portrait-fab-stack .portrait-fab[aria-expanded=true] {background:rgba(24, 82, 74, .82); border-color:#4af1c6; color:#5ef5ce}
+ #portrait-fab-stack #portrait-tma-fab[aria-expanded=true] {background:rgba(24, 82, 74, .82); border-color:#4af1c6; color:#5ef5ce}
  #portrait-fab-stack #portrait-smr-fab[aria-expanded=true] {background:rgba(128, 86, 18, .84); border-color:#fbbf24; color:#fef3c7}
 
  /* Floating multi-channel radio bubbles at bottom-left */
@@ -658,11 +692,44 @@
   position:fixed;
   right:10px;
   bottom:calc(var(--portrait-bottom) + 10px);
-  z-index:44;
-  display:flex; flex-direction:column; gap:6px;
+  z-index:48;
+  display:flex; flex-direction:column; align-items:flex-end; gap:6px;
   pointer-events:auto;
  }
- #portrait-fab-stack .mobile-camera,
+ .portrait-cam-wrap {position:relative; display:flex; align-items:center; justify-content:flex-end}
+ .portrait-view-tray {
+  position:absolute; right:calc(100% + 8px); top:50%;
+  display:flex; align-items:center; gap:2px;
+  padding:2px 6px; border-radius:999px;
+  background:rgba(20, 34, 46, .78);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(255, 255, 255, .2);
+  box-shadow:0 6px 18px rgba(0, 0, 0, .34);
+  transform:translateY(-50%) translateX(14px) scale(.92);
+  opacity:0; pointer-events:none;
+  transition:transform .22s cubic-bezier(.22, 1, .36, 1), opacity .18s ease;
+ }
+ .portrait-cam-wrap.open .portrait-view-tray {
+  transform:translateY(-50%) translateX(0) scale(1);
+  opacity:1; pointer-events:auto;
+ }
+ .portrait-view-btn {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:32px; height:32px; min-width:32px; min-height:32px; padding:0;
+  border:0; border-radius:0;
+  background:transparent;
+  color:#dcecf4;
+  box-shadow:none;
+  transition:color .15s, filter .15s, transform .1s;
+ }
+ .portrait-view-btn svg.portrait-symbol {width:20px; height:20px}
+ .portrait-view-btn[aria-pressed="true"] {
+  background:transparent; border:0; box-shadow:none;
+  color:#5ef5ce;
+  filter:drop-shadow(0 0 6px rgba(94, 245, 206, .55));
+ }
+ .portrait-view-btn:active:not(:disabled) {transform:scale(.92)}
+ .portrait-view-btn:disabled {opacity:.34}
  #portrait-fab-stack .portrait-fab {
   position:relative;
   display:flex; align-items:center; justify-content:center;
@@ -674,18 +741,18 @@
   color:#eef6fa;
   box-shadow:0 4px 12px rgba(0, 0, 0, .28);
  }
- #portrait-fab-stack .mobile-camera {color:#3cf2c4; border-color:rgba(60, 242, 196, .42)}
- #portrait-fab-stack .mobile-camera svg:not(.portrait-symbol) {display:none}
+ #portrait-fab-stack #portrait-cam-fab[aria-expanded=true] {
+  background:rgba(32, 48, 62, .78); border-color:rgba(255, 255, 255, .36); color:#eef6fa;
+ }
  #portrait-fab-stack svg.portrait-symbol {
   display:block; width:18px; height:18px;
   fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round;
   pointer-events:none;
  }
- #portrait-fab-stack .portrait-fab[aria-expanded=true] {
+ #portrait-fab-stack #portrait-tma-fab[aria-expanded=true] {
   background:rgba(24, 82, 74, .78); border-color:#4af1c6; color:#5ef5ce;
  }
- #portrait-fab-stack .portrait-fab:active,
- #portrait-fab-stack .mobile-camera:active {transform:scale(.94)}
+ #portrait-fab-stack .portrait-fab:active {transform:scale(.94)}
 
  /* Unified bottom-left floating multi-channel radio bubbles (compact gap) */
  #comms-panel {
