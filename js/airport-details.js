@@ -28,15 +28,15 @@ function buildAirportDetails(){
  function curve(a,b,c,steps=20){return Array.from({length:steps+1},(_,i)=>{const t=i/steps;return [(1-t)**2*a[0]+2*t*(1-t)*b[0]+t*t*c[0],(1-t)**2*a[1]+2*t*(1-t)*b[1]+t*t*c[1]]})}
  siteGroup('Runway pavement, shoulders and painted markings',()=>{
   const center=x=>544.3-x*.0062;
-  strip([29,center(29)],[1640,center(1640)],36.4,.065,'#676c68');
-  strip([29,center(29)],[1640,center(1640)],26.0,.08,'#434b4e',5);
+  strip([29,center(29)],[1640,center(1640)],36.4,.065,'#6e7372');
+  strip([29,center(29)],[1640,center(1640)],26.0,.08,'#8c908e',5);
   strip([30,center(30)-12.55],[1640,center(1640)-12.55],.48,.095,white);
   for(const [a,b] of [[30,286],[350,1575]])strip([a,center(a)+12.55],[b,center(b)+12.55],.48,.095,white);
   for(let x=348;x<1572;x+=32)strip([x,center(x)],[x+16,center(x+16)],.65,.099,white,12);
   for(const end of ['06','24']){
    const {at,start,legs}=runwayTurn(end);
    const rim=[at(0,12.9),at(0,31.5),at(37,31.5),at(64,12.9)];
-   quad(rim,.081,'#59605f');
+   quad(rim,.081,'#7a7f7e');
    path(rim,.45,.096,'#d6d4bd');
    for(let u=5;u<37;u+=8)strip(at(u,13.4),at(u,31.0),.12,.088,'#494e4e');
    for(const side of [-1,1]){
@@ -106,8 +106,12 @@ function buildAirportDetails(){
  });
  siteGroup('Taxiway fillets, guidance lines and holding points',()=>{
   const north=x=>450.2-x*.0058;
+  // ICAO high-contrast black borders flanking yellow taxiway & stand centerlines on light concrete.
+  const taxiBorder='#2b2f2d';
+  const yStrip=(a,b,w,h,c=yellow)=>{strip(a,b,w*2.05,h-.004,taxiBorder);strip(a,b,w,h,c);};
+  const yPath=(pts,w,h,c=yellow)=>{path(pts,w*2.05,h-.004,taxiBorder);path(pts,w,h,c);};
   path([[762,north(762)],[1598,north(1598)],...curve([1598,north(1598)],[1628,north(1628)],[1628,469]),[1628,512],...curve([1628,512],[1628,533],[1608,534])],16.5,.07,'#8b918b',13);
-  path([[803,north(803)],[1598,north(1598)],...curve([1598,north(1598)],[1628,north(1628)],[1628,469]),[1628,544.3-1628*.0062-21]],.55,.105,yellow);
+  yPath([[803,north(803)],[1598,north(1598)],...curve([1598,north(1598)],[1628,north(1628)],[1628,469]),[1628,544.3-1628*.0062-21]],.55,.105,yellow);
   // N shoulder paint stops at the apron mouths and taxiway fillets.
   function edgeRun(a,b,side,dashed=false){
    const edge=(x,d)=>[x,north(x)+side*d];
@@ -144,8 +148,8 @@ function buildAirportDetails(){
    const top=north(x),bottom=544.3-x*.0062;
    const p=x===780?[[x,top+22],[x,bottom-21]]:
     [...curve([x-23,north(x-23)],[x,top],[x,top+22]),[x,bottom-21]];
-   path(p,16.5,.073,'#91958e',13);path(p,.55,.108,yellow);
-   const q=[...curve([x+23,north(x+23)],[x,top],[x,top+22])];path(q,16.5,.073,'#91958e',13);path(q,.55,.108,yellow);
+   path(p,16.5,.073,'#91958e',13);yPath(p,.55,.108,yellow);
+   const q=[...curve([x+23,north(x+23)],[x,top],[x,top+22])];path(q,16.5,.073,'#91958e',13);yPath(q,.55,.108,yellow);
   }
   for(const x of [780,1027,1409,1628]){
    const rw=t=>544.3-t*.0062,stop=linkHoldZ(x),end=rw(x)-21;
@@ -199,9 +203,9 @@ function buildAirportDetails(){
              ...curve([1152+side*10,387],[1152,387],[1152,397],24)]);
   }
   // Civil remote apron (Stands 7-9, between MIL APRON and TWY B): symmetrical loop + central lead-in.
-  for(const [a,b,c] of [[[1295,442],[1295,392],[1327,392]],[[1359,442],[1359,392],[1327,392]]])path(curve(a,b,c),.45,.105,yellow);
-  strip([1327,392],[1327,442],.42,.106,yellow);
-  strip([1323,396],[1331,396],.45,.108,yellow);
+  for(const [a,b,c] of [[[1295,442],[1295,392],[1327,392]],[[1359,442],[1359,392],[1327,392]]])yPath(curve(a,b,c),.45,.105,yellow);
+  yStrip([1327,392],[1327,442],.42,.106,yellow);
+  yStrip([1323,396],[1331,396],.45,.108,yellow);
   apronPaint=true;
   function bayPaint(bay,x,park){
    // Equipment staging on the opposite side of the passenger route.
@@ -238,16 +242,16 @@ function buildAirportDetails(){
    // Loaded gear axle distances are world units, while the apron uses map units.
    const stops=['MD-82','A321-200','B737-800','ATR 72-600'].map(model=>
     park-landingGearSpecs[model].nose.axle[0]/siteScale);
-   strip([x,stops[0]],[x,join-standBend.depth],.26,.11,yellow);
+   yStrip([x,stops[0]],[x,join-standBend.depth],.26,.11,yellow);
    for(const dir of [-1,1]){
     const entry=x+dir*standBend.span;
     const branch=curve([x,join-standBend.depth],[x,join],[entry,north(entry)],32);
-    path(branch,.26,.11,yellow);
+    yPath(branch,.26,.11,yellow);
    }
    // Stagger the two closely spaced jet bars so both remain legible at a distance.
    stops.forEach((z,j)=>{
     const reach=[1.7,1.4,1.1,.85][j];
-    strip([x-(bay<=2?Math.min(reach,.4):reach),z],[x+reach,z],.18,.115,yellow);
+    yStrip([x-(bay<=2?Math.min(reach,.4):reach),z],[x+reach,z],.18,.115,yellow);
    });
    // Half a bay pitch keeps the longitudinal leg between adjacent wing tips.
    const side=x-RCBS_LAYOUT.standPitch*.5,front=bay<=2?park-5.7:park-8.5,rear=park+6.3;
@@ -373,8 +377,10 @@ function buildAirportDetails(){
     const t=j/n,d=cumDist+segLen*t,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
     const base=fenceBase(x,z),isRed=Math.floor(d/7.5)%2===0;
     const coastal=z>610?.15:0,r1=fRand(),r2=fRand(),r3=fRand();
-    const pal=isRed?reds:whites;
-    const col=pal[Math.min(pal.length-1,Math.floor((r1+coastal)*pal.length*.85))];
+    const redCol=reds[Math.min(reds.length-1,Math.floor((r1+coastal)*reds.length*.85))];
+    const whiteCol=whites[Math.min(whites.length-1,Math.floor((r1+coastal)*whites.length*.85))];
+    const topCol=isRed?redCol:whiteCol,botCol=isRed?whiteCol:redCol;
+    const col=topCol;
     const damaged=inDamage(d);
     let state='ok';
     if(damaged){
@@ -402,10 +408,10 @@ function buildAirportDetails(){
     const tiltAmt=state==='leaning'?(r1>.5?1:-1)*(.95+r2*1.15):(r1-.5)*.24;
     const alongTilt=(r2-.5)*(state==='leaning'?.55:.16);
     const topX=x+nx*tiltAmt+ux*alongTilt,topZ=z+nz*tiltAmt+uz*alongTilt;
-    // Lower weathered/rusted base sleeve + weathered painted upper post.
-    const rustH=.11+r3*.06,mx=x+(topX-x)*(rustH/h),mz=z+(topZ-z)*(rustH/h);
-    beam([x,z,base],[mx,mz,base+rustH],.042,r2>.5?'#645548':'#73695d');
-    beam([mx,mz,base+rustH],[topX,topZ,base+h],.040,col);
+    // Two-row checkerboard picket: alternating upper-red/lower-white and upper-white/lower-red.
+    const midFrac=.50+(r3-.5)*.04,mx=x+(topX-x)*midFrac,mz=z+(topZ-z)*midFrac,midY=base+h*midFrac;
+    beam([x,z,base],[mx,mz,midY],.041,botCol);
+    beam([mx,mz,midY],[topX,topZ,base+h],.040,topCol);
     posts.push({x,z,base,state,topX,topZ,h});
    }
    // Subdivide rails along posts so damaged sections can break, sag, or drop to the ground.

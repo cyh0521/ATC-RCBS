@@ -546,10 +546,10 @@ function createAirportRenderer(surface) {
    float u=vRPos.x/${siteScale.toFixed(6)}+836.;
    float d=vRPos.z/${siteScale.toFixed(6)}+470.5-(544.3-.0062*u);
    float rubber=deposits(vRPos.xz/${siteScale.toFixed(6)}+vec2(836.,470.5));
-   float age=kNoise(vRPos.xz*.32)*.37+kNoise(vRPos.xz*2.3)*.19;
+   float age=kNoise(vRPos.xz*.32)*.22+kNoise(vRPos.xz*2.3)*.12;
    float edge=smoothstep(10.,14.,abs(d));
-   float base=1.28+age+.06*groundGrain(vRPos.xz*24.)-.44*edge;
-   diffuseColor.rgb*=vec3(1.12,1.04,.97)*base*(1.-rubber*.93);
+   float base=1.04+age+.05*groundGrain(vRPos.xz*24.)-.18*edge;
+   diffuseColor.rgb*=vec3(1.02,1.01,.99)*base*(1.-rubber*.88);
    `
   );
   shader.fragmentShader = shader.fragmentShader.replace(
