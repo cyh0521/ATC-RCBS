@@ -603,7 +603,7 @@ function render(){
   const rScale=clamp(scale*.032,1.1,4.0)*(nightOrFog?1.25:.75);
   const navAlpha=nightOrFog?.58:.26;
   if(!af._navPos){
-   if(af.model==='A321-200'){
+   if(af.model.startsWith('A321')){
     af._navPos=af.variant==='winglet'?[-.451,.619,2.582]:[-.474,.617,2.577];
    }else{
     let tip=null;

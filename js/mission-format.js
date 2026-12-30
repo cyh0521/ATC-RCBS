@@ -1,7 +1,7 @@
 (function(root){
  const catalog=typeof module!=='undefined'?require('./fleet-paints.js'):root.FleetPaints;
  const variants=typeof module!=='undefined'?require('./fleet-variants.js'):root.FleetVariants;
- const pairs={'B737-800':['mandarin','mandarin-ci'],'A321-200':['eva'],'ATR 72-600':['uni','mandarin'],'MD-82':['fat']};
+ const pairs={'B737-800':['mandarin','mandarin-ci'],'A321-200':['eva'],'A321-100':['transasia'],'ATR 72-600':['uni','mandarin','fat','transasia'],'MD-82':['fat','uland']};
  for(const [model,paints] of Object.entries(catalog.models))pairs[model]=paints.map(p=>p.id);
  const presets=['morning','fog','crosswind','dusk','night'];
  function validate(m){

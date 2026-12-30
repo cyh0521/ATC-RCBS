@@ -2,7 +2,7 @@
 (() => {
  const el=id=>document.getElementById(id);
  const canvas=el('scene'), views=el('views'), query=new URLSearchParams(location.search);
- const names={eva:'長榮航空',uni:'立榮航空',mandarin:'華信航空', 'mandarin-ci':'華信航空（華航塗裝）',fat:'遠東航空'};
+ const names={transasia:'復興航空',eva:'長榮航空',uni:'立榮航空',mandarin:'華信航空', 'mandarin-ci':'華信航空（華航塗裝）',fat:'遠東航空',uland:'瑞聯航空'};
  const paintName=f=>f.livery==='white'?'全白基礎版':f.model==='B737-800'?(f.livery==='mandarin'?'華信航空 · 標準塗裝':'華信航空 · 華航塗裝'):(FleetPaints.get(f.model,f.livery)?.airline||names[f.livery]);
  const modelName=(name,version)=>name==='ATR 72-600'?name+(version==='legacy'?' 原版':' v2'):name;
  const presets={'斜前':[.82,.28],'正面':[Math.PI/2,0],'側面':[0,0],'俯視':[0,Math.PI/2],'機腹':[0,-Math.PI/2],'斜下':[1.15,-.3]};

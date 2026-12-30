@@ -34,7 +34,7 @@ const fleetCatalog=[
 ];
 
 // Extra paint schemes are opt-in in the hangar; default mission traffic stays unchanged.
-const fleetLiveryVariants=[{...fleetCatalog[0],id:'CI738V2',livery:'mandarin-ci',color:'#263b88',accent:'#8a9cc5',gold:'#cf3775'}];
+const fleetLiveryVariants=[{...fleetCatalog[2],id:'GE302',livery:'transasia',color:'#ef4018',accent:'#161735',gold:'#d5aa54'},{...fleetCatalog[2],id:'FE306',livery:'fat',color:'#cf1031',accent:'#ffffff',gold:'#f5f6f3'},{...fleetCatalog[0],id:'CI738V2',livery:'mandarin-ci',color:'#263b88',accent:'#8a9cc5',gold:'#cf3775'},{...fleetCatalog[4],id:'UL888',livery:'uland',color:'#0a3a8a',accent:'#0b6a42',gold:'#f5f6f3'},{...fleetCatalog[1],id:'GE226',model:'A321-100',livery:'transasia',color:'#ef4018',accent:'#252343',gold:'#f2be26'}];
 const availableFleet=[...fleetCatalog,...fleetLiveryVariants,{...fleetCatalog[1],id:'A321WHITE',livery:'white'}];
 if(typeof FleetPaints!=='undefined'){
  FleetPaints.merge(globalThis.ATC_MISSION?.fleetPaints);
@@ -49,6 +49,10 @@ function liveryBand(f,u,ca){
  if(f.livery==='mandarin-ci')return '#f5f6f3';
  if(f.livery==='fat'){
   return ca<-.453?'#78162a':ca<-.367?'#f3edeb':ca<-.266?'#861c30':ca<-.242?'#f5f6f3':ca<-.211?'#852738':'#f5f6f3';
+ }
+ if(f.livery==='uland'){
+  const aft=u<-.16?Math.min(1.2,(-.16-u)*4.2):0;
+  return ca<-.42+aft?'#0a3a8a':ca<-.28+aft?'#0a3a8a':ca<-.23+aft?'#f5f6f3':ca<-.15+aft?'#0b6a42':'#f5f6f3';
  }
  const aftRise=Math.max(0,-.12-u)*1.45;
  if(f.livery==='eva'){
@@ -95,7 +99,7 @@ function drawLiveryFin(f,vStations,vProf,vPt,acType,uvStations=vStations){
    const a0=vProf[j],a1=vProf[(j+1)%vProf.length];
    const p0=vPt(st0,a0[0],a0[1]),p1=vPt(st1,a0[0],a0[1]),p2=vPt(st1,a1[0],a1[1]),p3=vPt(st0,a1[0],a1[1]);
    face([p0,p1,p2,p3],f.color,3,3,{
-    texKey:f.livery+'|'+acType+(f.livery==='fat'&&(p0[2]+p1[2]+p2[2]+p3[2])>0?'|right':''),
+    texKey:f.livery+'|'+acType+((f.livery==='fat'||f.livery==='uland')&&(p0[2]+p1[2]+p2[2]+p3[2])>0?'|right':''),
     uvs:[finUV(p0),finUV(p1),finUV(p2),finUV(p3)]
    });
   }
@@ -259,6 +263,7 @@ const landingGearSpecs={
  'ATR 72-600':{seconds:6,nose:{axle:[1.651127,.036773,0],radius:.036773,spacing:.025561,width:.013145,mount:[1.651127,.17155,0]},main:{axle:[.108434,.052856,.286890],radius:.052856,spacing:.030072,width:.016726,mount:[.16991,.16982,.21053],knee:[.134,.106,.272],angle:145*Math.PI/180}},
  'MD-82':{seconds:8,nose:{axle:[2.799451,.053163,0],radius:.053163,spacing:.032071,width:.017099,mount:[2.797,.188954,0]},main:{axle:[-.167594,.086126,.341522],radius:.086126,spacing:.054021,width:.024149,mount:[-.16309,.258113,.31],head:[-.16309,.258113,.341522],knee:[-.16309,.172,.341522],anchor:[-.16465,.326463,.23665],angle:Math.PI/2}}
 };
+landingGearSpecs['A321-100']=landingGearSpecs['A321-200'];
 // Simulation-time odometry: render frequency and pause cannot spin the tires.
 function groundWheelMotion(previous,item,wheelbase){
  const current={x:item.x||0,z:item.z||0,heading:item.angle||0,time:item.motionTime||0,travel:previous?.travel||0,steer:previous?.steer||0};
@@ -392,7 +397,7 @@ function applyReferenceMd82Gear(f,originalSkin){
    const xs=edge.map(v=>v[0]);
    const door={pivot,axis:[1,0,0],angle:-side*104*Math.PI/180,
     hingeEnds:[Math.min(...xs),Math.max(...xs)].map(x=>[x,pivot[1],pivot[2]])};
-   door.mesh=mesh.map(p=>({...p,vertices:p.vertices.map(v=>gearDoorPoint(door,v,-1))}));
+   door.mesh=mesh.map(p=>({...p,...(f.livery==='uland'?{color:'#f5f6f3'}:{}),vertices:p.vertices.map(v=>gearDoorPoint(door,v,-1))}));
    g.doors.push(door);
   }
  }
@@ -402,12 +407,12 @@ function installLandingGear(f,shell){
  let clean=target.slice();const originalSkin=clean.slice(),skinRay=landingGearVerticalRay(clean);
  // With all A321 doors flush, use the continuous exterior, including its
  // livery UVs and shared shading normals across the wheel-well boundaries.
- if(f.model==='A321-200')f.stowedExterior=originalSkin;
+ if(f.model.startsWith('A321'))f.stowedExterior=originalSkin;
 
  for(const [kind,side] of [['nose',0],['main',-1],['main',1]]){
   const cfg=spec[kind],mirror=p=>[p[0],p[1],side?p[2]*side:p[2]],axle=mirror(cfg.axle),pivot=mirror(cfg.mount),r=cfg.radius;
   const g={kind,side,model:f.model,pivot,axis:side?'x':'z',dir:side||1,retractAngle:side?(cfg.angle*side):110*Math.PI/180,wheels:[],mesh:[],braces:[],doors:[],doorDownOpen:!side||f.model==='MD-82'||f.model==='ATR 72-600'};
-  if(f.model==='A321-200'){
+  if(f.model.startsWith('A321')){
    // The nose leg swings forward. The two main legs fold inboard together
    // after their well doors open. All legs park before the doors close.
    g.travelStart=side?.21:.08;
@@ -547,7 +552,7 @@ function installLandingGear(f,shell){
    // trunnion. Its fairing follows the leg, leaving B737 wheel faces exposed.
    const z0=Math.min(cz,pivot[2]),z1=Math.max(cz,pivot[2]),hxLeg=r*.28;
    const slot={top:f.model==='B737-800'?Math.min(Math.max(top,pivot[1]+.015),.34):Math.max(top,pivot[1]+.015),outline:[[pivot[0]-hxLeg,z0],[pivot[0]+hxLeg,z0],[pivot[0]+hxLeg,z1],[pivot[0]-hxLeg,z1]]};
-   if(f.model==='A321-200'||f.model==='B737-800'){
+   if(f.model.startsWith('A321')||f.model==='B737-800'){
     g.stowedLegCover=landingGearSkinPatch(clean.filter(p=>!p.gearPart),slot);
    }
    clean=cutLandingGearBay(clean,slot,skinRay);g.legBay=slot;
@@ -1410,20 +1415,20 @@ function md82(f){
  }
  for(let i=1;i<stations.length;i++)for(let j=0;j<64;j++){
   const a=j*Math.PI/32,b=(j+1)*Math.PI/32,u=stations[i-1][0],v=stations[i][0],ca=Math.cos((a+b)/2),isPort=Math.sin((a+b)/2)<0;
-  const noseDisc=u>=.488;
+  const noseDisc=f.livery==='fat'&&u>=.488;
   face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],noseDisc?'#17191c':liveryBand(f,(u+v)/2,ca),3,3,{
    ...(noseDisc?{}:{texKey:f.livery+'|md82',uvs:[md82UV(u,a,isPort),md82UV(v,a,isPort),md82UV(v,b,isPort),md82UV(u,b,isPort)]}),
    smooth:true,airframePart:'fuselage'
   });
  }
  closeTailCap(shell,-2.52/L,'#4a5556',.537,-2.525);
- closeNoseCap(shell,.5,'#17191c');
+ closeNoseCap(shell,.5,f.livery==='fat'?'#17191c':'#f5f6f3');
  // Wing/body fairing, merging into the elliptical belly rather than a box.
  const belly=refineFairingStations([[.62,.04,.24],[.35,.235,.19],[0,.265,.16],[-.4,.26,.17],[-.8,.22,.205],[-1.0,.05,.25]]).map(([x,z,y])=>({x,z,y}));
  for(let i=1;i<belly.length;i++)for(let j=0;j<48;j++){
   const a=-Math.PI/2+j*Math.PI/48,b=a+Math.PI/48;
   const pt=(r,t)=>[r.x,.30-(.30-r.y)*Math.cos(t),r.z*Math.sin(t)];
-  face([pt(belly[i-1],a),pt(belly[i],a),pt(belly[i],b),pt(belly[i-1],b)],'#78162a',3,3,{smooth:true,airframePart:'fairing'});
+  face([pt(belly[i-1],a),pt(belly[i],a),pt(belly[i],b),pt(belly[i-1],b)],f.livery==='uland'?'#d7dde0':'#78162a',3,3,{smooth:true,airframePart:'fairing'});
  }
  // Intersect glazing against the actual triangulated nose skin, not just
  // its ideal ellipse, so the roof corners cannot disappear below a facet.
@@ -1533,7 +1538,7 @@ function md82(f){
   const ep=(r,a)=>[r[0],(r[2]+r[3])/2+(r[3]-r[2])/2*Math.cos(a),nz+r[1]*Math.sin(a)];
   for(let i=1;i<engineRows.length;i++)for(let j=0;j<64;j++){
    const a=j*Math.PI/32,b=(j+1)*Math.PI/32,ca=Math.cos((a+b)/2);
-   const col=i===1?'#d4dddf':ca<-.47?'#78162a':ca<-.28?'#f3edeb':ca<-.09?'#861c30':'#f5f6f3';
+   const col=i===1?'#d4dddf':f.livery==='uland'?'#f5f6f3':ca<-.47?'#78162a':ca<-.28?'#f3edeb':ca<-.09?'#861c30':'#f5f6f3';
    face([ep(engineRows[i-1],a),ep(engineRows[i],a),ep(engineRows[i],b),ep(engineRows[i-1],b)],col,3,i===1?2:3,{smooth:true,airframePart:'engine'});
   }
   const ny=.49635,front=-1.16233,fanX=-1.222;
@@ -1598,7 +1603,7 @@ function md82(f){
  const bullet=[[-2.36,.004],[-2.43,.022],[-2.60,.024],[-2.80,.016],[-2.9,.001]];
  for(let i=1;i<bullet.length;i++)for(let j=0;j<32;j++){
   const a=j*Math.PI/16,b=(j+1)*Math.PI/16,pt=(r,a)=>[r[0],1.19+r[1]*Math.cos(a),r[1]*Math.sin(a)];
-  face([pt(bullet[i-1],a),pt(bullet[i],a),pt(bullet[i],b),pt(bullet[i-1],b)],'#d91e26',3,3,{smooth:true});
+  face([pt(bullet[i-1],a),pt(bullet[i],a),pt(bullet[i],b),pt(bullet[i-1],b)],f.livery==='uland'?'#f5f6f3':'#d91e26',3,3,{smooth:true});
  }
  box(1.35,-.004,.035,.008,.026,['#dfe4de','#b8c2c0','#9aa8a8'],shell(1.35/L,0)[1]);
  // Small dark beacon lens, not an emissive stripe across the roof.

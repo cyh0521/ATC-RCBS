@@ -3,6 +3,7 @@
  const models={
   'B737-800':[{id:'standard',name:'標準版',builder:'b738v2'}],
   'A321-200':[{id:'standard',name:'鯊鰭小翼版',builder:'a321V2'},{id:'winglet',name:'翼端帆版',builder:'a321Winglet'}],
+  'A321-100':[{id:'standard',name:'鯊鰭小翼版',builder:'a321V2'}],
   'ATR 72-600':[{id:'standard',name:'標準版',builder:'atr72'}],
   'MD-82':[{id:'standard',name:'標準版',builder:'md82'}]
  };
@@ -11,6 +12,7 @@
  const aircraftSettings={
   'B737-800':{size:'large'},
   'A321-200':{size:'large'},
+  'A321-100':{size:'large'},
   'ATR 72-600':{size:'small'},
   'MD-82':{size:'large'},
   'C-130':{size:'large'}

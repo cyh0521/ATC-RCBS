@@ -4,7 +4,10 @@ function buildAirportDetails(){
  const white='#e9e9dc', yellow='#e8bf53', runwayYellow='#d3c38e', dark='#3c4748', silver='#c6cfca';
  let airside=true,apronPaint=false;
  const quad=(p,h,c,mat=0)=>{
-  const y=airside?airfieldHeight(h):h;
+  const paint=apronPaint||c===runwayYellow||mat===12||mat===14||
+   (mat===0&&(c===yellow||c===white||c==='#d6d4bd'||c==='#d6cdb5'||c==='#ddd4bb'));
+  // Paint is a thin surface layer. Polygon offset supplies drawing clearance.
+  const y=airside&&paint?.082+Math.max(0,h-.08)*.02:airside?airfieldHeight(h):h;
   face(p.map(v=>sitePoint(v,y)),c,3,apronPaint?14:c===runwayYellow?11:(mat===0&&(c===yellow||c===white||c==='#d6d4bd'||c==='#d6cdb5'||c==='#ddd4bb'))?12:mat);
  };
  function strip(a,b,width,h,c,mat=0){

@@ -170,19 +170,42 @@ function buildAtr72V2(f) {
    }
   }
   function nacelleSkin(side){
-   const port=side<0;
-   const texKey='uni|atr|engine-'+(port?'port':'starboard');
    for(const [m,data] of Object.entries(patches.engine)){
-    patch(data,(v,h)=>face(v,colors[m]||skin,3,3,{smooth:true,airframePart:'atrV2nacelle',...oriented(h),
-     ...((m==='livery'||m==='lightmet')&&f.livery==='uni'?{texKey,uvs:v.map(([x,y])=>[port?(.565-x)/.451:(x-.114)/.451,(y-.343)/.202])}:{})}),side);
+    patch(data,(v,h)=>{
+     const port=f.livery==='fat'?v.reduce((sum,p)=>sum+p[2],0)<3*side*blade.origin[2]:side<0;
+     const texKey=f.livery+'|atr|engine-'+(port?'port':'starboard');
+     face(v,colors[m]||skin,3,3,{smooth:true,airframePart:'atrV2nacelle',...oriented(h),
+      ...((m==='livery'||m==='lightmet')&&['uni','fat'].includes(f.livery)?{texKey,uvs:v.map(([x,y])=>[port?(.565-x)/.451:(x-.114)/.451,(y-.343)/.202])}:{})});
+    },side);
    }
   }
   function propeller(side) {
    const [x,y,offset]=blade.origin,z=side*offset;
    const mesh=[];
    const push=(vertices,color,smooth=false,h)=>mesh.push({vertices,color,layer:3,material:3,smooth,...oriented(h)});
-   const rings=emitLoft(radialParts.spinner,24,side,'spinner',(v,port,h)=>push(v,'#c6cecc',true,h));
-   push(rings.at(-1),'#c6cecc');
+   const paintedProp=['fat','uni','mandarin','transasia'].includes(f.livery),spinner=paintedProp?'#15161b':'#c6cecc';
+   const rings=emitLoft(radialParts.spinner,24,side,'spinner',(v,port,h)=>push(v,spinner,true,h));
+   push(rings.at(-1),spinner);
+   // Clip both faces at the same radial station, retaining the loft normals.
+   function paintBlade(points,normals){
+    const d=points.map(p=>Math.hypot(p[1]-y,p[2]-z)-.239);
+    const black='#19191e',yellow='#ffbf18';
+    if(Math.max(...d)<=0)return push(points,black,true,normals);
+    if(Math.min(...d)>=0)return push(points,yellow,true,normals);
+    for(const sign of [-1,1]){
+     const vertices=[],hints=[];
+     for(let i=0;i<3;i++){
+      const k=(i+1)%3;
+      if(sign*d[i]>=0){vertices.push(points[i]);hints.push(normals[i]);}
+      if(d[i]*d[k]<0){
+       const t=d[i]/(d[i]-d[k]);
+       const at=a=>a[i].map((n,j)=>mix(n,a[k][j],t));
+       vertices.push(at(points));hints.push(at(normals));
+      }
+     }
+     push(vertices,sign>0?yellow:black,true,hints);
+    }
+   }
    for(let j=0;j<blade.count;j++){
     const phase=j*2*Math.PI/blade.count;
     for(const [m,data] of Object.entries(blade.skin))patch(data,(v,h)=>{
@@ -190,8 +213,10 @@ function buildAtr72V2(f) {
       const a=py-y,b=pz-offset;
       return [px,y+a*Math.cos(phase)+b*Math.sin(phase),z+b*Math.cos(phase)-a*Math.sin(phase)];
      });
-     push(points,m==='lightmet'?'#8f9692':'#202a2c',true,h.map(([x,a,b])=>
-      [x,a*Math.cos(phase)+b*Math.sin(phase),b*Math.cos(phase)-a*Math.sin(phase),1]));
+     const normals=h.map(([x,a,b])=>
+      [x,a*Math.cos(phase)+b*Math.sin(phase),b*Math.cos(phase)-a*Math.sin(phase),1]);
+     if(paintedProp)paintBlade(points,normals);
+     else push(points,m==='lightmet'?'#8f9692':'#202a2c',true,normals);
     });
    }
    f.rotors.push({mesh,smooth:true,pivot:[x,y,z],dir:1});
@@ -314,7 +339,7 @@ function buildAtr72V2(f) {
     for(const [m,data] of Object.entries(panels))patch(data,v=>{
      const vertices=v.map(p=>gearDoorPoint(door,p,-1));
      // Sample the closed position so the underside paint follows the door.
-     const exterior=g.kind==='main'&&m==='livery';
+     const exterior=(g.kind==='main'||f.livery==='fat')&&m==='livery';
      panel.mesh.push({vertices,color:exterior?skin:m==='livery'?'#d9e1df':colors[m],
       layer:3,material:3,gearPart:'door',...(exterior?fairingPaint(vertices,g.side<0):{})});
     });

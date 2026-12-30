@@ -30,31 +30,28 @@
   }
   const k=993/1852,stands=Array.from({length:6},(_,i)=>[1506+(2.5-i)*40*k,i<2?391.9:398.5-(5-i)*1.64,0]);
   const jetFleet=[
-   {model:'B737-800',livery:'mandarin',airline:'華信航空',prefix:'AE',variant:'standard'},
-   {model:'B737-800',livery:'mandarin-ci',airline:'華信航空',prefix:'AE',variant:'standard'},
-   {model:'A321-200',livery:'eva',airline:'立榮航空',prefix:'B7',variant:'standard'},
-   {model:'A321-200',livery:'eva',airline:'立榮航空',prefix:'B7',variant:'winglet'},
-   {model:'MD-82',livery:'fat',airline:'遠東航空',prefix:'FE',variant:'standard'}
+   {model:'B737-800',livery:'mandarin',airline:'華信航空',variant:'standard'},
+   {model:'B737-800',livery:'mandarin-ci',airline:'華信航空',variant:'standard'},
+   {model:'A321-200',livery:'eva',airline:'立榮航空',variant:'standard'},
+   {model:'A321-200',livery:'eva',airline:'立榮航空',variant:'winglet'},
+   {model:'A321-100',livery:'transasia',airline:'復興航空',variant:'standard'},
+   {model:'MD-82',livery:'fat',airline:'遠東航空',variant:'standard'},
+   {model:'MD-82',livery:'uland',airline:'瑞聯航空',variant:'standard'}
   ];
   const propFleet=[
-   {model:'ATR 72-600',livery:'uni',airline:'立榮航空',prefix:'B7',variant:'standard'},
-   {model:'ATR 72-600',livery:'mandarin',airline:'華信航空',prefix:'AE',variant:'standard'}
+   {model:'ATR 72-600',livery:'transasia',airline:'復興航空',variant:'standard'},
+   {model:'ATR 72-600',livery:'fat',airline:'遠東航空',variant:'standard'},
+   {model:'ATR 72-600',livery:'uni',airline:'立榮航空',variant:'standard'},
+   {model:'ATR 72-600',livery:'mandarin',airline:'華信航空',variant:'standard'}
   ];
   const jetDests=[{zh:'台北松山',en:'Songshan',code:'RCSS'},{zh:'高雄',en:'Kaohsiung',code:'RCKH'},{zh:'台中',en:'Taichung',code:'RCMQ'}];
   const allDests=[...jetDests,{zh:'嘉義',en:'Chiayi',code:'RCKU'},{zh:'台南',en:'Tainan',code:'RCNN'},{zh:'澎湖',en:'Penghu',code:'RCQC'}];
   const used=new Set();
-  const nextId=prefix=>{
-   for(let t=0;t<60;t++){
-    const num=prefix==='B7'?8800+Math.floor(Math.random()*190):prefix==='AE'?1200+Math.floor(Math.random()*95):prefix==='FE'?3010+Math.floor(Math.random()*85):100+Math.floor(Math.random()*800);
-    const idA=prefix+num,idB=prefix+(num+1);
-    if(!used.has(idA)&&!used.has(idB)){used.add(idA);used.add(idB);return idA;}
-   }
-   return prefix+Math.floor(1000+Math.random()*8999);
-  };
-  const dep1Spec=pick(jetFleet),dep1Bay=Math.random()<0.5?0:1,dep1Dest=pick(jetDests),dep1Id=nextId(dep1Spec.prefix);
-  const dep2Spec=pick(propFleet),dep2Bay=2+Math.floor(Math.random()*4),dep2Dest=pick(allDests),dep2Id=nextId(dep2Spec.prefix);
-  const arr1Spec=pick([...jetFleet,...propFleet]),arr1IsProp=arr1Spec.model==='ATR 72-600',arr1Orig=pick(arr1IsProp?allDests:jetDests),arr1Ret=Math.random()<0.75?arr1Orig:pick(arr1IsProp?allDests:jetDests),arr1Id=nextId(arr1Spec.prefix);
-  const arr2Spec=pick([...jetFleet,...propFleet]),arr2IsProp=arr2Spec.model==='ATR 72-600',arr2Orig=pick(arr2IsProp?allDests:jetDests),arr2Ret=Math.random()<0.75?arr2Orig:pick(arr2IsProp?allDests:jetDests),arr2Id=nextId(arr2Spec.prefix);
+  const nextId=spec=>FleetPaints.nextCallsign(spec,used);
+  const dep1Spec=pick(jetFleet),dep1Bay=Math.random()<0.5?0:1,dep1Dest=pick(jetDests),dep1Id=nextId(dep1Spec);
+  const dep2Spec=pick(propFleet),dep2Bay=2+Math.floor(Math.random()*4),dep2Dest=pick(allDests),dep2Id=nextId(dep2Spec);
+  const arr1Spec=pick([...jetFleet,...propFleet]),arr1IsProp=arr1Spec.model==='ATR 72-600',arr1Orig=pick(arr1IsProp?allDests:jetDests),arr1Ret=Math.random()<0.75?arr1Orig:pick(arr1IsProp?allDests:jetDests),arr1Id=nextId(arr1Spec);
+  const arr2Spec=pick([...jetFleet,...propFleet]),arr2IsProp=arr2Spec.model==='ATR 72-600',arr2Orig=pick(arr2IsProp?allDests:jetDests),arr2Ret=Math.random()<0.75?arr2Orig:pick(arr2IsProp?allDests:jetDests),arr2Id=nextId(arr2Spec);
   const wxZh={morning:'晴朗日間',fog:'金門濃霧',crosswind:'強側風',dusk:'黃昏暮色',night:'晴朗夜景'}[preset]||'晴朗';
   globalThis.ATC_MISSION={
    version:1,id:'free',freeMode:true,startMinutes:startMin,

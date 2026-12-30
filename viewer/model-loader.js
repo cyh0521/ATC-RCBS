@@ -7,11 +7,11 @@ const FleetLoader=(()=>{
  function script(name,url='../js/aircraft/b737-800/'+name+'.js?v=20261212-tail-root-1'){if(loadedScripts.has(name))return loadedScripts.get(name);const promise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=url;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('無法載入模型程式：'+name));};document.head.append(s);});loadedScripts.set(name,promise);promise.catch(()=>loadedScripts.delete(name));return promise;}
  function data(family){if(!bundles.has(family)){
   const task=(async()=>{
-   if(family==='a321')return script('a321-v2','../js/aircraft/a321-200/a321-v2.js?v=winglet-2');
+   if(family==='a321')return script('a321-v2','../js/aircraft/a321-200/a321-v2.js?v=ge-a321-4');
    if(family==='atr'){
     const root='../js/aircraft/atr72-600/';
     const files=['atr-v2'];
-    await Promise.all(files.map(name=>script(name,root+name+'.js?v=glb-12')));
+    await Promise.all(files.map(name=>script(name,root+name+'.js?v=ge-atr1')));
     return;
    }
    const source=family==='b738'?'b737-800/b738':'md-82/md82';
@@ -23,7 +23,7 @@ const FleetLoader=(()=>{
  async function ensure(f){
   if(!variants(f.model).some(v=>v.id===(f.variant??'standard')))throw Error("外型版本無效");
   if(!built.has(f)){const task=(async()=>{
-   const family=f.model.startsWith('B737')?'b738':f.model.startsWith('ATR')?'atr':f.model==='MD-82'?'md82':f.model==='A321-200'?'a321':null;
+   const family=f.model.startsWith('B737')?'b738':f.model.startsWith('ATR')?'atr':f.model==='MD-82'?'md82':f.model.startsWith('A321')?'a321':null;
    const template=family?await data(family):null;
    // Allow the loading message to paint before synchronous geometry generation.
    await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));

@@ -87,7 +87,7 @@ globalThis.RCBSAircraft=(()=>{
          }
        }
        if(frame.model==='MD-82')return [-2.036,.468,z];
-       if(frame.model==='A321-200')return [.245,.305,z];
+       if(frame.model.startsWith('A321'))return [.245,.305,z];
        return Number.isFinite(aft)?[aft,(low+high)*.5,z]:[x-(frame.model==='ATR 72-600'?.76:.63),y,z];
      });
      return {exits,last:null,roll:false,lights:[]};
@@ -305,7 +305,7 @@ globalThis.RCBSAircraft=(()=>{
            if(vertex[1]>.35&&Math.abs(vertex[2])<.15&&(!beacon||vertex[1]>beacon[1]))beacon=vertex;
          }
        }
-       state.tip=frame.model==='A321-200'?(frame.variant==='winglet'?[-.451,.619,2.582]:[-.474,.617,2.577]):
+       state.tip=frame.model.startsWith('A321')?(frame.variant==='winglet'?[-.451,.619,2.582]:[-.474,.617,2.577]):
          tip||[-frame.length*.12,.42,half];
        state.beacon=beacon||[0,frame.model==='ATR 72-600'?.67:.85,0];
      }

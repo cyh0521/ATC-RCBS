@@ -58,7 +58,7 @@ function incrementFlightId(id){
  const next=String(Number(m[2])+1).padStart(m[2].length,'0');
  return m[1]+next;
 }
-const bridgeDoors={'B737-800':.350,'A321-200':.345,'MD-82':.365};
+const bridgeDoors={'B737-800':.350,'A321-200':.345,'A321-100':.345,'MD-82':.365};
 function bridgeStand(f){
  if(!bridgeDoors[f.model])return 0;
  const [x,z]=f.position;
@@ -1459,42 +1459,44 @@ class AirportSession {
    if(p.id)this._usedCallsigns.add(p.id);
    if(p.originalId)this._usedCallsigns.add(p.originalId);
   }
-  const m=String(f?.id||'').match(/^([A-Z]+)/i);
-  const prefix=m?m[1].toUpperCase():'AE';
+  const target=f&&typeof FleetPaints!=='undefined'?FleetPaints.airlineCode(f):((String(f?.id||'').match(/^(B7|AE|FE|[A-Z]{2})(?=\d)/i)||[])[1]||'AE').toUpperCase();
   for(let t=0;t<20;t++){
-   const next=this.nextFreeCallsign(prefix);
+   const next=this.nextFreeCallsign(target);
    if(next&&next!==f.id)return next;
   }
   return incrementFlightId(f.id);
  }
- nextFreeCallsign(prefix){
+ nextFreeCallsign(target){
   this._usedCallsigns=this._usedCallsigns||new Set();
-  for(let t=0;t<80;t++){
-   const num=prefix==='B7'?8800+Math.floor(Math.random()*190):prefix==='AE'?1200+Math.floor(Math.random()*95):prefix==='FE'?3010+Math.floor(Math.random()*85):100+Math.floor(Math.random()*800);
-   const a=prefix+num,b=prefix+(num+1);
-   if(!this._usedCallsigns.has(a)&&!this._usedCallsigns.has(b)){this._usedCallsigns.add(a);this._usedCallsigns.add(b);return a;}
+  if(typeof FleetPaints!=='undefined'&&FleetPaints.nextCallsign){
+   return FleetPaints.nextCallsign(target,this._usedCallsigns);
   }
-  const fallback=prefix+Math.floor(1000+Math.random()*8999);
+  const prefix=String(target||'AE').toUpperCase();
+  const fallback=prefix+(100+Math.floor(Math.random()*898));
   this._usedCallsigns.add(fallback);
   return fallback;
  }
  spawnFreeArrival(allowOvernight=false){
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   const fleet=[
-   {model:'B737-800',livery:'mandarin',airline:'華信航空',prefix:'AE',variant:'standard'},
-   {model:'B737-800',livery:'mandarin-ci',airline:'華信航空',prefix:'AE',variant:'standard'},
-   {model:'A321-200',livery:'eva',airline:'立榮航空',prefix:'B7',variant:'standard'},
-   {model:'A321-200',livery:'eva',airline:'立榮航空',prefix:'B7',variant:'winglet'},
-   {model:'ATR 72-600',livery:'uni',airline:'立榮航空',prefix:'B7',variant:'standard'},
-   {model:'ATR 72-600',livery:'mandarin',airline:'華信航空',prefix:'AE',variant:'standard'},
-   {model:'MD-82',livery:'fat',airline:'遠東航空',prefix:'FE',variant:'standard'}
+   {model:'B737-800',livery:'mandarin',airline:'華信航空',variant:'standard'},
+   {model:'B737-800',livery:'mandarin-ci',airline:'華信航空',variant:'standard'},
+   {model:'A321-200',livery:'eva',airline:'立榮航空',variant:'standard'},
+   {model:'A321-200',livery:'eva',airline:'立榮航空',variant:'winglet'},
+   {model:'A321-100',livery:'transasia',airline:'復興航空',variant:'standard'},
+   {model:'ATR 72-600',livery:'uni',airline:'立榮航空',variant:'standard'},
+   {model:'ATR 72-600',livery:'mandarin',airline:'華信航空',variant:'standard'},
+   {model:'ATR 72-600',livery:'transasia',airline:'復興航空',variant:'standard'},
+   {model:'ATR 72-600',livery:'fat',airline:'遠東航空',variant:'standard'},
+   {model:'MD-82',livery:'fat',airline:'遠東航空',variant:'standard'},
+   {model:'MD-82',livery:'uland',airline:'瑞聯航空',variant:'standard'}
   ];
   const jetDests=[{zh:'台北松山',en:'Songshan',code:'RCSS'},{zh:'高雄',en:'Kaohsiung',code:'RCKH'},{zh:'台中',en:'Taichung',code:'RCMQ'}];
   const allDests=[...jetDests,{zh:'嘉義',en:'Chiayi',code:'RCKU'},{zh:'台南',en:'Tainan',code:'RCNN'},{zh:'澎湖',en:'Penghu',code:'RCQC'}];
   const spec=pick(fleet),prop=spec.model==='ATR 72-600',pool=prop?allDests:jetDests;
   const orig=pick(pool),hasReturn=!(allowOvernight&&Math.random()<0.35);
   const ret=hasReturn?(Math.random()<0.75?orig:pick(pool)):null;
-  const id=this.nextFreeCallsign(spec.prefix);
+  const id=this.nextFreeCallsign(spec);
   const priority=Math.random()<0.12;
   const altStep=(this._freeAltToggle++%2===0);
   const alt=altStep?7500:8500,appAlt=altStep?4000:5000;
