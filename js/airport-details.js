@@ -38,7 +38,7 @@ function buildAirportDetails(){
  function curve(a,b,c,steps=20){return Array.from({length:steps+1},(_,i)=>{const t=i/steps;return [(1-t)**2*a[0]+2*t*(1-t)*b[0]+t*t*c[0],(1-t)**2*a[1]+2*t*(1-t)*b[1]+t*t*c[1]]})}
  siteGroup('Runway pavement, shoulders and painted markings',()=>{
   const center=x=>544.3-x*.0062;
-  strip([29,center(29)],[1640,center(1640)],36.4,.065,'#6e7372');
+  // buildSite already supplies the concrete shoulders. A second biased surface changes visibility with camera distance.
   strip([29,center(29)],[1640,center(1640)],26.0,.08,'#8c908e',5);
   strip([30,center(30)-12.55],[1640,center(1640)-12.55],.48,.095,white);
   for(const [a,b] of [[30,286],[350,1575]])strip([a,center(a)+12.55],[b,center(b)+12.55],.48,.095,white);
