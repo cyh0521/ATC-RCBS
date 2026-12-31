@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="../"><title>全區場景檢視 · RCBS</title><link rel="stylesheet" href="viewer/hangar.css">
+<style>
+#lit-scene{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#lit-scene:active{cursor:grabbing}
+.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preset-grid button.active{background:#25544d;border-color:#81c9b4;color:#eefbf6}
+</style>
+</head>
+<body><header class="viewer-header"><div class="viewer-brand"><img class="brand-mark" src="assets/ui/atr-chibi-cute-k.png" alt="" width="110" height="76"><div><div class="airport-ident"><span class="ident-light" aria-hidden="true"></span>RCBS ／ KINMEN AIRPORT</div><h1 class="viewer-title">模型檢視室<span>MODEL VIEWER</span></h1></div></div><nav class="modes"><a href="viewer/index.html">航機</a><a href="viewer/terminal.html">航廈</a><a aria-current="page" href="viewer/airport.html">全區</a><a href="viewer/crew.html">地勤</a></nav><a class="back-link" href="index.html">← 返回首頁</a></header>
+<main>
+<section class="stage" aria-label="全區場景檢視">
+<canvas id="lit-scene" tabindex="0" aria-label="金門機場全區 3D 場景"></canvas>
+<div id="error" role="alert" hidden>無法啟動 3D 畫面，請確認瀏覽器已開啟 WebGL 與硬體加速。</div>
+<p id="load-status" role="status" aria-live="polite">正在建立金門機場 3D 場景與衛星圖資…</p>
+<p class="stage-hint">左鍵拖曳旋轉 · 右鍵或 Shift 拖曳平移 · 滾輪縮放 · WASD / 方向鍵移動</p>
+</section>
+<aside aria-label="場景檢視控制">
+<section class="control-group"><h2>快速視角</h2>
+<div id="presets" class="preset-grid"></div>
+<div class="row"><button id="minus" type="button">−</button><button id="home" type="button">全景</button><button id="plus" type="button">＋</button></div>
+</section>
+<section class="control-group"><h2>天候與光照</h2>
+<div class="pair">
+<label>時段天候<select id="weather">
+<option value="morning" selected>日間晴朗</option>
+<option value="dusk">黃昏暮色</option>
+<option value="night">夜間燈光</option>
+<option value="fog">海岸濃霧</option>
+</select></label>
+<label>樹木枝葉<select id="leaves">
+<option value="3" selected>完整 3 層</option>
+<option value="2">中量 2 層</option>
+<option value="1">簡化 1 層</option>
+<option value="0">僅樹冠</option>
+</select></label>
+</div>
+<div class="pair">
+<label>草叢密度<select id="grass">
+<option value="100">100%</option>
+<option value="50" selected>50%</option>
+<option value="10">10%</option>
+<option value="0">關閉</option>
+</select></label>
+<label>陰影品質<select id="shadow">
+<option value="2048" selected>2048 px</option>
+<option value="1024">1024 px</option>
+<option value="0">關閉</option>
+</select></label>
+</div>
+</section>
+<section class="control-group"><h2>操作說明</h2>
+<p>自由環繞檢視跑道、滑行道、機坪、紅白細木板圍籬、ILS 下滑台、RVR、TAR 雷達與金門周邊地形。</p>
+</section>
+</aside>
+<select id="ultra-rain" style="display:none"><option value="0" selected>0</option></select>
+</main>
+<script>
+const isPhone=/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent);
+globalThis.flights=[];
+globalThis.camAnim=null;
+globalThis.drag=false;
+globalThis.RCBSQuality={
+  level:isPhone?'mobile':'ultra',
+  pixelLimit:isPhone?921600:Infinity,
+  compact:isPhone,
+  sample(){},detect(){},recover(){},
+  current:{scale:isPhone?85:100,shadow:isPhone?0:2048,grass:isPhone?10:50,leaves:isPhone?1:3,clouds:isPhone?0:8,glass:0,puddles:0,ao:0,contact:0,aa:1,glow:1,heat:0,particles:0}
+};
+</script>
+<script src="vendor/three.min.js"></script>
+<script src="js/airport-landscape.js?v=scale1to1-2"></script>
+<script src="js/kinmen-dem.js?v=hd3"></script>
+<script src="js/kinmen-osm.js?v=hd3"></script>
+<script src="js/airport-region.js?v=scenery-v3"></script>
+<script src="js/airport-site.js?v=scale1to1-3"></script>
+<script src="js/kinmen-sat.js"></script>
+<script src="viewer/exterior.js?v=scale1to1-2"></script>
+<script src="js/kinmen-shore.js?v=1"></script>
+<script src="js/ultra-coast.js?v=scale1to1-2"></script>
+<script src="js/vegetation-v2.js?v=scale1to1-2"></script>
+<script src="js/ultra-terminal.js?v=scale1to1-2"></script>
+<script src="js/ultra-aircraft.js?v=heat2"></script>
+<script src="js/ultra-weather.js?v=shore-aa1"></script>
+<script src="js/scene-v2.js?v=scale1to1-2"></script>
+<script src="js/fleet-variants.js?v=ge-a321-1"></script>
+<script src="js/aircraft/b737-800/b738-v2-measurements.js"></script>
+<script src="js/aircraft/b737-800/b738-v2-wing-measurements.js"></script>
+<script src="js/aircraft/b737-800/b738-v2-wing-surfaces.js?v=finlight2"></script>
+<script src="js/aircraft/b737-800/b738-v2-detail-measurements.js?v=20261210-b738-v2r7"></script>
+<script src="js/aircraft/b737-800/b738-v2.js?v=b738night2"></script>
+<script src="js/aircraft/atr72-600/atr-v2.js?v=glb-12"></script>
+<script src="js/aircraft/a321-200/a321-v2.js?v=a321night1"></script>
+<script src="js/airport-geometry-runtime.js?v=ge-atr1"></script>
+<script src="js/airport-details.js?v=ils-rvr7"></script>
+<script src="js/airport-lighting.js?v=ge-atr3"></script>
+<script src="viewer/airport.js?v=1"></script>
+</body></html>

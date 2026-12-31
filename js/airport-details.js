@@ -16,7 +16,14 @@ function buildAirportDetails(){
   quad([[a[0]+x,a[1]+z],[b[0]+x,b[1]+z],[b[0]-x,b[1]-z],[a[0]-x,a[1]-z]],h,c,mat);
  }
  function path(points,width,h,c,mat=0){for(let i=1;i<points.length;i++)strip(points[i-1],points[i],width,h,c,mat)}
- function block(x,z,w,d,h,base=0,c=silver){box(siteX(x),siteZ(z),w*siteScale,d*siteScale,h,[c,c,'#7d8b8b'],base)}
+ function block(x,z,w,d,h,base=0,c=silver,side=c==='#7d8b8b'?c:'#7d8b8b'){box(siteX(x),siteZ(z),w*siteScale,d*siteScale,h,[c,c,side],base)}
+ function stripedShelter(sx,sz,sw,sd,sh,base=.042){
+  const sx0=sx-sw*.5,sz0=sz-sd*.5;
+  block(sx0,sz0,sw,sd,sh,base,'#eceee8','#eceee8');
+  for(let i=0;i<7;i+=2){const stW=sw/7;block(sx0+i*stW,sz0-.015,stW,.03,sh,base,'#c8372d','#c8372d');block(sx0+i*stW,sz0+sd-.015,stW,.03,sh,base,'#c8372d','#c8372d');}
+  for(let j=0;j<5;j+=2){const stD=sd/5;block(sx0-.015,sz0+j*stD,.03,stD,sh,base,'#c8372d','#c8372d');block(sx0+sw-.015,sz0+j*stD,.03,stD,sh,base,'#c8372d','#c8372d');}
+  block(sx0-.08,sz0-.08,sw+.16,sd+.16,.04,base+sh,'#d7dcd6','#d7dcd6');
+ }
  function pole(x,z,r,h,base=0,c=silver,n=10){
   const p=Array.from({length:n},(_,i)=>[x+r*Math.cos(i*2*Math.PI/n),z+r*Math.sin(i*2*Math.PI/n)]);
   volume(p,base,base+h,c,false);quad(p,base+h,c,3);
@@ -362,89 +369,34 @@ function buildAirportDetails(){
   }
   const fenceLoop=[...offsetOutward(west.slice(0,-1),3.2),...p,...offsetOutward(east.slice(1),3.2)];
   const fenceBase=(x,z)=>Math.max(.03,terrainHeight(Math.max(-256,Math.min(1904,x)),Math.max(0,Math.min(676,z))));
-  // Weathered red-and-white frangible picket perimeter fence with coastal aging and localized damage.
-  let fSeed=20261229;
+  // Dense weathered red-and-white vertical wooden slat perimeter fence (intact, ~2 m tall).
+  let fSeed=20261229,postIdx=0;
   const fRand=()=>((fSeed=(Math.imul(fSeed,1664525)+1013904223)>>>0)/4294967296);
   const reds=['#a63a33','#96352f','#b24a3f','#8b342d','#7f3831','#9e433a'];
   const whites=['#d0cec2','#c5c3b6','#d8d6ca','#b8b5a7','#c0bbb0','#cbc7ba'];
-  const railsCol=['#c8c5b8','#bab7aa','#cfcbbd','#a79e8e','#b3afa2'];
-  const damageZones=[[42,48],[195,204],[410,418],[685,695],[960,967],[1245,1255],[1560,1569],[1890,1898],[2145,2152]];
-  const inDamage=d=>damageZones.some(([s,e])=>d>=s&&d<=e);
-  let cumDist=0,postIdx=0;
+  const railsCol=['#c8c5b8','#bab7aa','#cfcbbd','#b3afa2'];
+  const slatHalf=.032;
   for(let i=1;i<fenceLoop.length;i++){
    const a=fenceLoop[i-1],b=fenceLoop[i],segLen=Math.hypot(b[0]-a[0],b[1]-a[1]);
    if(segLen<.1)continue;
-   const ux=(b[0]-a[0])/segLen,uz=(b[1]-a[1])/segLen,nx=-uz,nz=ux;
-   const n=Math.max(1,Math.round(segLen/1.5));
-   const posts=[];
+   const ux=(b[0]-a[0])/segLen,uz=(b[1]-a[1])/segLen;
+   const n=Math.max(1,Math.round(segLen/.13));
    for(let j=0;j<n;j++){
-    const t=j/n,d=cumDist+segLen*t,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
-    const base=fenceBase(x,z),isRed=Math.floor((postIdx++)/15)%2===0;
-    const coastal=z>610?.15:0,r1=fRand(),r2=fRand(),r3=fRand();
+    const t=(j+.5)/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+    const base=fenceBase(x,z),isRed=Math.floor((postIdx++)/32)%2===0;
+    const coastal=z>610?.12:0,r1=fRand(),r2=fRand();
     const redCol=reds[Math.min(reds.length-1,Math.floor((r1+coastal)*reds.length*.85))];
     const whiteCol=whites[Math.min(whites.length-1,Math.floor((r1+coastal)*whites.length*.85))];
     const topCol=isRed?redCol:whiteCol,botCol=isRed?whiteCol:redCol;
-    const col=topCol;
-    const damaged=inDamage(d);
-    let state='ok';
-    if(damaged){
-     if(r2<.28)state='missing';
-     else if(r2<.64)state='broken';
-     else state='leaning';
-    }
-    if(state==='missing'){
-     posts.push({x,z,base,state,topX:x,topZ:z,h:0});
-     continue;
-    }
-    if(state==='broken'){
-     const stumpH=.16+r3*.22,tx=x+(r1-.5)*.16,tz=z+(r2-.5)*.16;
-     beam([x,z,base],[tx,tz,base+stumpH],.042,'#63564b');
-     if(r3>.32){
-      // Fallen broken picket resting near the stump.
-      const dir=r1>.5?1:-1,fx=x+nx*dir*(.25+r2*.55),fz=z+nz*dir*(.25+r2*.55);
-      const ex=fx+(ux*.55+nx*dir*.65)*2.1,ez=fz+(uz*.55+nz*dir*.65)*2.1;
-      beam([fx,fz,fenceBase(fx,fz)+.04],[ex,ez,fenceBase(ex,ez)+.04],.038,col);
-     }
-     posts.push({x,z,base,state,topX:tx,topZ:tz,h:stumpH});
-     continue;
-    }
-    const h=.65+(r3-.5)*.06;
-    const tiltAmt=state==='leaning'?(r1>.5?1:-1)*(.95+r2*1.15):(r1-.5)*.24;
-    const alongTilt=(r2-.5)*(state==='leaning'?.55:.16);
-    const topX=x+nx*tiltAmt+ux*alongTilt,topZ=z+nz*tiltAmt+uz*alongTilt;
-    // Two-row checkerboard picket: alternating upper-red/lower-white and upper-white/lower-red.
-    const midFrac=.50+(r3-.5)*.04,mx=x+(topX-x)*midFrac,mz=z+(topZ-z)*midFrac,midY=base+h*midFrac;
-    beam([x,z,base],[mx,mz,midY],.041,botCol);
-    beam([mx,mz,midY],[topX,topZ,base+h],.040,topCol);
-    posts.push({x,z,base,state,topX,topZ,h});
+    const h=.27+(r2-.5)*.016,midY=base+h*.5,shoulderY=base+h-.022;
+    const x0=x-ux*slatHalf,z0=z-uz*slatHalf,x1=x+ux*slatHalf,z1=z+uz*slatHalf;
+    face([sitePoint([x0,z0],base),sitePoint([x1,z1],base),sitePoint([x1,z1],midY),sitePoint([x0,z0],midY)],botCol,3,3);
+    face([sitePoint([x0,z0],midY),sitePoint([x1,z1],midY),sitePoint([x1,z1],shoulderY),sitePoint([x0,z0],shoulderY)],topCol,3,3);
+    face([sitePoint([x0,z0],shoulderY),sitePoint([x1,z1],shoulderY),sitePoint([x,z],base+h)],topCol,3,3);
    }
-   // Subdivide rails along posts so damaged sections can break, sag, or drop to the ground.
-   const endBase=fenceBase(b[0],b[1]);
-   posts.push({x:b[0],z:b[1],base:endBase,state:inDamage(cumDist+segLen)?'broken':'ok',topX:b[0],topZ:b[1],h:.66});
-   const step=Math.max(1,Math.min(4,posts.length-1));
-   for(let j=0;j<posts.length-1;j+=step){
-    const p0=posts[j],p1=posts[Math.min(posts.length-1,j+step)];
-    const rCol=railsCol[Math.floor(fRand()*railsCol.length)];
-    const dMid=cumDist+segLen*((j+step*.5)/Math.max(1,n));
-    const dmg=inDamage(dMid)||p0.state!=='ok'||p1.state!=='ok';
-    for(const h of [.24,.52]){
-     const rr=fRand();
-     if(dmg){
-      if(rr<.38)continue; // Missing broken rail span
-      if(rr<.78){
-       // Snapped rail hanging down toward the ground from one end.
-       const fromStart=rr<.58,anchor=fromStart?p0:p1,other=fromStart?p1:p0;
-       const tipX=anchor.x+(other.x-anchor.x)*.68,tipZ=anchor.z+(other.z-anchor.z)*.68;
-       beam([anchor.x,anchor.z,anchor.base+h*.88],[tipX,tipZ,fenceBase(tipX,tipZ)+.06],.023,rCol);
-       continue;
-      }
-     }
-     const sag=dmg?-.08:(rr-.5)*.025;
-     const y0=p0.base+h+sag,y1=p1.base+h-sag*.4;
-     beam([p0.x,p0.z,y0],[p1.x,p1.z,y1],.023,rCol);
-    }
-   }
-   cumDist+=segLen;
+   const baseA=fenceBase(a[0],a[1]),baseB=fenceBase(b[0],b[1]);
+   const rCol=railsCol[Math.floor(fRand()*railsCol.length)];
+   for(const rh of [.08,.20])beam([a[0],a[1],baseA+rh],[b[0],b[1],baseB+rh],.0055,rCol);
   }
  });
  siteGroup('Windsocks and ILS antennas',()=>{
@@ -464,10 +416,26 @@ function buildAirportDetails(){
     pole(lx,lz+s,.11,.65,.06,Math.abs(s)%5===0?'#d1483b':'#ecefe8',6);
    }
    beam([lx,lz-10.5,.58],[lx,lz+10.5,.58],.045,'#d1483b');
+   const sx=lx<0?-84:1752,sz=lz+(lx<0?37:31);
+   block(sx-2.4,sz-2.2,4.8,4.4,.042,0,'#a6aa9f','#a6aa9f');
+   stripedShelter(sx,sz,2.4,1.7,.38,.042);
   }
-  for(const [gx,gz] of [[471,590],[1460,584]]){
-   pole(gx,gz,.16,1.8,.06,'#d1483b',6);
-   block(gx-1.1,gz-1.1,2.2,2.2,.45,.06,'#d7dcd6');
+  // ILS Glide Slope (GP/DME) stations: concrete pad, red-and-white vertical-striped shelter, and segmented lattice mast.
+  for(const [gx,gz] of [[471,590],[1460,588]]){
+   const padSlope=-.0062;face([sitePoint([gx-3.5,gz-3.2+3.5*padSlope],.042),sitePoint([gx+26.5,gz-3.2-26.5*padSlope],.042),sitePoint([gx+26.5,gz+3.2-26.5*padSlope],.042),sitePoint([gx-3.5,gz+3.2+3.5*padSlope],.042)],'#a6aa9f',3,3);
+   stripedShelter(gx-.5,gz,2.6,1.8,.40,.042);
+
+   const mx=gx+1.35,mz=gz-.55,mh=1.40,segs=5,segH=mh/segs,r=.17;for(let s=0;s<segs;s++){const c=s%2===0?'#c8372d':'#eceee8',y0=.042+s*segH,y1=y0+segH;for(const ox of [-r,r])for(const oz of [-r,r])pole(mx+ox,mz+oz,.026,segH,y0,c,6);for(const oz of [-r,r]){beam([mx-r,mz+oz,y1],[mx+r,mz+oz,y1],.013,c);beam([mx-r,mz+oz,y0],[mx+r,mz+oz,y1],.010,c);beam([mx+r,mz+oz,y0],[mx-r,mz+oz,y1],.010,c);}for(const ox of [-r,r]){beam([mx+ox,mz-r,y1],[mx+ox,mz+r,y1],.013,c);beam([mx+ox,mz-r,y0],[mx+ox,mz+r,y1],.010,c);beam([mx+ox,mz+r,y0],[mx+ox,mz-r,y1],.010,c);}}for(const ah of [.52,.94,1.32]){beam([mx-r*1.8,mz-r*1.4,ah],[mx+r*1.8,mz-r*1.4,ah],.018,'#c8372d');for(const ox of [-r,r])beam([mx+ox,mz-r,ah],[mx+ox,mz-r*1.4,ah],.014,'#c8372d');}for(const ox of [-r*.5,r*.5])pole(mx+ox,mz,.022,.04,.042+mh,'#d92b2b',6);
+  }
+  // RVR (Runway Visual Range) twin red-and-white segmented transmissometer poles south of RWY 06 & 24 TDZ.
+  for(const [rx,rz] of [[525,578],[1520,572]]){
+   for(const dx of [-1.2,1.2]){
+    const px=rx+dx,segs=4,segH=.105;
+    for(let s=0;s<segs;s++){
+     pole(px,rz,.032,segH,.06+s*segH,s%2===0?'#c8372d':'#eceee8',6);
+    }
+    block(px-.08,rz-.08,.16,.16,.06,.06+segs*segH,'#d8dcd6');
+   }
   }
  });
 
