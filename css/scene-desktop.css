@@ -16,7 +16,8 @@
 
   .hud-layer {
     inset: 14px;
-    gap: 10px;
+    justify-content: flex-start;
+    gap: 8px;
   }
 
   /* ── Top-Right Mobile-Unified Glass Capsule Toolbar ── */
@@ -141,25 +142,27 @@
   .desktop-view-tray {
     position: absolute;
     top: calc(100% + 8px);
-    right: 0;
+    left: 50%;
+    right: auto;
     z-index: 40;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 2px;
-    padding: 3px 7px;
+    gap: 3px;
+    padding: 6px 3px;
     border-radius: 999px;
-    background: rgba(20, 34, 48, .82);
+    background: rgba(20, 34, 48, .62);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(255, 255, 255, .18);
-    box-shadow: 0 8px 22px rgba(0, 0, 0, .34);
-    transform: translateY(-6px) scale(.94);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .24);
+    transform: translateX(-50%) translateY(-10px) scale(.94);
     opacity: 0;
     pointer-events: none;
     transition: transform .2s cubic-bezier(.22, 1, .36, 1), opacity .16s ease;
   }
   .desktop-cam-wrap.open .desktop-view-tray {
-    transform: translateY(0) scale(1);
+    transform: translateX(-50%) translateY(0) scale(1);
     opacity: 1;
     pointer-events: auto;
   }
@@ -244,13 +247,19 @@
     z-index: 30;
   }
 
-  /* ATIS Floating Glass Bar (placed cleanly left of wind dial) */
+  /* ATIS Floating Glass Bar (top-center of viewport, never overlaps left strips or topbar) */
   .atis-bar.glass {
-    width: min(520px, calc(100vw - 460px));
-    margin-right: 88px;
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 36;
+    width: min(480px, calc(100vw - 660px));
+    min-width: 220px;
+    margin: 0;
     padding: 4px 10px 4px 5px;
     border-radius: 10px;
-    background: rgba(16, 28, 40, .78);
+    background: rgba(20, 34, 48, .72);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(251, 191, 36, .35);
@@ -382,16 +391,22 @@
     border-color: rgba(251, 191, 36, .34);
   }
 
-  /* Clean selected surface contrast without glowing outer border */
+  /* Restored glowing selected borders on flight strips */
   .strip.dep[aria-pressed="true"] {
-    background: linear-gradient(180deg, rgba(24, 52, 80, .95) 0%, rgba(15, 34, 54, .95) 100%);
-    border-color: rgba(77, 168, 232, .45);
-    box-shadow: inset 0 1px 0 rgba(147, 210, 255, .16), 0 2px 6px rgba(0, 0, 0, .26);
+    background: linear-gradient(180deg, rgba(22, 48, 74, .95) 0%, rgba(13, 30, 48, .95) 100%);
+    border-color: rgba(56, 189, 248, .82);
+    box-shadow: inset 0 1px 0 rgba(147, 210, 255, .22), 0 0 16px rgba(56, 189, 248, .28);
+  }
+  .strip.dep[aria-pressed="true"]::before {
+    box-shadow: 0 0 9px rgba(56, 189, 248, .9);
   }
   .strip.arr[aria-pressed="true"] {
-    background: linear-gradient(180deg, rgba(58, 40, 20, .95) 0%, rgba(36, 25, 12, .95) 100%);
-    border-color: rgba(240, 177, 62, .45);
-    box-shadow: inset 0 1px 0 rgba(255, 220, 150, .14), 0 2px 6px rgba(0, 0, 0, .26);
+    background: linear-gradient(180deg, rgba(54, 38, 19, .95) 0%, rgba(34, 23, 11, .95) 100%);
+    border-color: rgba(245, 158, 11, .82);
+    box-shadow: inset 0 1px 0 rgba(255, 220, 150, .2), 0 0 16px rgba(245, 158, 11, .28);
+  }
+  .strip.arr[aria-pressed="true"]::before {
+    box-shadow: 0 0 9px rgba(245, 158, 11, .9);
   }
   .strip:focus-visible { outline: none; }
 
@@ -601,7 +616,7 @@
     font: 800 15px/1 Consolas, system-ui, sans-serif;
   }
 
-  /* ── Clean Headerless Bottom-Right Radar Panel (no outer glow) ── */
+  /* ── Clean Headerless Bottom-Right Radar Panel (TMA horizontal, SMR vertical 90°) ── */
   .radar-panel {
     position: fixed;
     right: 14px;
@@ -610,17 +625,20 @@
     width: clamp(320px, 26vw, 410px);
     border-radius: 12px;
     background: rgba(11, 24, 34, .86);
-    border: 1px solid rgba(255, 255, 255, .16);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, .42);
+    border: 1px solid rgba(94, 234, 212, .32);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .44);
     overflow: visible;
+  }
+  .radar-panel:not(.tma) {
+    width: clamp(204px, 16vw, 248px);
   }
   .radar-panel.desktop-hidden,
   .radar-panel.folded {
     display: none;
   }
   .radar-panel.active {
-    border-color: rgba(255, 255, 255, .24);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, .42);
+    border-color: rgba(94, 234, 212, .74);
+    box-shadow: 0 0 18px rgba(94, 234, 212, .22), 0 10px 28px rgba(0, 0, 0, .44);
   }
   .radar-panel .radar-head {
     display: none;
@@ -629,6 +647,9 @@
     height: clamp(220px, 30vh, 286px);
     border-radius: 11px;
     background: #0b1b24;
+  }
+  .radar-panel:not(.tma) #radar-view {
+    height: clamp(340px, 54vh, 470px);
   }
   .desktop-radar-expand {
     position: absolute;
@@ -678,13 +699,12 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
   }
 
-  /* ── Bottom-Left Floating Frosted Glass Radio Bubbles ── */
+  /* ── Floating Frosted Glass Radio Bubbles docked directly below Flight Strips (same column width so never collides with #actions) ── */
   .hud-bottom {
-    position: fixed;
-    left: 14px;
-    bottom: 14px;
+    position: static;
     z-index: 26;
-    max-width: min(520px, calc(100vw - clamp(320px, 26vw, 410px) - 44px));
+    width: clamp(304px, 24vw, 344px);
+    max-width: 100%;
     pointer-events: none;
   }
   .dock-col {
@@ -744,8 +764,11 @@
   }
 
   @media (max-width: 1120px) {
-    .hud-left { width: clamp(274px, 25vw, 310px); }
+    .hud-left,
+    .hud-bottom { width: clamp(274px, 25vw, 310px); }
     .radar-panel { width: clamp(270px, 27vw, 320px); }
+    .radar-panel:not(.tma) { width: clamp(188px, 19vw, 224px); }
     #radar-view { height: clamp(190px, 26vh, 235px); }
+    .radar-panel:not(.tma) #radar-view { height: clamp(300px, 48vh, 410px); }
   }
 }

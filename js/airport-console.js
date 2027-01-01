@@ -1310,7 +1310,7 @@ function updateRadarTip(){
 }
 function drawSmrScope(rCtx,w,h,{showPlanes,hitsOut,tagMem,compact=false,portrait=false}){
  const padding=compact?12:24;
- const topPad=portrait?46:padding,botPad=portrait?18:padding+12;
+ const topPad=portrait?(portraitSceneLayout.matches?46:18):padding,botPad=portrait?18:padding+12;
  // In portrait, gently compress the empty western half of RWY 06 (x < 720) so terminal/aprons/taxiways are ~33% larger.
  const mapX=x=>portrait&&x<720?720-(720-x)*0.45:x;
  const xSpan=portrait?1290:1720,xMid=portrait?1024:840;
@@ -1507,7 +1507,7 @@ function drawSmallRadar(){
  rCtx.clearRect(0,0,w,h);
  const mobileRadar=(mobileSceneLayout.matches||portraitSceneLayout.matches)&&!!get('mobile-controls');
  if(radarMode==='smr'){
-  drawSmrScope(rCtx,w,h,{showPlanes:true,hitsOut:radarHits,tagMem:radarTagOffset,compact:true,portrait:portraitSceneLayout.matches});
+  drawSmrScope(rCtx,w,h,{showPlanes:true,hitsOut:radarHits,tagMem:radarTagOffset,compact:true,portrait:!mobileSceneLayout.matches});
  }else{
   const routes={arr06:get('rt-arr06').checked,arr24:get('rt-arr24').checked,dep06:get('rt-dep06').checked,dep24:get('rt-dep24').checked,ga06:get('rt-ga06').checked,ga24:get('rt-ga24').checked};
   get('radar-panel').querySelectorAll('input[data-source]').forEach(input=>{input.checked=get(input.dataset.source).checked;});
