@@ -288,6 +288,7 @@ function restartSession(){
  if(get('roster-dep'))get('roster-dep').scrollLeft=0;
  if(get('roster-arr'))get('roster-arr').scrollLeft=0;
  if(get('rate'))get('rate').value='1';
+ if(get('desktop-rate')){get('desktop-rate').textContent='1x';get('desktop-rate').classList.remove('active');}
  if(get('mobile-rate')){get('mobile-rate').classList.remove('active');const sp=get('mobile-rate').querySelector('span');if(sp)sp.textContent='1x';}
  if(get('mobile-view'))get('mobile-view').value='6';
  get('pause')?.classList.remove('paused');
@@ -336,12 +337,18 @@ function positionStripActions(){
  if(dockEl&&actions.parentElement!==dockEl)dockEl.append(actions);
  if(portraitSceneLayout.matches){actions.classList.remove('outside-roster');return;}
  if(!strip||strip.style.display==='none')return;
- const rosters=null;
- const rowTop=strip.offsetTop;
- const height=strip.offsetHeight;
- actions.classList.remove('outside-roster');
+ const rosters=get('strip-rosters');
+ const stripRect=strip.getBoundingClientRect();
  const dock=actions.parentElement.getBoundingClientRect();
  const hud=document.querySelector('.hud-layer').getBoundingClientRect();
+ if(rosters&&rosters.scrollHeight>rosters.clientHeight+1){
+  const rr=rosters.getBoundingClientRect();
+  if(stripRect.bottom<=rr.top+4||stripRect.top>=rr.bottom-4){
+   actions.classList.add('outside-roster');
+   return;
+  }
+ }
+ actions.classList.remove('outside-roster');
  const available=Math.max(1,hud.bottom-hud.top);
  // Measure the buttons, excluding the floating connector and current scroll position.
  let contentTop=Infinity,contentBottom=-Infinity;
@@ -350,11 +357,11 @@ function positionStripActions(){
   contentTop=Math.min(contentTop,rect.top);
   contentBottom=Math.max(contentBottom,rect.bottom);
  }
- const contentHeight=Math.max(0,contentBottom-contentTop);
+ const contentHeight=Math.max(0,contentBottom-contentTop)+12;
  const visibleHeight=Math.min(contentHeight,available);
- const anchorTop=dock.top+rowTop;
+ const anchorTop=stripRect.top;
  const top=Math.max(hud.top,Math.min(anchorTop,hud.bottom-visibleHeight));
- const anchorOffset=Math.max(0,Math.min(anchorTop-top,visibleHeight-28));
+ const anchorOffset=Math.max(0,Math.min(anchorTop-top,Math.max(0,visibleHeight-28)));
  actions.style.maxHeight=available+'px';
  actions.style.overflowY=contentHeight>available?'auto':'visible';
  actions.style.top=(top-dock.top)+'px';
@@ -425,6 +432,37 @@ function setupPortraitRail(toolbar){
  });
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&camWrap.classList.contains('open'))setViewTrayOpen(false);});
  camWrap.append(viewTray,camFab);
+
+ // Populate matching slide-out camera tray for desktop toolbar
+ const dCamWrap=get('desktop-cam-wrap'),dCamBtn=get('desktop-cam-btn'),dViewTray=get('desktop-view-tray');
+ if(dCamWrap&&dCamBtn&&dViewTray&&!dViewTray.children.length){
+  const setDesktopTrayOpen=open=>{
+   dCamWrap.classList.toggle('open',open);
+   dCamBtn.setAttribute('aria-expanded',String(open));
+  };
+  for(const [mode,title,icon] of viewSpecs){
+   const vb=document.createElement('button');
+   vb.type='button';vb.className='desktop-view-btn';vb.dataset.view=String(mode);
+   vb.title=title+' (快捷鍵 '+mode+')';vb.setAttribute('aria-label',title);vb.setAttribute('aria-pressed','false');
+   vb.innerHTML=icon;
+   vb.onclick=()=>{
+    if(vb.disabled)return;
+    if(typeof setView==='function')setView(mode);
+    setDesktopTrayOpen(false);
+    if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('ui');else ping(660,.05,.025);
+   };
+   dViewTray.append(vb);
+  }
+  dCamBtn.onclick=e=>{
+   e.stopPropagation();
+   setDesktopTrayOpen(!dCamWrap.classList.contains('open'));
+   if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('ui');else ping(620,.04,.02);
+  };
+  document.addEventListener('pointerdown',e=>{
+   if(dCamWrap.classList.contains('open')&&!dCamWrap.contains(e.target))setDesktopTrayOpen(false);
+  });
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&dCamWrap.classList.contains('open'))setDesktopTrayOpen(false);});
+ }
 
  const chips=document.createElement('div');
  chips.id='portrait-radar-chips';chips.className='portrait-only';chips.setAttribute('role','group');chips.setAttribute('aria-label','雷達圖層開關');
@@ -519,16 +557,26 @@ function initConsole(){
   showAtisBar(game.lastAtisText,Math.max(3,game.lastAtisText.length*.09));
   if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('atis');else ping(740,.06,.03);
  });
- const rateSelect=get('rate'),mobileRate=get('mobile-rate');
+ const rateSelect=get('rate'),mobileRate=get('mobile-rate'),desktopRate=get('desktop-rate');
  rateSelect.onchange=()=>{
   game.rate=Number(rateSelect.value);
+  const label=rateSelect.selectedOptions[0].textContent;
+  if(desktopRate){
+   desktopRate.textContent=label;
+   desktopRate.setAttribute('aria-label','時間倍率 '+label+'，點選切換');
+   desktopRate.classList.toggle('active',game.rate!==1);
+  }
   if(mobileRate){
-   const label=rateSelect.selectedOptions[0].textContent;
    mobileRate.querySelector('span').textContent=label;
    mobileRate.setAttribute('aria-label','時間倍率 '+label+'，點選切換');
    mobileRate.classList.toggle('active',game.rate!==1);
   }
   previous=null;render();
+ };
+ if(desktopRate)desktopRate.onclick=()=>{
+  rateSelect.selectedIndex=(rateSelect.selectedIndex+1)%rateSelect.options.length;
+  rateSelect.onchange();
+  if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('ui');else ping(640,.04,.02);
  };
  if(mobileRate)mobileRate.onclick=()=>{
   rateSelect.selectedIndex=(rateSelect.selectedIndex+1)%rateSelect.options.length;
@@ -551,7 +599,44 @@ function initConsole(){
  });
  get('tools-close')?.addEventListener('click',closeTools);
  toolsModal?.addEventListener('click',e=>{if(e.target===toolsModal)closeTools();});
- window.addEventListener('keydown',e=>{if(globalThis.RCBSOrientation?.blocked)return;if(e.key==='Escape'){closeTools();get('radar-modal')?.classList.remove('show');}});
+ window.addEventListener('keydown',e=>{
+  if(globalThis.RCBSOrientation?.blocked)return;
+  if(e.key==='Escape'){closeTools();get('radar-modal')?.classList.remove('show');return;}
+  if(mobileGlassHud())return;
+  const tag=e.target?.tagName;
+  if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
+  const modalOpen=!!document.querySelector('.modal-backdrop.show, dialog[open]');
+  if(e.key===' '&&!modalOpen&&!game.done){
+   e.preventDefault();
+   game.paused=!game.paused;previous=null;render();
+   return;
+  }
+  if(modalOpen)return;
+  if(e.key==='Tab'){
+   e.preventDefault();
+   const visible=game.planes.map((p,i)=>({p,i,el:get('strip-'+i)})).filter(x=>x.el&&x.el.style.display!=='none'&&!x.el.classList.contains('retiring'));
+   if(!visible.length)return;
+   const ready=visible.filter(x=>x.el.dataset.flightStatus==='ready');
+   const pool=ready.length?ready:visible;
+   const curIdx=pool.findIndex(x=>x.i===game.selected);
+   const next=pool[(curIdx+1)%pool.length];
+   if(next&&typeof select==='function')select(next.i);
+   return;
+  }
+  const k=e.key.toLowerCase();
+  if(k==='r'){
+   const rp=get('radar-panel');
+   rp?.classList.remove('desktop-hidden','folded');
+   radarMode=radarMode==='smr'?'tma':'smr';
+   syncSmallModeUi();drawRadar(true);
+  }else if(k==='m'){
+   const rm=get('radar-modal');
+   if(rm?.classList.contains('show'))rm.classList.remove('show');
+   else{bigRadarMode=radarMode;syncBigModeUi();rm?.classList.add('show');drawRadar();}
+  }else if(k==='a'){
+   get('atis-btn')?.click();
+  }
+ });
  if(get('sound'))get('sound').onclick=()=>{soundOn=!soundOn;globalThis.AirportAudio?.setEnabled(soundOn);get('sound').setAttribute('aria-pressed',soundOn);get('sound').textContent=soundOn?'音效開':'靜音';if(soundOn){if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('ui');else ping(660,.06)}};
  if(get('music-btn'))get('music-btn').onclick=()=>{const next=!(globalThis.AirportAudio?.isMusicEnabled?.()??true);globalThis.AirportAudio?.setMusicEnabled?.(next);get('music-btn').setAttribute('aria-pressed',next);get('music-btn').textContent=next?'配樂開':'配樂關';if(next)globalThis.AirportAudio?.playUiClick?.('ui')};
  const setAtcLang=lang=>{
@@ -598,9 +683,12 @@ function initConsole(){
  };
  syncSmallModeUi=()=>{
   const smr=radarMode==='smr';
-  get('radar-panel').classList.toggle('tma',!smr);
+  const rp=get('radar-panel');
+  rp?.classList.toggle('tma',!smr);
   syncSwitch(rMode,radarMode);
   document.querySelectorAll('[data-portrait-radar-mode]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.portraitRadarMode===radarMode)));
+  const desktopOpen=!rp?.classList.contains('desktop-hidden')&&!rp?.classList.contains('folded');
+  document.querySelectorAll('button[data-desktop-radar]').forEach(btn=>btn.setAttribute('aria-pressed',String(desktopOpen&&btn.dataset.desktopRadar===radarMode)));
   if(rTitle)rTitle.textContent=smr?'地面雷達 · RCBS SMR':'終端雷達 · KINMEN TMA';
  };
  const syncBigModeUi=()=>{
@@ -620,7 +708,9 @@ function initConsole(){
   const p=game.planes[hit.i],altText=hit.altFt<50?'地面 (GND)':hit.altFt+' ft (A'+hit.code+')';
   rBigInfo.textContent=`${p.id} · ${p.model} ｜ ${p.airline} ${p.route} ｜ 高度：${altText} ｜ 席位：${p.owner}${p.handoff?'→'+p.handoff.to:''} · ${phaseLabel(p)}`;
  };
- if(rExpand)rExpand.onclick=()=>{bigRadarMode=radarMode;syncBigModeUi();rModal?.classList.add('show');drawRadar();};
+ const openBigRadar=()=>{bigRadarMode=radarMode;syncBigModeUi();rModal?.classList.add('show');drawRadar();};
+ if(rExpand)rExpand.onclick=openBigRadar;
+ if(get('radar-expand-float'))get('radar-expand-float').onclick=openBigRadar;
  rBigMode?.querySelectorAll('button[data-mode]').forEach(btn=>{
   btn.onclick=()=>{
    const next=btn.dataset.mode==='smr'?'smr':'tma';
@@ -685,12 +775,31 @@ function initConsole(){
    showMobileRadar(button.getAttribute('aria-expanded')==='true'?'':button.dataset.portraitRadar);
   });
  }
+ document.querySelectorAll('button[data-desktop-radar]').forEach(btn=>{
+  btn.onclick=()=>{
+   const rp=get('radar-panel');
+   if(!rp)return;
+   const target=btn.dataset.desktopRadar==='smr'?'smr':'tma';
+   const isOpen=!rp.classList.contains('desktop-hidden')&&!rp.classList.contains('folded');
+   if(isOpen&&radarMode===target){
+    rp.classList.add('desktop-hidden');
+   }else{
+    rp.classList.remove('desktop-hidden','folded');
+    radarMode=target;
+   }
+   syncSmallModeUi();
+   if(!rp.classList.contains('desktop-hidden'))drawRadar(true);
+   if(globalThis.AirportAudio?.playUiClick)globalThis.AirportAudio.playUiClick('ui');else ping(640,.04,.02);
+  };
+ });
  if(rFold)rFold.onclick=()=>{
   const p=get('radar-panel');
   const folded=p.classList.toggle('folded');
   rFold.textContent=folded?'展開':'收合';
+  syncSmallModeUi();
   if(!folded)drawRadar();
  };
+ syncSmallModeUi();
 }
  let radarHits=[],bigRadarHits=[],radarHover=null,bigRadarHover=null,radarMode='tma',bigRadarMode='tma';
  const bigRadarTagOffset=new Map();
@@ -1111,11 +1220,12 @@ function updateRadarTip(){
  const badge=get('portrait-camera-label');
  if(badge){const label='視角 '+camera.viewMode+'|'+(f?.id||'');if(badge.dataset.label!==label){badge.dataset.label=label;badge.replaceChildren();for(const text of ['視角 '+camera.viewMode,f?.id||'']){const el=document.createElement('span');el.textContent=text;badge.append(el);}}}
  const viewTray=get('portrait-view-tray');
- if(viewTray){
-  const curMode=typeof camera!=='undefined'?camera.viewMode:0;
-  for(const vb of viewTray.querySelectorAll('button[data-view]')){
+ const curViewMode=typeof camera!=='undefined'?camera.viewMode:0;
+ for(const tray of [viewTray,get('desktop-view-tray')]){
+  if(!tray)continue;
+  for(const vb of tray.querySelectorAll('button[data-view]')){
    const m=Number(vb.dataset.view);
-   vb.setAttribute('aria-pressed',String(curMode===m));
+   vb.setAttribute('aria-pressed',String(curViewMode===m));
    if(m===1||m===2)vb.disabled=!!get('view-'+m)?.disabled;
   }
  }
@@ -1397,11 +1507,11 @@ function drawSmallRadar(){
  rCtx.clearRect(0,0,w,h);
  const mobileRadar=(mobileSceneLayout.matches||portraitSceneLayout.matches)&&!!get('mobile-controls');
  if(radarMode==='smr'){
-  drawSmrScope(rCtx,w,h,{showPlanes:true,hitsOut:radarHits,tagMem:radarTagOffset,compact:mobileRadar,portrait:portraitSceneLayout.matches});
+  drawSmrScope(rCtx,w,h,{showPlanes:true,hitsOut:radarHits,tagMem:radarTagOffset,compact:true,portrait:portraitSceneLayout.matches});
  }else{
   const routes={arr06:get('rt-arr06').checked,arr24:get('rt-arr24').checked,dep06:get('rt-dep06').checked,dep24:get('rt-dep24').checked,ga06:get('rt-ga06').checked,ga24:get('rt-ga24').checked};
   get('radar-panel').querySelectorAll('input[data-source]').forEach(input=>{input.checked=get(input.dataset.source).checked;});
-  drawTmaScope(rCtx,w,h,{showRoutes:mobileRadar&&get('big-show-routes').checked?routes:false,showFixes:mobileRadar&&get('big-show-fixes').checked,showPlanes:!mobileRadar||get('big-show-planes').checked,hitsOut:radarHits,tagMem:radarTagOffset,compact:false,showDescription:!mobileRadar,fullWindow:mobileRadar});
+  drawTmaScope(rCtx,w,h,{showRoutes:mobileRadar&&get('big-show-routes').checked?routes:false,showFixes:mobileRadar&&get('big-show-fixes').checked,showPlanes:!mobileRadar||get('big-show-planes').checked,hitsOut:radarHits,tagMem:radarTagOffset,compact:false,showDescription:false,fullWindow:mobileRadar,fadeMainland:true});
  }
  updateRadarTip();
 }
@@ -1436,7 +1546,7 @@ function drawBigRadar(){
  }
 }
 let radarTerrainLayer;
-function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,compact=false,showDescription=true,fullWindow=false}){
+function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,compact=false,showDescription=true,fullWindow=false,fadeMainland=false}){
  const portraitShift=fullWindow&&portraitSceneLayout.matches;
  const k=portraitShift?Math.min((w-36)/48,(h-116)/40):fullWindow?Math.min((w-40)/48,(h-40)/40):compact?Math.min((w-18)/48,(h-24)/43):Math.min((w-28)/44,(h-38)/40);
  const centerNorth=compact?-16.5:-11.5;
@@ -1458,7 +1568,7 @@ function drawTmaScope(rCtx,w,h,{showRoutes,showFixes,showPlanes,hitsOut,tagMem,c
  }
  // Mainland China (Xiamen, Dadeng, Xiaodeng, Weitou, Wuyu) real OSM vectors when available.
  if(typeof KINMEN_OSM!=='undefined'&&KINMEN_OSM.radarMainland?.length){
-  if(compact||fullWindow){
+  if(compact||fullWindow||fadeMainland){
    radarTerrainLayer??=document.createElement('canvas');
    const {a:dpr}=rCtx.getTransform();
    radarTerrainLayer.width=Math.round(w*dpr);

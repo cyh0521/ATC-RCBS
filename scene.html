@@ -262,7 +262,7 @@ button:disabled{opacity:.45;cursor:default}
 .brief-notes p{font-size:12px;color:#a7c4bb}
 #mission-picker{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}#mission-picker a{color:#82d4b8;font-size:12px}
 @media(max-width:600px){.brief-notes{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="css/mission-briefing.css?v=briefing33"><link rel="stylesheet" href="css/quality.css?v=efsts-dark1"><link rel="stylesheet" href="css/scene-mobile.css?v=view-tray2"><link rel="stylesheet" href="css/scene-desktop.css?v=optA1"><link rel="stylesheet" href="css/scene-modals.css?v=efsts-dark1"></head><body>
+</style><link rel="stylesheet" href="css/mission-briefing.css?v=briefing33"><link rel="stylesheet" href="css/quality.css?v=efsts-dark1"><link rel="stylesheet" href="css/scene-mobile.css?v=view-tray2"><link rel="stylesheet" href="css/scene-desktop.css?v=optA3"><link rel="stylesheet" href="css/scene-modals.css?v=efsts-dark1"></head><body>
 <dialog id="landscape-notice" class="landscape-notice" aria-labelledby="landscape-title">
  <h2 id="landscape-title">請將手機橫放</h2>
  <p>直向時模擬暫停，橫放後即可繼續。</p>
@@ -294,6 +294,7 @@ button:disabled{opacity:.45;cursor:default}
   </div>
  </div>
  <canvas id="radar-view" aria-label="終端雷達"></canvas>
+ <button id="radar-expand-float" class="desktop-radar-expand" type="button" title="放大檢視完整雷達圖 (快捷鍵 M)" aria-label="放大檢視完整雷達圖"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2h4v4M14 2l-4.5 4.5M6 14H2v-4M2 14l4.5-4.5"/></svg></button>
  <div id="radar-tip" class="radar-tip" role="tooltip"></div>
 </aside>
 <section class="strip-dock" id="strip-dock" aria-label="航班進離場管制條">
@@ -349,12 +350,16 @@ button:disabled{opacity:.45;cursor:default}
  <div class="tools">
   <label class="bar-lbl" for="rate">時間</label>
   <select id="rate" aria-label="時間倍率"><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select>
-  <div id="rate-pills" class="desktop-rate-pills" role="group" aria-label="時間倍率">
-   <button type="button" data-rate="1" aria-pressed="true" title="1x 即時">1x</button>
-   <button type="button" data-rate="2" aria-pressed="false" title="2x 加速">2x</button>
-   <button type="button" data-rate="4" aria-pressed="false" title="4x 極速">4x</button>
+  <button id="desktop-rate" class="desktop-rate-btn" type="button" title="時間倍率（點選切換 1x / 2x / 4x）" aria-label="時間倍率 1x，點選切換">1x</button>
+  <div id="desktop-cam-wrap" class="desktop-cam-wrap">
+   <div id="desktop-view-tray" class="desktop-view-tray" role="group" aria-label="視角選單"></div>
+   <button id="desktop-cam-btn" class="icon-btn" type="button" aria-label="切換視角" aria-controls="desktop-view-tray" aria-expanded="false" title="切換視角（快捷鍵 1–6）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6.5" width="13.5" height="11" rx="2.2"/><path d="M16 10.5l5.5-3.2v9.4L16 13.5Z"/></svg></button>
   </div>
-  <button id="atis-btn" title="顯示最新機場資訊 (ATIS，快捷鍵 A)">ATIS</button>
+  <div id="desktop-radar-btns" class="desktop-radar-btns" role="group" aria-label="雷達切換">
+   <button type="button" class="icon-btn" data-desktop-radar="tma" aria-pressed="true" title="空中終端雷達 TMA（點選切換／關閉，快捷鍵 R）" aria-label="空中終端雷達"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5" opacity=".75"/><path d="M12 12l6.5-6.5M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+   <button type="button" class="icon-btn" data-desktop-radar="smr" aria-pressed="false" title="機場地面雷達 SMR（點選切換／關閉，快捷鍵 R）" aria-label="機場地面雷達"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3.5h9l3.5 17H4Z"/><path d="M12 6.5v2.2m0 3v2.2m0 3v2.2M7.5 7h2m5 0h2"/></svg></button>
+  </div>
+  <button id="atis-btn" title="顯示最新機場資訊 (ATIS，快捷鍵 A)" aria-label="顯示最新機場資訊 (ATIS)"><svg class="desktop-atis-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg><span class="atis-lbl">ATIS</span></button>
   <button id="pause" aria-label="暫停" title="暫停／繼續模擬 (Space / P)">
    <span id="pause-label">暫停</span>
    <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="pause-bars" d="M8 5h3v14H8zm5 0h3v14h-3z"/><path class="pause-play" d="M8 4l12 8-12 8z"/></svg>
@@ -539,7 +544,7 @@ button:disabled{opacity:.45;cursor:default}
  </div>
 </div>
 
-<script type="application/json" id="scene-scripts">["js/quality.js?v=jt8d1", "vendor/three.min.js", "js/airport-landscape.js?v=scale1to1-2", "js/kinmen-dem.js?v=hd3", "js/kinmen-osm.js?v=hd3", "js/airport-region.js?v=scenery-v3", "js/airport-site.js?v=scale1to1-3", "viewer/exterior.js?v=scale1to1-2", "js/kinmen-shore.js?v=1", "js/ultra-coast.js?v=scale1to1-2", "js/vegetation-v2.js?v=scale1to1-2", "js/ultra-terminal.js?v=scale1to1-2", "js/ultra-aircraft.js?v=aftnav2", "js/ultra-weather.js?v=shore-aa1", "js/scene-v2.js?v=scale1to1-2", "js/pushback.js?v=perf24", "js/marshaller.js?v=perf24", "js/compact.js?v=scale1to1-2", "js/compact-batches.js?v=1", "js/airport-lighting.js?v=aftnav2", "js/aircraft/b737-800/b737-800.js?v=b738fold2", "js/aircraft/atr72-600/atr72-600.js?v=atrspoiler1", "js/aircraft/a321-200/a321-200.js?v=a321night1", "js/aircraft/md-82/md-82.js?v=mdroot1", "js/airport-geometry-runtime.js?v=b738main1", "js/airport-details.js?v=shoulder1", "js/airport-session.js?v=ge-atr1", "js/airport-audio.js?v=md82rev1", "js/airport-console.js?v=optA1", "js/performance.js?v=auto24", "js/airport-3d.js?v=a321night1"]</script><script defer src="js/scene-bootstrap.js?v=parallel1"></script>
+<script type="application/json" id="scene-scripts">["js/quality.js?v=jt8d1", "vendor/three.min.js", "js/airport-landscape.js?v=scale1to1-2", "js/kinmen-dem.js?v=hd3", "js/kinmen-osm.js?v=hd3", "js/airport-region.js?v=scenery-v3", "js/airport-site.js?v=scale1to1-3", "viewer/exterior.js?v=scale1to1-2", "js/kinmen-shore.js?v=1", "js/ultra-coast.js?v=scale1to1-2", "js/vegetation-v2.js?v=scale1to1-2", "js/ultra-terminal.js?v=scale1to1-2", "js/ultra-aircraft.js?v=aftnav2", "js/ultra-weather.js?v=shore-aa1", "js/scene-v2.js?v=scale1to1-2", "js/pushback.js?v=perf24", "js/marshaller.js?v=perf24", "js/compact.js?v=scale1to1-2", "js/compact-batches.js?v=1", "js/airport-lighting.js?v=aftnav2", "js/aircraft/b737-800/b737-800.js?v=b738fold2", "js/aircraft/atr72-600/atr72-600.js?v=atrspoiler1", "js/aircraft/a321-200/a321-200.js?v=a321night1", "js/aircraft/md-82/md-82.js?v=mdroot1", "js/airport-geometry-runtime.js?v=b738main1", "js/airport-details.js?v=shoulder1", "js/airport-session.js?v=ge-atr1", "js/airport-audio.js?v=md82rev1", "js/airport-console.js?v=optA3", "js/performance.js?v=auto24", "js/airport-3d.js?v=a321night1"]</script><script defer src="js/scene-bootstrap.js?v=parallel1"></script>
 </body></html>
 
 
