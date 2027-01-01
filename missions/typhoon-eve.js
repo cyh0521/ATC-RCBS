@@ -131,10 +131,10 @@ window.ATC_MISSION = {
       "variant": "standard"
     },
     {
-      "id": "B78971",
+      "id": "GE237",
       "model": "ATR 72-600",
-      "livery": "uni",
-      "airline": "立榮航空",
+      "livery": "transasia",
+      "airline": "復興航空",
       "route": "自 台南 (RCNN)",
       "kind": "arrival",
       "position": [
@@ -148,8 +148,8 @@ window.ATC_MISSION = {
       "returnRoute": "往 台南 (RCNN)",
       "returnDestZh": "台南",
       "returnDestEn": "Tainan",
-      "callZh": "高雄近場，自台南起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，B78971。",
-      "callEn": "Kaohsiung Approach, B78971 from Tainan on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.",
+      "callZh": "高雄近場，自台南起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，GE237。",
+      "callEn": "Kaohsiung Approach, GE237 from Tainan on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.",
       "approachAltitude": 5000,
       "variant": "standard"
     },
@@ -200,10 +200,10 @@ window.ATC_MISSION = {
       "variant": "winglet"
     },
     {
-      "id": "FE075",
-      "model": "MD-82",
-      "livery": "fat",
-      "airline": "遠東航空",
+      "id": "GE517",
+      "model": "A321-100",
+      "livery": "transasia",
+      "airline": "復興航空",
       "route": "自 台中 (RCMQ)",
       "kind": "arrival",
       "position": [
@@ -217,8 +217,8 @@ window.ATC_MISSION = {
       "returnRoute": "往 台中 (RCMQ)",
       "returnDestZh": "台中",
       "returnDestEn": "Taichung",
-      "callZh": "高雄近場，自台中起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，FE075。",
-      "callEn": "Kaohsiung Approach, FE075 from Taichung on CUBON 1C arrival, 7500 feet, Information Alpha, request approach.",
+      "callZh": "高雄近場，自台中起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，GE517。",
+      "callEn": "Kaohsiung Approach, GE517 from Taichung on CUBON 1C arrival, 7500 feet, Information Alpha, request approach.",
       "approachAltitude": 4000,
       "variant": "standard"
     }

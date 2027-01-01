@@ -26,7 +26,7 @@
    aa:['後製抗鋸齒',[0,1]],
    glow:['夜間光暈',[0,1]],
    heat:['引擎熱氣',[0,1]],
-   particles:['胎煙與濺水',[0,1,2],v=>['關閉','簡化','完整'][v]]
+   particles:['尾煙、胎煙與濺水',[0,1,2],v=>['關閉','簡化','完整'][v]]
  };
  const keys=Object.keys(fields);
  const profile=(...values)=>Object.freeze(Object.fromEntries(keys.map((k,i)=>[k,values[i]])));
@@ -65,7 +65,7 @@
  let adaptive=active==='auto'||(active===selected&&saved.adaptive===true);
  let detected=ladder.includes(migrate(saved.detected))?migrate(saved.detected):null;
  let retest=false;
- let current,level,ceiling,deviceStart=phone?'mobile':'ultra';
+ let current,level,ceiling,deviceStart=phone?'mobile':'medium';
  const toggle=get('quality-dynamic');
  function choose(id){
    level=id;
@@ -90,7 +90,7 @@
    const gl=renderer.getContext();
    const info=gl.getExtension('WEBGL_debug_renderer_info');
    const gpu=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'';
-   if(!phone&&/Intel.*(Iris|HD Graphics)|SwiftShader|llvmpipe/i.test(gpu))deviceStart='lite';
+   if(!phone&&/Intel.*(Iris|HD Graphics|UHD)|SwiftShader|llvmpipe/i.test(gpu))deviceStart='lite';
    if(!phone&&renderer.capabilities.maxTextureSize<8192)deviceStart='lite';
    if(active==='auto'&&!detected)choose(deviceStart);
    if(active==='auto'&&deviceStart==='ultra'&&/GeForce RTX|Radeon RX/i.test(gpu)){

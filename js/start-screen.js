@@ -1,6 +1,7 @@
 (()=>{
 'use strict';
 const missions=document.getElementById('mission-dialog');
+const freeMode=document.getElementById('free-mode-dialog');
 const tutorial=document.getElementById('tutorial-dialog');
 const home=document.querySelector('.start-content');
 const scene=document.querySelector('.start-screen');
@@ -45,7 +46,7 @@ async function closePage(dialog,next=null){
   }
  }finally{busy=false;}
 }
-for(const dialog of [missions,tutorial]){
+for(const dialog of [missions,freeMode,tutorial].filter(Boolean)){
  dialog.addEventListener('cancel',event=>{event.preventDefault();closePage(dialog);});
  // Also restore the home screen when a caller closes the native dialog directly.
  dialog.addEventListener('close',()=>{
@@ -55,10 +56,8 @@ for(const dialog of [missions,tutorial]){
 document.getElementById('choose-mission').onclick=()=>openPage(missions);
 document.getElementById('close-missions').onclick=()=>closePage(missions);
 const freeBtn=document.getElementById('free-mode');
-if(freeBtn)freeBtn.onclick=()=>{
- const q=document.getElementById('scene-mode')?.value||'auto';
- location.href='scene.html?mission=free&quality='+encodeURIComponent(q);
-};
+if(freeBtn&&freeMode)freeBtn.onclick=()=>openPage(freeMode);
+document.getElementById('close-free-mode')?.addEventListener('click',()=>closePage(freeMode));
 const tutBtn=document.getElementById('show-tutorial');
 if(tutBtn)tutBtn.onclick=()=>openPage(tutorial);
 document.getElementById('close-tutorial').onclick=()=>closePage(tutorial);

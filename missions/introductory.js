@@ -11,10 +11,10 @@ window.ATC_MISSION = {
   },
   "flights": [
     {
-      "id": "AE1262",
-      "model": "B737-800",
-      "livery": "mandarin",
-      "airline": "華信航空",
+      "id": "FE3081",
+      "model": "MD-82",
+      "livery": "fat",
+      "airline": "遠東航空",
       "route": "往 台北松山 (RCSS)",
       "kind": "departure",
       "position": [
@@ -29,8 +29,8 @@ window.ATC_MISSION = {
       "returnRoute": "",
       "returnDestZh": "",
       "returnDestEn": "",
-      "callZh": "金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，AE1262。",
-      "callEn": "Kinmen Ground, AE1262 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.",
+      "callZh": "金門地面，2 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，FE3081。",
+      "callEn": "Kinmen Ground, FE3081 at Bay 2, Information Alpha, destination Songshan, request IFR clearance.",
       "approachAltitude": 4000,
       "variant": "standard"
     },
@@ -58,10 +58,10 @@ window.ATC_MISSION = {
       "variant": "standard"
     },
     {
-      "id": "B78806",
+      "id": "GE232",
       "model": "ATR 72-600",
-      "livery": "uni",
-      "airline": "立榮航空",
+      "livery": "transasia",
+      "airline": "復興航空",
       "route": "往 台北松山 (RCSS)",
       "kind": "departure",
       "position": [
@@ -76,16 +76,16 @@ window.ATC_MISSION = {
       "returnRoute": "",
       "returnDestZh": "",
       "returnDestEn": "",
-      "callZh": "金門地面，5 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，B78806。",
-      "callEn": "Kinmen Ground, B78806 at Bay 5, Information Alpha, destination Songshan, request IFR clearance.",
+      "callZh": "金門地面，5 號停機位，已抄收資訊 A，往台北松山，申請 IFR 離場許可，GE232。",
+      "callEn": "Kinmen Ground, GE232 at Bay 5, Information Alpha, destination Songshan, request IFR clearance.",
       "approachAltitude": 4000,
       "variant": "standard"
     },
     {
-      "id": "FE3081",
-      "model": "MD-82",
-      "livery": "fat",
-      "airline": "遠東航空",
+      "id": "AE1262",
+      "model": "B737-800",
+      "livery": "mandarin",
+      "airline": "華信航空",
       "route": "自 台北松山 (RCSS)",
       "kind": "arrival",
       "position": [
@@ -99,8 +99,8 @@ window.ATC_MISSION = {
       "returnRoute": "",
       "returnDestZh": "",
       "returnDestEn": "",
-      "callZh": "高雄近場，自台北松山起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，FE3081。",
-      "callEn": "Kaohsiung Approach, FE3081 from Songshan on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.",
+      "callZh": "高雄近場，自台北松山起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，AE1262。",
+      "callEn": "Kaohsiung Approach, AE1262 from Songshan on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.",
       "approachAltitude": 5000,
       "variant": "standard"
     }
@@ -110,7 +110,7 @@ window.ATC_MISSION = {
       "trigger": "time",
       "at": 20,
       "action": "message",
-      "message": "【教學 1/4 · 離場流程】先於地面席（GND）選取 AE1262，依序核發離場許可、後推開車與經 N 滑行至 D，到位後交接塔臺（TWR）回滑 06 起飛並交接近場。"
+      "message": "【教學 1/4 · 離場流程】先於地面席（GND）選取 FE3081，依序核發離場許可、後推開車與經 N 滑行至 D，到位後交接塔臺（TWR）回滑 06 起飛並交接近場。"
     },
     {
       "trigger": "time",
@@ -122,14 +122,14 @@ window.ATC_MISSION = {
       "trigger": "time",
       "at": 500,
       "action": "message",
-      "message": "【教學 3/4 · 交叉口起飛】B78806 為 ATR 72-600 螺旋槳機，在 06 跑道可由 C 或 D 交叉口直接進跑道起飛，無須回滑跑道頭，可更有效率地錯開進場機。"
+      "message": "【教學 3/4 · 交叉口起飛】GE232 為 ATR 72-600 螺旋槳機，在 06 跑道可由 C 或 D 交叉口直接進跑道起飛，無須回滑跑道頭，可更有效率地錯開進場機。"
     },
     {
       "trigger": "phase",
       "flight": "B78911",
       "phase": "parked",
       "action": "message",
-      "message": "【教學 4/4 · 原地返航】B78911 停妥 6 分鐘（遊戲時間）後將自動改以班號 B78912 申請返航高雄；請與進場中的 FE3081 協調跑道順序，必要時可先減速或於 SPICA 盤旋。"
+      "message": "【教學 4/4 · 原地返航】B78911 停妥 6 分鐘（遊戲時間）後將自動改以班號 B78912 申請返航高雄；請與進場中的 AE1262 協調跑道順序，必要時可先減速或於 SPICA 盤旋。"
     }
   ],
   "briefing": {

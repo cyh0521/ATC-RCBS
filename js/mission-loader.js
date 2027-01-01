@@ -17,55 +17,178 @@
  const id=params.get('mission')||'introductory';
  if(id==='free'){
   const pick=a=>a[Math.floor(Math.random()*a.length)];
-  const startMin=420+Math.floor(Math.random()*163)*5; // 07:00 - 20:30 in 5-min steps
+  const periodParam=params.get('period')||'random';
+  const rawStart=params.get('startMin');
+  const parsedStart=rawStart!==null&&rawStart!==''?Number(rawStart):NaN;
+  const pickPeriodStart=(p)=>{
+   if(p==='day')return 420+Math.floor(Math.random()*109)*5; // 07:00 - 16:00
+   if(p==='dusk')return 990+Math.floor(Math.random()*21)*5; // 16:30 - 18:10
+   if(p==='night')return 1110+Math.floor(Math.random()*49)*5; // 18:30 - 22:30
+   return 420+Math.floor(Math.random()*163)*5; // 07:00 - 20:30
+  };
+  const startMin=Number.isFinite(parsedStart)&&parsedStart>=0&&parsedStart<1440
+   ?Math.floor(parsedStart)
+   :pickPeriodStart(periodParam);
+  const rawDur=params.get('durationMin');
+  const parsedDur=rawDur!==null&&rawDur!==''?Number(rawDur):0;
+  const durationMin=Number.isFinite(parsedDur)&&parsedDur>0?Math.min(720,Math.floor(parsedDur)):0;
+
   const hh=String(Math.floor(startMin/60)%24).padStart(2,'0'),mm=String(startMin%60).padStart(2,'0');
-  let preset='morning',dir=60,spd=12;
-  if(startMin>=990&&startMin<=1095){preset='dusk';dir=220+Math.floor(Math.random()*36);spd=9+Math.floor(Math.random()*8);}
-  else if(startMin>1095){preset='night';dir=Math.random()<0.65?40+Math.floor(Math.random()*35):220+Math.floor(Math.random()*35);spd=6+Math.floor(Math.random()*9);}
-  else{
-   const r=Math.random();
-   if(r<0.20&&startMin<=660){preset='fog';dir=50+Math.floor(Math.random()*80);spd=4+Math.floor(Math.random()*5);}
-   else if(r<0.40){preset='crosswind';dir=330+Math.floor(Math.random()*25);spd=19+Math.floor(Math.random()*7);}
-   else{preset='morning';dir=Math.random()<0.7?40+Math.floor(Math.random()*35):220+Math.floor(Math.random()*35);spd=8+Math.floor(Math.random()*9);}
+  const wxParam=params.get('wx')||'random';
+  const rwyParam=params.get('rwy')||'auto';
+  const dynWx=params.get('dynWx')!=='0';
+  const busyParam=params.get('busy')||'normal';
+  const busyLevel=busyParam==='random'?pick(['calm','normal','busy','extreme']):(['calm','normal','busy','extreme'].includes(busyParam)?busyParam:'normal');
+  const allowClosure=true;
+  const allowMedevac=true;
+  const allowOvernight=true;
+
+  const pickWindDir=(preferRwy)=>{
+   if(preferRwy==='06')return 40+Math.floor(Math.random()*35);
+   if(preferRwy==='24')return 220+Math.floor(Math.random()*35);
+   return Math.random()<0.7?40+Math.floor(Math.random()*35):220+Math.floor(Math.random()*35);
+  };
+
+  let preset='morning',dir=60,spd=12,gust=0,rain=0;
+  const isDuskTime=startMin>=990&&startMin<=1095;
+  const isNightTime=startMin>1095||startMin<345;
+  const timePreset=isDuskTime?'dusk':(isNightTime?'night':'morning');
+
+  if(wxParam==='clear'){
+   preset=timePreset;
+   dir=pickWindDir(rwyParam);
+   spd=6+Math.floor(Math.random()*9);
+  }else if(wxParam==='light-rain'){
+   preset=timePreset;
+   dir=pickWindDir(rwyParam);
+   spd=10+Math.floor(Math.random()*8);
+   rain=0.38;
+  }else if(wxParam==='heavy-rain'){
+   preset=timePreset;
+   dir=pickWindDir(rwyParam);
+   spd=13+Math.floor(Math.random()*9);
+   rain=1;
+  }else if(wxParam==='fog'){
+   preset='fog';
+   dir=rwyParam==='24'?210+Math.floor(Math.random()*40):50+Math.floor(Math.random()*60);
+   spd=4+Math.floor(Math.random()*5);
+  }else if(wxParam==='crosswind'){
+   preset='crosswind';
+   dir=330+Math.floor(Math.random()*25);
+   spd=21+Math.floor(Math.random()*6);
+   gust=Math.round(spd*1.48);
+   rain=Math.random()<0.35?0.38:0;
+  }else{
+   // random
+   if(isDuskTime){preset='dusk';dir=rwyParam==='06'?45+Math.floor(Math.random()*30):220+Math.floor(Math.random()*36);spd=9+Math.floor(Math.random()*8);}
+   else if(isNightTime){preset='night';dir=pickWindDir(rwyParam);spd=6+Math.floor(Math.random()*9);}
+   else{
+    const r=Math.random();
+    if(r<0.20&&startMin<=660){preset='fog';dir=rwyParam==='24'?210+Math.floor(Math.random()*40):50+Math.floor(Math.random()*80);spd=4+Math.floor(Math.random()*5);}
+    else if(r<0.40){preset='crosswind';dir=330+Math.floor(Math.random()*25);spd=19+Math.floor(Math.random()*7);gust=spd>=22?Math.round(spd*1.48):0;}
+    else{preset='morning';dir=pickWindDir(rwyParam);spd=8+Math.floor(Math.random()*9);if(r>0.82)rain=0.38;}
+   }
   }
+
+  const selAirlines=params.get('airlines')?new Set(params.get('airlines').split(',').filter(Boolean)):null;
+  const selModels=params.get('models')?new Set(params.get('models').split(',').filter(Boolean)):null;
+  const buildFleet=()=>{
+   const out=[];
+   const catalog=(globalThis.FleetPaints&&globalThis.FleetPaints.models)||{};
+   for(const [model,paints] of Object.entries(catalog)){
+    if(selModels&&selModels.size&&!selModels.has(model))continue;
+    for(const p of paints){
+     if(selAirlines&&selAirlines.size&&!selAirlines.has(p.airlineId))continue;
+     out.push({model,livery:p.id,airline:p.airline,airlineId:p.airlineId,variant:'standard'});
+     if(model==='A321-200')out.push({model,livery:p.id,airline:p.airline,airlineId:p.airlineId,variant:'winglet'});
+    }
+   }
+   if(out.length)return out;
+   return [
+    {model:'B737-800',livery:'mandarin',airline:'華信航空',airlineId:'mandarin',variant:'standard'},
+    {model:'B737-800',livery:'mandarin-ci',airline:'華信航空',airlineId:'mandarin',variant:'standard'},
+    {model:'A321-200',livery:'eva',airline:'長榮航空',airlineId:'eva',variant:'standard'},
+    {model:'A321-200',livery:'eva',airline:'長榮航空',airlineId:'eva',variant:'winglet'},
+    {model:'A321-100',livery:'transasia',airline:'復興航空',airlineId:'transasia',variant:'standard'},
+    {model:'ATR 72-600',livery:'uni',airline:'立榮航空',airlineId:'uni',variant:'standard'},
+    {model:'ATR 72-600',livery:'mandarin',airline:'華信航空',airlineId:'mandarin',variant:'standard'},
+    {model:'ATR 72-600',livery:'transasia',airline:'復興航空',airlineId:'transasia',variant:'standard'},
+    {model:'ATR 72-600',livery:'fat',airline:'遠東航空',airlineId:'fat',variant:'standard'},
+    {model:'MD-82',livery:'fat',airline:'遠東航空',airlineId:'fat',variant:'standard'},
+    {model:'MD-82',livery:'uland',airline:'瑞聯航空',airlineId:'uland',variant:'standard'}
+   ];
+  };
+
+  const activeFleet=buildFleet();
+  const pickBalanced=(pool,excludeModel)=>{
+   const models=[...new Set(pool.map(s=>s.model))];
+   const cand=models.length>1&&excludeModel?models.filter(m=>m!==excludeModel):models;
+   const m=pick(cand);
+   return pick(pool.filter(s=>s.model===m));
+  };
+  const jetFleet=activeFleet.filter(f=>f.model!=='ATR 72-600');
+  const propFleet=activeFleet.filter(f=>f.model==='ATR 72-600');
+  const pickJet=()=>pickBalanced(jetFleet.length?jetFleet:activeFleet);
+  const pickProp=()=>pickBalanced(propFleet.length?propFleet:activeFleet);
+  const pickAny=excludeModel=>pickBalanced(activeFleet,excludeModel);
+
   const k=993/1852,stands=Array.from({length:6},(_,i)=>[1506+(2.5-i)*40*k,i<2?391.9:398.5-(5-i)*1.64,0]);
-  const jetFleet=[
-   {model:'B737-800',livery:'mandarin',airline:'華信航空',variant:'standard'},
-   {model:'B737-800',livery:'mandarin-ci',airline:'華信航空',variant:'standard'},
-   {model:'A321-200',livery:'eva',airline:'立榮航空',variant:'standard'},
-   {model:'A321-200',livery:'eva',airline:'立榮航空',variant:'winglet'},
-   {model:'A321-100',livery:'transasia',airline:'復興航空',variant:'standard'},
-   {model:'MD-82',livery:'fat',airline:'遠東航空',variant:'standard'},
-   {model:'MD-82',livery:'uland',airline:'瑞聯航空',variant:'standard'}
-  ];
-  const propFleet=[
-   {model:'ATR 72-600',livery:'transasia',airline:'復興航空',variant:'standard'},
-   {model:'ATR 72-600',livery:'fat',airline:'遠東航空',variant:'standard'},
-   {model:'ATR 72-600',livery:'uni',airline:'立榮航空',variant:'standard'},
-   {model:'ATR 72-600',livery:'mandarin',airline:'華信航空',variant:'standard'}
-  ];
   const jetDests=[{zh:'台北松山',en:'Songshan',code:'RCSS'},{zh:'高雄',en:'Kaohsiung',code:'RCKH'},{zh:'台中',en:'Taichung',code:'RCMQ'}];
   const allDests=[...jetDests,{zh:'嘉義',en:'Chiayi',code:'RCKU'},{zh:'台南',en:'Tainan',code:'RCNN'},{zh:'澎湖',en:'Penghu',code:'RCQC'}];
   const used=new Set();
   const nextId=spec=>FleetPaints.nextCallsign(spec,used);
-  const dep1Spec=pick(jetFleet),dep1Bay=Math.random()<0.5?0:1,dep1Dest=pick(jetDests),dep1Id=nextId(dep1Spec);
-  const dep2Spec=pick(propFleet),dep2Bay=2+Math.floor(Math.random()*4),dep2Dest=pick(allDests),dep2Id=nextId(dep2Spec);
-  const arr1Spec=pick([...jetFleet,...propFleet]),arr1IsProp=arr1Spec.model==='ATR 72-600',arr1Orig=pick(arr1IsProp?allDests:jetDests),arr1Ret=Math.random()<0.75?arr1Orig:pick(arr1IsProp?allDests:jetDests),arr1Id=nextId(arr1Spec);
-  const arr2Spec=pick([...jetFleet,...propFleet]),arr2IsProp=arr2Spec.model==='ATR 72-600',arr2Orig=pick(arr2IsProp?allDests:jetDests),arr2Ret=Math.random()<0.75?arr2Orig:pick(arr2IsProp?allDests:jetDests),arr2Id=nextId(arr2Spec);
-  const wxZh={morning:'晴朗日間',fog:'金門濃霧',crosswind:'強側風',dusk:'黃昏暮色',night:'晴朗夜景'}[preset]||'晴朗';
+  const activeRwy=rwyParam==='24'?'24':(rwyParam==='06'?'06':(preset==='dusk'||Math.cos((dir-60)*Math.PI/180)<0?'24':'06'));
+  const makeDep=(spec,bay,callAt,sched,initialStage='gate')=>{
+   const isProp=spec.model==='ATR 72-600';
+   const dest=pick(isProp?allDests:jetDests),id=nextId(spec);
+   return {id,model:spec.model,livery:spec.livery,airline:spec.airline,route:'往 '+dest.zh+' ('+dest.code+')',kind:'departure',initialStage,rwy:activeRwy,position:[...stands[bay]],altitude:0,sched,enterAt:0,callAt,returnRoute:'',returnDestZh:'',returnDestEn:'',callZh:'金門地面，'+(bay+1)+' 號停機位，已抄收資訊 A，往'+dest.zh+'，申請 IFR 離場許可，'+id+'。',callEn:'Kinmen Ground, '+id+' at Bay '+(bay+1)+', Information Alpha, destination '+dest.en+', request IFR clearance.',approachAltitude:4000,variant:spec.variant};
+  };
+  const makeArr=(spec,pos,alt,appAlt,enterAt,callAt,sched,initialStage='arrival')=>{
+   const isProp=spec.model==='ATR 72-600',pool=isProp?allDests:jetDests;
+   const orig=pick(pool),ret=Math.random()<0.75?orig:pick(pool),id=nextId(spec);
+   return {id,model:spec.model,livery:spec.livery,airline:spec.airline,route:'自 '+orig.zh+' ('+orig.code+')',kind:'arrival',initialStage,rwy:activeRwy,position:pos,altitude:alt,sched,enterAt,callAt,returnRoute:'往 '+ret.zh+' ('+ret.code+')',returnDestZh:ret.zh,returnDestEn:ret.en,callZh:'高雄近場，自'+orig.zh+'起飛，CUBON 1C 到場，高度 '+alt+' 呎，已抄收資訊 A，請求進場指示，'+id+'。',callEn:'Kaohsiung Approach, '+id+' from '+orig.en+' on CUBON 1C arrival, '+alt+' feet, Information Alpha, request approach.',approachAltitude:appAlt,variant:spec.variant};
+  };
+
+  const flights=[];
+  const dep1Stage=pick(['gate','ready','hold']);
+  const dep1Spec=pickJet(),dep1Bay=dep1Spec.model==='ATR 72-600'?(2+Math.floor(Math.random()*4)):(Math.random()<0.5?0:1);
+  flights.push(makeDep(dep1Spec,dep1Bay,dep1Stage==='gate'?40:12,780,dep1Stage));
+  if(busyLevel!=='calm'){
+   const dep2Stage=dep1Stage==='hold'?pick(['gate','ready']):pick(['gate','gate','ready']);
+   const dep2Spec=pickProp(),dep2Bay=dep2Spec.model==='ATR 72-600'?(2+Math.floor(Math.random()*4)):(dep1Bay===0?1:0);
+   flights.push(makeDep(dep2Spec,dep2Bay,dep2Stage==='gate'?(busyLevel==='extreme'?90:144):28,1140,dep2Stage));
+  }
+  const arr1Stage=pick(['arrival','spica','approach']);
+  const arr1Spec=pickAny();
+  flights.push(makeArr(arr1Spec,[38,-33.7],7500,4000,0,arr1Stage==='arrival'?(busyLevel==='calm'?200:240):20,1440,arr1Stage));
+  if(busyLevel!=='calm'){
+   const arr2Spec=pickAny(arr1Spec.model);
+   const slowAheadFastBehind=arr1Stage==='arrival'&&arr1Spec.model==='ATR 72-600'&&arr2Spec.model!=='ATR 72-600';
+   const arr2Enter=slowAheadFastBehind?360:(busyLevel==='extreme'?160:240);
+   flights.push(makeArr(arr2Spec,[42,-37.5],8500,5000,arr2Enter,arr2Enter+140,1920,'arrival'));
+  }
+  if(busyLevel==='extreme'){
+   const arr3Spec=pickAny(flights[flights.length-1]?.model);
+   flights.push(makeArr(arr3Spec,[46,-41.2],7500,4000,420,520,2280,'arrival'));
+  }
+
+  const wxZh={morning:'晴朗',fog:'濃霧',crosswind:'側風',dusk:'黃昏',night:'夜晚'}[preset]||'晴朗';
+  const rainTag=rain>=1?' · 大雨':rain>0?' · 小雨':'';
+  const busyZh={calm:'悠閒',normal:'標準',busy:'尖峰繁忙',extreme:'極限挑戰'}[busyLevel]||'標準';
+  const durTag=durationMin>0?('時長 '+Math.floor(durationMin/60)+'h'+String(durationMin%60).padStart(2,'0')+'m'):'無盡值班';
+  const title=durationMin>0?('自由模式 · '+Math.floor(durationMin/60)+'小時'+String(durationMin%60).padStart(2,'0')+'分'):'自由模式 · 無盡值班';
   globalThis.ATC_MISSION={
-   version:1,id:'free',freeMode:true,startMinutes:startMin,
-   title:'自由模式 · 無盡值班',
-   description:'本次值班自金門當地時間 '+hh+':'+mm+' 展開（初始天候：'+wxZh+'，風向 '+String(dir).padStart(3,'0')+'° '+spd+' 浬）。航班將依塔台作業規則持續隨機進離場，天候與日夜也會隨時間自然演變，無結束時間限制。',
-   weather:{preset,dir,spd},
-   flights:[
-    {id:dep1Id,model:dep1Spec.model,livery:dep1Spec.livery,airline:dep1Spec.airline,route:'往 '+dep1Dest.zh+' ('+dep1Dest.code+')',kind:'departure',position:[...stands[dep1Bay]],altitude:0,sched:780,enterAt:0,callAt:40,returnRoute:'',returnDestZh:'',returnDestEn:'',callZh:'金門地面，'+(dep1Bay+1)+' 號停機位，已抄收資訊 A，往'+dep1Dest.zh+'，申請 IFR 離場許可，'+dep1Id+'。',callEn:'Kinmen Ground, '+dep1Id+' at Bay '+(dep1Bay+1)+', Information Alpha, destination '+dep1Dest.en+', request IFR clearance.',approachAltitude:4000,variant:dep1Spec.variant},
-    {id:dep2Id,model:dep2Spec.model,livery:dep2Spec.livery,airline:dep2Spec.airline,route:'往 '+dep2Dest.zh+' ('+dep2Dest.code+')',kind:'departure',position:[...stands[dep2Bay]],altitude:0,sched:1140,enterAt:0,callAt:144,returnRoute:'',returnDestZh:'',returnDestEn:'',callZh:'金門地面，'+(dep2Bay+1)+' 號停機位，已抄收資訊 A，往'+dep2Dest.zh+'，申請 IFR 離場許可，'+dep2Id+'。',callEn:'Kinmen Ground, '+dep2Id+' at Bay '+(dep2Bay+1)+', Information Alpha, destination '+dep2Dest.en+', request IFR clearance.',approachAltitude:4000,variant:dep2Spec.variant},
-    {id:arr1Id,model:arr1Spec.model,livery:arr1Spec.livery,airline:arr1Spec.airline,route:'自 '+arr1Orig.zh+' ('+arr1Orig.code+')',kind:'arrival',position:[38,-33.7],altitude:7500,sched:1440,enterAt:0,callAt:240,returnRoute:'往 '+arr1Ret.zh+' ('+arr1Ret.code+')',returnDestZh:arr1Ret.zh,returnDestEn:arr1Ret.en,callZh:'高雄近場，自'+arr1Orig.zh+'起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，'+arr1Id+'。',callEn:'Kaohsiung Approach, '+arr1Id+' from '+arr1Orig.en+' on CUBON 1C arrival, 7500 feet, Information Alpha, request approach.',approachAltitude:4000,variant:arr1Spec.variant},
-    {id:arr2Id,model:arr2Spec.model,livery:arr2Spec.livery,airline:arr2Spec.airline,route:'自 '+arr2Orig.zh+' ('+arr2Orig.code+')',kind:'arrival',position:[42,-37.5],altitude:8500,sched:1920,enterAt:240,callAt:380,returnRoute:'往 '+arr2Ret.zh+' ('+arr2Ret.code+')',returnDestZh:arr2Ret.zh,returnDestEn:arr2Ret.en,callZh:'高雄近場，自'+arr2Orig.zh+'起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，'+arr2Id+'。',callEn:'Kaohsiung Approach, '+arr2Id+' from '+arr2Orig.en+' on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.',approachAltitude:5000,variant:arr2Spec.variant}
-   ],
+   version:1,id:'free',freeMode:true,startMinutes:startMin,divertOnGoAround:0,
+   freeConfig:{
+    durationMin,busy:busyLevel,dynamicWeather:dynWx,runwayPrefer:rwyParam,
+    allowClosure,allowMedevac,allowOvernight,fleet:activeFleet
+   },
+   title,
+   description:'本次值班自金門當地時間 '+hh+':'+mm+' 展開（'+durTag+' · '+busyZh+'節奏 · 初始天候：'+wxZh+rainTag+'，風向 '+String(dir).padStart(3,'0')+'° '+spd+' 浬）。航班將依塔台作業規則持續隨機進離場。',
+   weather:{preset,dir,spd,gust,rain},
+   flights,
    events:[],
-   briefing:{objective:'無盡值班模式：安全維持單跑道起降秩序、6 個停機位週轉與進離場交接。',focus:'留意天候與風向變化（強側風可能導致進場重飛），並隨時保留至少 1 個空機位避免死鎖。'}
+   briefing:{objective:durationMin>0?'限時自由值班：在設定時段內安全維持單跑道起降秩序、停機位週轉與進離場交接。':'無盡值班模式：安全維持單跑道起降秩序、6 個停機位週轉與進離場交接。',focus:'留意天候與風向變化（強側風可能導致進場重飛），並隨時保留至少 1 個空機位避免死鎖。'}
   };
   return;
  }

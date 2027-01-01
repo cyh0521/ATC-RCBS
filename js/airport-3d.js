@@ -2,7 +2,7 @@
 const canvas = document.querySelector('#view');
 const ctx = canvas.getContext('2d');
 const get = id => document.getElementById(id);
-const litCanvas = get('lit-scene');
+let litCanvas = get('lit-scene');
 let airportRenderer;
 let drawLitScene,initializing=true,preparingScene=false,preparedItems=null,firstFrameSubmitted=false;
 const startupDiagnostics=globalThis.ATCDiagnostics;
@@ -14,11 +14,11 @@ let contextLost=false, renderRetryTimer=0, renderRetryCount=0;
 let renderRecoveryPaused=false;
 const renderStatus=document.createElement('div');
 renderStatus.setAttribute('role','status');
-renderStatus.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:12;padding:8px 12px;border-radius:6px;background:#142d35;color:white;font:14px system-ui;pointer-events:none';
+const renderStatusText=document.createElement('span');const renderRetryBtn=document.createElement('button');renderRetryBtn.type='button';renderRetryBtn.textContent='嘗試恢復 3D';renderRetryBtn.style.cssText='margin-left:10px;padding:3px 9px;border-radius:4px;border:1px solid #81c9b4;background:#25544d;color:#eefbf6;font:600 12px system-ui;cursor:pointer';renderRetryBtn.hidden=true;renderStatus.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:12;padding:8px 12px;border-radius:6px;background:#142d35;color:white;font:14px system-ui;display:flex;align-items:center;pointer-events:auto';renderStatus.append(renderStatusText,renderRetryBtn);
 renderStatus.hidden=true;
 document.body.append(renderStatus);
-function showRenderStatus(message){
- renderStatus.textContent=message;
+function showRenderStatus(message,allowRetry=false){
+ renderStatusText.textContent=message;renderRetryBtn.hidden=!allowRetry;
  renderStatus.hidden=!message;
 }
 litCanvas.addEventListener('webglcontextlost',event=>{
@@ -31,19 +31,19 @@ litCanvas.addEventListener('webglcontextlost',event=>{
  globalThis.RCBSQuality?.recover?.();
  clearTimeout(renderRetryTimer);
  drawLitScene=null;
- showRenderStatus('繪圖中斷，模擬已暫停，等待恢復');
- console.warn('Airport WebGL context lost',event.statusMessage);
+  showRenderStatus('繪圖中斷，模擬已暫停，等待恢復');if(litCanvas.style)litCanvas.style.visibility='hidden';
+ console.warn('Airport WebGL context lost',event.statusMessage);if(typeof setTimeout==='function'){renderRetryTimer=setTimeout(()=>{if(!contextLost)return;contextLost=false;renderRecoveryPaused=false;cameraDirty=true;showRenderStatus('3D 繪圖中斷，已切換至 2D 備援畫面（可按繼續）',true);},2500);}
  cameraDirty=true;
 });
 litCanvas.addEventListener('webglcontextrestored',async()=>{
  // Run after Three.js has processed the same restoration event.
  await Promise.resolve();
- startupDiagnostics?.record('webgl-context','restored');
- if(!contextLost)return;
+ startupDiagnostics?.record('webgl-context','restored');clearTimeout(renderRetryTimer);
+ if(!contextLost&&drawLitScene)return;
  try{airportRenderer?.restore?.();}catch(error){contextLost=false;recoverRenderError(error);return;}
  contextLost=false;
  renderRetryCount=0;
- drawLitScene=airportRenderer;
+ if(litCanvas.style)litCanvas.style.visibility='';drawLitScene=airportRenderer;
  previous=null;
  showRenderStatus('繪圖已恢復，已降低負載，請按繼續');
  cameraDirty=true;
@@ -63,11 +63,11 @@ function recoverRenderError(error){
  renderRetryCount++;
  renderRetryTimer=setTimeout(()=>{
   if(contextLost)return;
-  drawLitScene=airportRenderer;
+  if(litCanvas.style)litCanvas.style.visibility='';drawLitScene=airportRenderer;
   cameraDirty=true;
  },1000*renderRetryCount);
 }
-function previewTowerEye(){
+function bindLitCanvasEvents(target){target.addEventListener('webglcontextlost',event=>{event.preventDefault();startupDiagnostics?.record('webgl-context','lost',event.statusMessage);contextLost=true;game.paused=true;renderRecoveryPaused=true;previous=null;globalThis.RCBSQuality?.recover?.();clearTimeout(renderRetryTimer);drawLitScene=null;if(target.style)target.style.visibility='hidden';showRenderStatus('繪圖中斷，模擬已暫停，等待恢復');console.warn('Airport WebGL context lost',event.statusMessage);if(typeof setTimeout==='function'){renderRetryTimer=setTimeout(()=>{if(!contextLost)return;contextLost=false;renderRecoveryPaused=false;cameraDirty=true;showRenderStatus('3D 繪圖中斷，已切換至 2D 備援畫面（可按繼續）',true);},2500);}cameraDirty=true;});target.addEventListener('webglcontextrestored',async()=>{await Promise.resolve();startupDiagnostics?.record('webgl-context','restored');clearTimeout(renderRetryTimer);if(!contextLost&&drawLitScene)return;try{airportRenderer?.restore?.();}catch(error){contextLost=false;recoverRenderError(error);return;}contextLost=false;renderRetryCount=0;if(target.style)target.style.visibility='';drawLitScene=airportRenderer;previous=null;showRenderStatus('繪圖已恢復，已降低負載，請按繼續');cameraDirty=true;});}renderRetryBtn.onclick=()=>{if(drawLitScene)return;try{const nextCanvas=document.createElement('canvas');nextCanvas.id='lit-scene';nextCanvas.setAttribute('aria-hidden','true');litCanvas.replaceWith(nextCanvas);litCanvas=nextCanvas;bindLitCanvasEvents(litCanvas);const nextRenderer=createAirportRenderer(litCanvas);if(!nextRenderer)throw new Error('WebGL context unavailable');airportRenderer=nextRenderer;drawLitScene=nextRenderer;contextLost=false;renderRetryCount=0;renderRecoveryPaused=false;previous=null;cameraDirty=true;showRenderStatus('3D 繪圖已恢復（已降載）');render();}catch(err){console.warn('Manual 3D recovery failed',err);showRenderStatus('暫時無法重建 3D，可繼續以 2D 遊玩或稍後再試',true);}};function previewTowerEye(){
  const {x,z,h}=KINMEN_MAIN_TOWER,{metresToMap:k,facade}=KINMEN_TERMINAL_LAYOUT;
  return {x:siteX(RCBS_LAYOUT.terminalX+(x+5.5)*k),y:.055+(h+1)*k*siteScale,z:siteZ(facade+(z+5.5)*k)};
 }
@@ -495,7 +495,14 @@ function render(){
   }
   const gear=f.gear??(f.position[2]>4?0:1);
   const groundContact=f.position[2]<.3&&gear>.98;
-  audioSources.push({id:f.id,model:f.model,x,y,z,rpm:engineRpm,rpms:engineRpms,phase:f.phase,legT,groundContact,gear});
+  // Use rollout time so pause, replay speed and camera switches keep the same pose.
+  let reverse=0;
+  if(f.model==='MD-82'&&groundContact&&f.phase==='roll'&&leg?.duration){
+   // Seconds since main gear touchdown. Leave time for taxi on short rollouts.
+   const stowAt=Math.min(15,leg.duration-5);
+   reverse=clamp((leg.elapsed-2.4)/1.55,0,1)*clamp((stowAt+3-leg.elapsed)/3,0,1);
+  }
+  audioSources.push({reverse,id:f.id,model:f.model,x,y,z,rpm:engineRpm,rpms:engineRpms,phase:f.phase,legT,groundContact,gear});
   // Compute physically accurate control surface deflections (flaps, elevators, rudder, ailerons).
   let flap=0;
   if(['taxi','hold','backtrack','turn','lined','takeoff'].includes(f.phase))flap=.42;
@@ -503,6 +510,12 @@ function render(){
   else if(f.phase==='approach')flap=altFt<2200?.30+.32*clamp(1-altFt/1800,0,1):.18;
   else if(f.phase==='roll')flap=.62;
   else if(['exit','vacated','parking'].includes(f.phase))flap=.22*(1-legT);
+  // MD-82 takeoff schedule keeps the slats at MID until landing flap selection.
+  if(flights[i].model==='MD-82'&&['taxi','hold','backtrack','turn','lined','takeoff','air','missed','departed'].includes(f.phase))flap*=11*Math.PI/180/.42;
+  if(flights[i].model==='A321-200'){
+   const takeoff=['taxi','hold','backtrack','turn','lined','takeoff','air','missed','departed'].includes(f.phase);
+   flap*=Math.PI/180*(takeoff?14/.42:25/.62);
+  }
   if(flights[i].maxFlapAngle)flap=Math.min(flap,flights[i].maxFlapAngle);
   const prevH=f._prevH??f.heading;
   let dh=f.heading-prevH;
@@ -512,7 +525,7 @@ function render(){
   const elevator=clamp(-(f.pitch||0)*1.6-(f.phase==='takeoff'&&legT>.45?.18:0)-(f.phase==='approach'&&altFt<120?.22:0),-.38,.38);
   const rudder=clamp(yawRate*.42+(f.bank||0)*.55,-.42,.42);
   const aileron=clamp((f.bank||0)*1.35,-.38,.38);
-  items.push({flight:f,airframe:flights[i],mesh:drawLitScene?flights[i].cleanMesh:[...flights[i].cleanMesh,...flights[i].rotors.flatMap(r=>r.mesh),...flights[i].surfaces.flatMap(s=>s.mesh),...landingGearMesh(flights[i],f.gear??1)],gears:flights[i].gears,rotors:flights[i].rotors,surfaces:flights[i].surfaces,surfaceAngles:{flap,elevator,rudder,aileron},engineRpm,engineRpms,groundContact,motionTime:game.time,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
+  items.push({flight:f,altFt,airframe:flights[i],mesh:drawLitScene?flights[i].cleanMesh:[...flights[i].cleanMesh,...flights[i].rotors.flatMap(r=>r.mesh),...flights[i].surfaces.flatMap(s=>s.mesh),...landingGearMesh(flights[i],f.gear??1)],gears:flights[i].gears,rotors:flights[i].rotors,surfaces:flights[i].surfaces,surfaceAngles:{flap,elevator,rudder,aileron},engineRpm,engineRpms,reverse,groundContact,motionTime:game.time,gear:f.gear??(f.position[2]>4?0:1),x,y,z,angle:f.heading,pitch:f.pitch||0,bank:f.bank||0});
   const [sx,sy,,lens]=project([x,y+1,z]);
   if(lens>.03&&sx>0&&sx<w&&sy>0&&sy<h)hits.push({x:sx,y:sy,i});
  });
@@ -958,7 +971,7 @@ async function startAirportScene(){
  startupDiagnostics?.record('renderer');
  airportRenderer=createAirportRenderer(litCanvas);
  if(!airportRenderer)throw new Error('WebGL renderer 無法建立');
- drawLitScene=airportRenderer;
+ if(litCanvas.style)litCanvas.style.visibility='';drawLitScene=airportRenderer;
  startupDiagnostics?.record('renderer','end');
  await startupPause();
  if(startupDiagnostics?.stop('renderer')){startupDiagnostics.stopped('renderer');return;}

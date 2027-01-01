@@ -3,9 +3,7 @@ const FleetModelData={};
 
 // B737 nose assembly extracted offline from the reference; excludes the aft door.
 
-// BEGIN MD82 ACTUAL MAIN DOOR
 
-// END MD82 ACTUAL MAIN DOOR
 // BEGIN EXACT ATR LANDING GEAR DATA
 // Source SHA256: bce9e0e8cd14a9db3d9b32b6563c13b7bbc1587e0c67f545d8fe6e90670a53a8
 
@@ -369,19 +367,27 @@ function landingGearSkinPatch(polys,bay){
  for(const p of polys){let pts=p.vertices.map((v,i)=>({v,uv:p.uvs?.[i],n:p.normalHints?.[i]}));for(const plane of planes){const next=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],da=plane(a.v),db=plane(b.v);if(da>=0)next.push(a);if((da>=0)!==(db>=0)){const t=da/(da-db);next.push({v:a.v.map((v,k)=>v+(b.v[k]-v)*t),uv:a.uv?a.uv.map((v,k)=>v+(b.uv[k]-v)*t):null,n:a.n?a.n.map((v,k)=>v+(b.n[k]-v)*t):null});}}pts=next;if(pts.length<3)break;}if(pts.length>=3)out.push({...p,vertices:pts.map(p=>p.v),...(p.uvs?{uvs:pts.map(p=>p.uv)}:{}),...(p.normalHints?{normalHints:pts.map(p=>p.n)}:{})});}
  return out;
 }
-function applyReferenceMd82Gear(f,originalSkin){
+function applyReferenceMd82Gear(f,originalSkin,gearData){
  f.gearSkinReference=originalSkin;
  for(const g of f.gears){
   const key=g.kind==='nose'?'nose':g.side<0?'left':'right';
   // Inboard GLB faces belong to the stationary well, although they share
   // the wheel material. Rotating them with the leg sends them through the skin.
-  const isWellFace=p=>g.side&&p.vertices.some(v=>Math.abs(v[2])<.275&&v[1]>.22);
-  g.mesh=FleetModelData.md82ReferenceGear[key].filter(p=>!isWellFace(p));g.fixedMesh=[];g.braces=[];g.exactReference=true;
+  const parts=gearData.md82ReferenceGear[key];
+  g.mesh=g.side?parts.flatMap(p=>{
+   // Match the complete triangle to one wheel, excluding the central axle.
+   const onWheel=g.wheels.some(({centre:[x,y,z],radius,halfWidth})=>
+    p.vertices.every(([vx,vy,vz])=>Math.abs(vz-z)<=halfWidth+.0001&&Math.hypot(vx-x,vy-y)<=radius+.0005));
+   if(p.gearPart==='tire')return onWheel?[p]:[];
+   if(p.vertices.some(v=>Math.abs(v[2])<.275&&v[1]>.22))return [];
+   return [onWheel?{...p,gearPart:'hub'}:p];
+  }):parts.slice();
+  g.fixedMesh=[];g.braces=[];g.exactReference=true;
   // The stowed wheel envelope extends above the wing root. Only the mouth
   // below the wing-root fairing is an opening in the exterior skin.
   g.skinOpening=g.side?{...g.bay,top:Math.min(g.bay.top,.28)}:g.bay;
   g.closedSkin=landingGearSkinPatch(originalSkin,g.skinOpening);
-  const source=g.kind==='nose'?FleetModelData.md82ReferenceGear.noseDoors:FleetModelData.md82ReferenceGear.mainDoors;
+  const source=g.kind==='nose'?gearData.md82ReferenceGear.noseDoors:gearData.md82ReferenceGear.mainDoors;
   g.travelStart=g.side?.18:.12;
   g.travelEnd=g.side?.82:.74;
   g.doors=[];
@@ -404,7 +410,7 @@ function applyReferenceMd82Gear(f,originalSkin){
   }
  }
 }
-function installLandingGear(f,shell){
+function installLandingGear(f,shell,gearData){
  const spec=landingGearSpecs[f.model];f.gears=[];
  let clean=target.slice();const originalSkin=clean.slice(),skinRay=landingGearVerticalRay(clean);
  // With all A321 doors flush, use the continuous exterior, including its
@@ -499,7 +505,7 @@ function installLandingGear(f,shell){
   g.braces.push({fixed:anchor,moving,fold:side?[.05,0,-side*.025]:[-.035,0,0],radius:r*.055});
   if(f.model==='MD-82'){
    g.stowShiftZ=side?-side*.045:0;
-   g.mesh=FleetModelData.md82ReferenceGear[kind==='nose'?'nose':side<0?'left':'right'].filter(p=>!side||!p.vertices.some(v=>Math.abs(v[2])<.275&&v[1]>.22)).concat((kind==='nose'?FleetModelData.md82ReferenceGear.noseDoors:FleetModelData.md82ReferenceGear.mainDoors.filter(p=>p.vertices.every(v=>v[2]*side>0))));g.braces=[];
+   g.mesh=gearData.md82ReferenceGear[kind==='nose'?'nose':side<0?'left':'right'].filter(p=>!side||!p.vertices.some(v=>Math.abs(v[2])<.275&&v[1]>.22)).concat((kind==='nose'?gearData.md82ReferenceGear.noseDoors:gearData.md82ReferenceGear.mainDoors.filter(p=>p.vertices.every(v=>v[2]*side>0))));g.braces=[];
    // Fit the folded SOURCE assembly inside the actual skin before sizing the bay.
    let clearance=0;
    for(const p of g.mesh)for(const v of p.vertices){const up=gearTransformPoint(g,v,0),hit=skinRay(up[0],up[2]);if(hit)clearance=Math.max(clearance,hit[0]+.004-up[1]);}
@@ -603,7 +609,7 @@ function installLandingGear(f,shell){
     door.hingeEnds=[[-.2138,.2585,g.side*.3566],[-.1312,.2585,g.side*.3566]];
     door.referencePart='MD82-actual-wheel-side-door';
     const inverse={...door,angle:-door.angle};
-    door.mesh=FleetModelData.md82ActualMainDoors.filter(v=>v[0][2]*g.side>0).map(v=>({vertices:v.map(p=>gearDoorPoint(inverse,p,1)),color:g.side<0?'#d91e26':'#aebbc0',layer:3,material:3,smooth:false,gearPart:'door',sourcePart:'md82ActualMainDoor'}));
+    door.mesh=gearData.md82ActualMainDoors.filter(v=>v[0][2]*g.side>0).map(v=>({vertices:v.map(p=>gearDoorPoint(inverse,p,1)),color:g.side<0?'#d91e26':'#aebbc0',layer:3,material:3,smooth:false,gearPart:'door',sourcePart:'md82ActualMainDoor'}));
    }
    if(singleMainDoor&&f.model==='ATR 72-600'){
     const y=base-.002,opposite=cz-side*hz;
@@ -616,7 +622,7 @@ function installLandingGear(f,shell){
  }
  if(f.model==='B737-800'){f.gears[0].mesh=FleetModelData.b738ExactNosePolygons;f.gears[0].braces=[];f.gears[0].exactNose=true;}
  if(f.model==='MD-82'){
-  applyReferenceMd82Gear(f,originalSkin);clean=originalSkin.slice();
+  applyReferenceMd82Gear(f,originalSkin,gearData);clean=originalSkin.slice();
   // Cut just the wells in the painted shell. The reference surround spans the
   // fuselage stripe and fixed wing skin, which must retain their original UVs.
   for(const g of f.gears){
@@ -1373,255 +1379,12 @@ function buildA321Airframe(f, refinement){
  installLandingGear(f,shell);
  const result=target;target=saved;return result;
 }
-function md82(f){
- const saved=target;target=[];f.rotors=[];f.gears=[];f.surfaces=[];
- const L=f.length,S=f.span,W=.232107;
- // MD-82 GLB fitted extrema, world transforms and axes in measure-md82.cjs.
- // Overall length includes the swept T-tail; the fuselage ends before it.
- const stations=refineStations([
-  [-0.4032000,0.0043084,0.0040000,0.5370000],
-  [-0.3920000,0.0861672,0.0900000,0.5325000],
-  [-0.3840000,0.1667765,0.1673000,0.5331750],
-  [-0.3680000,0.3373875,0.3340000,0.5358200],
-  [-0.3520000,0.5184118,0.5169620,0.5490045],
-  [-0.3200000,0.7244245,0.6827340,0.5299665],
-  [-0.2880000,0.8447354,0.8073780,0.5106175],
-  [-0.2400000,0.9473174,0.9365020,0.4820885],
-  [-0.1760000,1.0000000,0.9979320,0.4611460],
-  [-0.0960000,1.0000000,1.0005140,0.4535185],
-  [0.0000000,1.0000000,1.0407440,0.4350830],
-  [0.0960000,1.0000000,0.9979320,0.4374080],
-  [0.1920000,1.0000000,0.9979320,0.4290300],
-  [0.2880000,1.0000000,0.9979320,0.4206520],
-  [0.3520000,1.0000000,0.9979300,0.4150665],
-  [0.3840000,1.0000000,0.9979320,0.4122740],
-  [0.4080000,0.9710694,0.9652860,0.4024355],
-  [0.4240000,0.9338452,0.9121560,0.3889770],
-  [0.4400000,0.8633949,0.8278860,0.3696465],
-  [0.4480000,0.8172739,0.7470240,0.3547560],
-  [0.4560000,0.7612567,0.6362440,0.3300610],
-  [0.4720000,0.6114508,0.5115160,0.3152790],
-  [0.4880000,0.4172171,0.3461140,0.3044215],
-  [0.4960000,0.2621420,0.2178600,0.2995890],
-  [0.4998400,0.0249540,0.0207700,0.2937535],
-  [0.5000000,0.0008617,0.0020000,0.2935000]
- ]);
- function section(u){let i=stations.findIndex(r=>r[0]>=u);if(i<0)i=stations.length-1;const a=stations[Math.max(0,i-1)],b=stations[i],q=clamp((u-a[0])/(b[0]-a[0]||1),0,1);return a.map((v,k)=>v+(b[k]-v)*q);}
- function shell(u,a,offset=0){const [,sw,sh,cy]=section(u);return [u*L,cy+(.25*sh+offset)*Math.cos(a),(W*sw+offset)*Math.sin(a)];}
- function md82UV(u,a,isPort){
-  const y=shell(u,a)[1];
-  const uv=fuselageUV(u,Math.acos(clamp((y-.435)/.25,-1,1)),isPort),bottom=isPort?.75:.5;
-  // Keep bilinear filtering inside the fuselage strip, away from fin artwork.
-  uv[1]=clamp(uv[1],bottom+2/1024,bottom+.25-2/1024);
-  return uv;
- }
- for(let i=1;i<stations.length;i++)for(let j=0;j<64;j++){
-  const a=j*Math.PI/32,b=(j+1)*Math.PI/32,u=stations[i-1][0],v=stations[i][0],ca=Math.cos((a+b)/2),isPort=Math.sin((a+b)/2)<0;
-  const noseDisc=f.livery==='fat'&&u>=.488;
-  face([shell(u,a),shell(v,a),shell(v,b),shell(u,b)],noseDisc?'#17191c':liveryBand(f,(u+v)/2,ca),3,3,{
-   ...(noseDisc?{}:{texKey:f.livery+'|md82',uvs:[md82UV(u,a,isPort),md82UV(v,a,isPort),md82UV(v,b,isPort),md82UV(u,b,isPort)]}),
-   smooth:true,airframePart:'fuselage'
-  });
- }
- closeTailCap(shell,-2.52/L,'#4a5556',.537,-2.525);
- closeNoseCap(shell,.5,f.livery==='fat'?'#17191c':'#f5f6f3');
- // Wing/body fairing, merging into the elliptical belly rather than a box.
- const belly=refineFairingStations([[.62,.04,.24],[.35,.235,.19],[0,.265,.16],[-.4,.26,.17],[-.8,.22,.205],[-1.0,.05,.25]]).map(([x,z,y])=>({x,z,y}));
- for(let i=1;i<belly.length;i++)for(let j=0;j<48;j++){
-  const a=-Math.PI/2+j*Math.PI/48,b=a+Math.PI/48;
-  const pt=(r,t)=>[r.x,.30-(.30-r.y)*Math.cos(t),r.z*Math.sin(t)];
-  face([pt(belly[i-1],a),pt(belly[i],a),pt(belly[i],b),pt(belly[i-1],b)],f.livery==='uland'?'#d7dde0':'#78162a',3,3,{smooth:true,airframePart:'fairing'});
- }
- // Intersect glazing against the actual triangulated nose skin, not just
- // its ideal ellipse, so the roof corners cannot disappear below a facet.
- const noseTriangles=[];
- for(const p of target.filter(p=>p.airframePart==='fuselage'&&p.vertices.some(v=>v[0]>.35*L)))for(let i=1;i<p.vertices.length-1;i++){
-  const v=[p.vertices[0],p.vertices[i],p.vertices[i+1]],ys=v.map(p=>p[1]),zs=v.map(p=>p[2]);
-  noseTriangles.push({v,minY:Math.min(...ys),maxY:Math.max(...ys),minZ:Math.min(...zs),maxZ:Math.max(...zs)});
- }
- const noseIntersections=new Map();
- function cockpitPane(pts,side,color){
-  function onNose(y,z,lift){
-   const zz=side*z,key=y+'|'+zz;
-   let x=noseIntersections.get(key);
-   if(x===undefined){
-    x=-Infinity;
-    for(const {v:[a,b,c],minY,maxY,minZ,maxZ} of noseTriangles){
-     if(y<minY-1e-9||y>maxY+1e-9||zz<minZ-1e-9||zz>maxZ+1e-9)continue;
-     const d=(b[1]-c[1])*(a[2]-c[2])+(c[2]-b[2])*(a[1]-c[1]);
-     if(Math.abs(d)<1e-14)continue;
-     const u=((b[1]-c[1])*(zz-c[2])+(c[2]-b[2])*(y-c[1]))/d;
-     const v=((c[1]-a[1])*(zz-c[2])+(a[2]-c[2])*(y-c[1]))/d,w=1-u-v;
-     if(u>=-1e-9&&v>=-1e-9&&w>=-1e-9)x=Math.max(x,u*a[0]+v*b[0]+w*c[0]);
-    }
-    if(!Number.isFinite(x))throw new Error('MD-82 cockpit point lies outside nose silhouette');
-    noseIntersections.set(key,x);
-   }
-   return [x+lift,y,side*z];
-  }
-  const sample=(u,v)=>{
-   const a=pts[0].map((x,k)=>x+(pts[1][k]-x)*u);
-   const b=pts[3].map((x,k)=>x+(pts[2][k]-x)*u);
-   return a.map((x,k)=>x+(b[k]-x)*v);
-  };
-  for(const [inset,col,lift] of [[0,'#aab3b4',.0015],[.045,color,.0025]]){
-   const n=6;
-   for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-    const vertex=(u,v)=>{
-     const [z,y]=sample(inset+u*(1-2*inset),inset+v*(1-2*inset));
-     return onNose(y,z,lift);
-    };
-    face([vertex(i/n,j/n),vertex((i+1)/n,j/n),vertex((i+1)/n,(j+1)/n),vertex(i/n,(j+1)/n)],col,3,3,{smooth:true,airframePart:'cockpit'});
-   }
-  }
- }
-
- // Three forward panes including a single centre pane, paired side panes,
- // and paired roof/eyebrow panes; dimensions constrained by the front photo.
- cockpitPane([[-.028,.520],[.028,.520],[.028,.475],[-.028,.475]],1,'#101a23');
- for(const side of [-1,1]){
-  cockpitPane([[.042,.520],[.097,.520],[.112,.475],[.042,.475]],side,'#111c25');
-  cockpitPane([[.116,.519],[.139,.515],[.169,.452],[.126,.475]],side,'#16232d');
-  cockpitPane([[.149,.513],[.169,.506],[.194,.450],[.181,.460]],side,'#1c2b35');
-  cockpitPane([[.072,.570],[.100,.568],[.129,.535],[.091,.535]],side,'#17232d');
-  cockpitPane([[.128,.585],[.141,.583],[.160,.567],[.146,.571]],side,'#1c2b35');
- }
- // Upper/lower ordinates fitted to a complete wing section at z=1.
- const profile=[[0,.095,.095],[.02,.2222,-.0320],[.05,.3129,-.1348],
-  [.1,.3653,-.2441],[.2,.4411,-.3758],[.3,.4913,-.4637],
-  [.4,.4885,-.49994],[.5,.4589,-.4894],[.6,.4002,-.4551],
-  [.7,.3197,-.3824],[.8,.2180,-.3020],[.9,.0901,-.1825],[1,-.075,-.075]];
- const airfoil=profile.map(p=>[p[0],p[1]]).concat(profile.slice(1,-1).reverse().map(p=>[p[0],p[2]]));
- const wingStations=[
-  {z:.16,le:.4438,te:-.46087,y:.2898,th:.12},
-  {z:.24,le:.401651,te:-.460823,y:.292506,th:.113187},
-  {z:.4,le:.317302,te:-.460736,y:.298032,th:.102107},
-  {z:.6,le:.211864,te:-.460627,y:.304940,th:.088256},
-  {z:.8,le:.105741,te:-.485449,y:.312523,th:.077566},
-  {z:1,le:-.000954,te:-.530708,y:.320668,th:.069504},
-  {z:1.3,le:-.160995,te:-.598597,y:.332885,th:.057411},
-  {z:1.6,le:-.321037,te:-.666368,y:.345101,th:.045318},
-  {z:1.9,le:-.481080,te:-.734256,y:.357318,th:.033224},
-  {z:2.1,le:-.587775,te:-.779515,y:.365462,th:.025162},
-  {z:2.2,le:-.644940,te:-.824811,y:.369253,th:.020995},
-  {z:2.25,le:-.704978,te:-.830468,y:.370007,th:.014647},
-  {z:2.274307,le:-.755,te:-.830466,y:.3699,th:.008}
- ];
- const wingAt=(z,key)=>{let i=wingStations.findIndex(w=>w.z>=z);if(i<0)i=wingStations.length-1;const a=wingStations[Math.max(0,i-1)],b=wingStations[i],q=clamp((z-a.z)/(b.z-a.z||1),0,1);return a[key]+(b[key]-a[key])*q;};
- const tailStations=[
-  {z:.025,le:-2.48,te:-2.8674,y:1.1832,th:.045},
-  {z:.15,le:-2.516032,te:-2.907166,y:1.176794,th:.041988},
-  {z:.3,le:-2.580498,te:-2.954902,y:1.171336,th:.036545},
-  {z:.45,le:-2.683998,te:-3.002639,y:1.165878,th:.031102},
-  {z:.6,le:-2.787498,te:-3.050376,y:1.160420,th:.025659},
-  {z:.75,le:-2.890998,te:-3.098112,y:1.154963,th:.020216},
-  {z:.834,le:-2.94896,te:-3.125,y:1.1519,th:.0171}
- ];
- const foilPoint=(r,c,h,side)=>[r.le+(r.te-r.le)*c,r.y+r.th*h,side*r.z];
- for(const side of [-1,1]){
-  articulatedLoft(f,wingStations.map(r=>({...r,t:r.z})),airfoil,(r,c,h)=>foilPoint(r,c,h,side),[
-   {a:.28,b:.82,cut:.73,type:'flap'},{a:.84,b:1.5,cut:.73,type:'flap'},
-   {a:1.53,b:2.20,cut:.73,type:'aileron'}
-  ],side);
-  // Fixed underwing FleetModelData.fittings, sampled from the starboard GLB mesh.
-  
-  for(let i=0;i<FleetModelData.fittings.indices.length;i+=3){
-   const vertices=FleetModelData.fittings.indices.slice(i,i+3).map(j=>{const [x,y,z]=FleetModelData.fittings.points[j];return [x,y,side*z];});
-   face(side<0?vertices.reverse():vertices,'#b8c4c5',3,3,{smooth:true,airframePart:'underwing'});
-  }
-  const tip=wingStations[wingStations.length-1],x=tip.le-.02;
-  face([[x,.377,side*tip.z],[x-.02,.377,side*tip.z],[x-.02,.389,side*(tip.z+.008)],[x,.389,side*(tip.z+.008)]],side<0?'#ef5350':'#4ce08a',3,6);
-  // Rear JT8D: measured radius, centreline slope and exhaust taper.
-  const nz=side>0?.41136175:-.4163628;
-  const engineRows=[[-1.16233,.084,.410,.582],[-1.18,.099282,.396096,.596614],
-   [-1.23,.106790,.381638,.599248],[-1.3,.109011,.383170,.599095],
-   [-1.45,.109644,.383311,.595090],[-1.6,.109644,.385488,.590376],
-   [-1.75,.107406,.380798,.583471],[-1.86,.100,.385322,.570845]];
-  const ep=(r,a)=>[r[0],(r[2]+r[3])/2+(r[3]-r[2])/2*Math.cos(a),nz+r[1]*Math.sin(a)];
-  for(let i=1;i<engineRows.length;i++)for(let j=0;j<64;j++){
-   const a=j*Math.PI/32,b=(j+1)*Math.PI/32,ca=Math.cos((a+b)/2);
-   const col=i===1?'#d4dddf':f.livery==='uland'?'#f5f6f3':ca<-.47?'#78162a':ca<-.28?'#f3edeb':ca<-.09?'#861c30':'#f5f6f3';
-   face([ep(engineRows[i-1],a),ep(engineRows[i],a),ep(engineRows[i],b),ep(engineRows[i-1],b)],col,3,i===1?2:3,{smooth:true,airframePart:'engine'});
-  }
-  const ny=.49635,front=-1.16233,fanX=-1.222;
-  const ring=(x,r,a)=>[x,ny+r*Math.cos(a),nz+r*Math.sin(a)];
-  for(let j=0;j<64;j++){
-   const a=j*Math.PI/32,b=(j+1)*Math.PI/32;
-   face([ring(front,.084,a),ring(front,.084,b),ring(front-.005,.077,b),ring(front-.005,.077,a)],'#d8e1e3',3,2,{smooth:true});
-   face([ring(front-.005,.077,a),ring(front-.005,.077,b),ring(fanX-.01,.074,b),ring(fanX-.01,.074,a)],'#29363b',3,3,{smooth:true});
-  }
-  face(Array.from({length:64},(_,j)=>ring(fanX-.008,.074,j*Math.PI/32)),'#121d23',3,3);
-  const rotor=[];
-  for(let j=0;j<32;j++){
-   const a=j*Math.PI/16;
-   rotor.push({vertices:[ring(fanX,.014,a),ring(fanX,.071,a+.09),ring(fanX,.071,a+.14),ring(fanX,.023,a+.12)],color:'#65767c',layer:3,material:2});
-  }
-  for(let j=0;j<24;j++)rotor.push({vertices:[ring(fanX,.018,j*Math.PI/12),ring(fanX,.018,(j+1)*Math.PI/12),[fanX+.027,ny,nz]],color:'#b5c3c8',layer:3,material:2});
-  f.rotors.push({mesh:rotor,pivot:[fanX,ny,nz],dir:1});
-  const exhaust=[[-1.86,.100,.478],[-1.885,.080,.471],[-1.95,.070,.470],[-2.036,.065,.468]];
-  const exhaustPoint=(r,a)=>[r[0],r[2]+r[1]*Math.cos(a),nz+r[1]*Math.sin(a)];
-  for(let i=1;i<exhaust.length;i++)for(let j=0;j<48;j++){
-   const a=j*Math.PI/24,b=(j+1)*Math.PI/24;
-   face([exhaustPoint(exhaust[i-1],a),exhaustPoint(exhaust[i],a),exhaustPoint(exhaust[i],b),exhaustPoint(exhaust[i-1],b)],'#758184',3,2,{smooth:true,airframePart:'exhaust'});
-  }
-  face(Array.from({length:48},(_,j)=>[-2.037,.468+.061*Math.cos(j*Math.PI/24),nz+.061*Math.sin(j*Math.PI/24)]),'#172127',3,3);
-  // Swept pylon bridges engine and fuselage at a common centre height.
-  for(const dy of [-.012,.012])face([[-1.35,.49+dy,side*.19],[-1.42,.49+dy,nz],[-1.82,.48+dy,nz],[-1.93,.48+dy,side*.17]],'#c5cfd0',3,3);
-  face([[-1.35,.478,side*.19],[-1.42,.478,nz],[-1.42,.502,nz],[-1.35,.502,side*.19]],'#a4b2b5',3,3);
-  articulatedLoft(f,tailStations.map(r=>({...r,t:r.z})),airfoil,(r,c,h)=>foilPoint(r,c,h,side),[
-   {a:.025,b:.834,cut:.73,type:'elevator'}
-  ],side);
- }
- const vStations=[
-  {y:.62,le:-1.58,te:-2.43,th:.029},
-  {y:.64,le:-1.675303,te:-2.451260,th:.0285},
-  {y:.68,le:-1.613684,te:-2.482627,th:.027132},
-  {y:.70,le:-1.603820,te:-2.498312,th:.027132},
-  {y:.75,le:-1.802755,te:-2.537387,th:.027043},
-  {y:.9,le:-2.051644,te:-2.648420,th:.026131},
-  {y:1.05,le:-2.201457,te:-2.759076,th:.025265},
-  {y:1.15,le:-2.284411,te:-2.937133,th:.024975},
-  {y:1.20,le:-2.315995,te:-2.959546,th:.025024},
-  {y:1.24,le:-2.349077,te:-2.813078,th:.023485},
-  {y:1.249987,le:-2.37,te:-2.81,th:.014}
- ];
- const vProf=[[0,0],[.15,1],[.45,.85],[1,0],[.45,-.85],[.15,-1]];
- const vPt=(r,c,h)=>{
-  const x=r.le+(r.te-r.le)*c,z=r.th*h;let y=r.y;
-  if(r===vStations[0]){
-   // The tapered tailcone falls below the old horizontal fin root aft.
-   // Sink the root ring into the local elliptical skin without moving the fin above it.
-   const [,sw,sh,cy]=section(x/L),rz=W*sw;
-   const roof=cy+.25*sh*Math.sqrt(Math.max(0,1-(z/rz)**2));
-   y=Math.min(y,roof-.004);
-  }
-  return [x,y,z];
- };
- drawLiveryFin(f,vStations,splitFoil(vProf,.77,false),vPt,'md82');
- const h0=vPt(vStations[0],.77,0),h1=vPt(vStations[vStations.length-1],.77,0),d=h1.map((v,k)=>v-h0[k]),len=Math.hypot(...d),pivot=h0.map((v,k)=>(v+h1[k])/2);
- addSurface(f,'rudder',0,pivot,'y',()=>drawLiveryFin(f,vStations,splitFoil(vProf,.77,true),vPt,'md82'));
- Object.assign(f.surfaces[f.surfaces.length-1],{hingeAxis:d.map(v=>v/len),hingeEnds:[h0,h1]});
- // Fin-top fairing; closed rings at either end.
- const bullet=[[-2.36,.004],[-2.43,.022],[-2.60,.024],[-2.80,.016],[-2.9,.001]];
- for(let i=1;i<bullet.length;i++)for(let j=0;j<32;j++){
-  const a=j*Math.PI/16,b=(j+1)*Math.PI/16,pt=(r,a)=>[r[0],1.19+r[1]*Math.cos(a),r[1]*Math.sin(a)];
-  face([pt(bullet[i-1],a),pt(bullet[i],a),pt(bullet[i],b),pt(bullet[i-1],b)],f.livery==='uland'?'#f5f6f3':'#d91e26',3,3,{smooth:true});
- }
- box(1.35,-.004,.035,.008,.026,['#dfe4de','#b8c2c0','#9aa8a8'],shell(1.35/L,0)[1]);
- // Small dark beacon lens, not an emissive stripe across the roof.
- for(const [x,sgn] of [[.1,1],[.25,-1]]){
-  const y=shell(x/L,sgn===1?0:Math.PI)[1];
-  for(let j=0;j<24;j++){const a=j*Math.PI/12,b=(j+1)*Math.PI/12;face([[x+.012*Math.cos(a),y,.008*Math.sin(a)],[x+.012*Math.cos(b),y,.008*Math.sin(b)],[x,y+sgn*.009,0]],'#671d24',3,3,{smooth:true});}
- }
- installLandingGear(f,shell);
- const result=target;target=saved;return result;
-}
 // Local X points through the nose; stations are fractions of fuselage length.
 function aircraft(f){
  const custom=typeof FleetPaints!=='undefined'&&FleetPaints.get(f.model,f.livery);
  if(custom?.baseLivery){const chosen=f.livery;f.livery=custom.baseLivery;try{return aircraft(f);}finally{f.livery=chosen;}}
 
- if(FleetVariants.list(f.model).length)return FleetVariants.build(f,{atr72:f=>buildAtr72V2(f),b738v2:f=>b738v2(f),a321V2:f=>a321V2(f),a321Winglet:f=>a321Winglet(f),md82:f=>md82(f)});
+ if(FleetVariants.list(f.model).length)return FleetVariants.build(f,{atr72:f=>buildAtr72V2(f),b738:f=>b738(f),a321V2:f=>a321V2(f),a321Winglet:f=>a321Winglet(f),md82V2:f=>buildMd82V2(f)});
  const saved=target;target=[];f.rotors=[];
  const L=f.length,S=f.span,atr=f.model.startsWith('ATR 72'),boeing=f.model==='B737-800';
  const radius=atr?.20:boeing?.261:.275, axis=atr?.28:boeing?.50:.52;

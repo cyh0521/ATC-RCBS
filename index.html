@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GO! KINMEN TOWER</title>
-<link rel="stylesheet" href="css/mission-menu.css?v=efsts-dark2"><link rel="stylesheet" href="css/start-screen.css">
-<script defer src="js/fleet-variants.js?v=unified37"></script><script defer src="js/fleet-paints.js?v=ge-atr1"></script><script defer src="js/mission-format.js?v=ge-atr1"></script>
+<link rel="stylesheet" href="css/mission-menu.css?v=efsts-dark2"><link rel="stylesheet" href="css/start-screen.css"><link rel="stylesheet" href="css/free-mode.css?v=1">
+<script defer src="js/fleet-variants.js?v=modelnames1"></script><script defer src="js/fleet-paints.js?v=ge-atr1"></script><script defer src="js/mission-format.js?v=ge-atr1"></script>
 <script defer src="js/mission-catalog.js"></script>
-<script defer src="js/quality.js?v=quality-labels3"></script><script defer src="js/mission-menu.js?v=ultra-entry2"></script><script defer src="js/start-screen.js?v=free-mode2"></script>
+<script defer src="js/quality.js?v=quality-labels3"></script><script defer src="js/mission-menu.js?v=ultra-entry2"></script><script defer src="js/free-mode-menu.js?v=1"></script><script defer src="js/start-screen.js?v=free-mode3"></script>
 </head>
 <body class="mission-menu">
 <main class="start-screen" aria-labelledby="game-title">
@@ -62,6 +62,99 @@
   <div id="detail-bottom" class="card-bottom"></div>
  </div>
 </div>
+</dialog>
+<dialog id="free-mode-dialog" class="mission-dialog free-dialog" aria-labelledby="free-mode-title">
+ <main class="menu-shell free-shell">
+  <header class="menu-header">
+   <div class="menu-heading"><h1 id="free-mode-title" tabindex="-1" autofocus>自由模式<span>FREE MODE</span></h1></div>
+   <div class="free-header-actions">
+    <button id="free-reset" class="free-ghost-btn" type="button">重設</button>
+   </div>
+   <button id="close-free-mode" class="dialog-close" aria-label="返回啟始頁">×</button>
+  </header>
+  <form id="free-mode-form" class="free-grid">
+   <section class="free-card" aria-labelledby="free-time-heading">
+    <div class="free-card-head">
+     <h2 id="free-time-heading">時段與繁忙度</h2>
+    </div>
+    <div class="free-field">
+     <label for="free-period">起始時段</label>
+     <select id="free-period" class="free-select">
+      <option value="random" selected>隨機</option>
+      <option value="day">白天</option>
+      <option value="dusk">黃昏</option>
+      <option value="night">夜晚</option>
+     </select>
+    </div>
+    <div class="free-field">
+     <label for="free-busy">繁忙程度</label>
+     <select id="free-busy" class="free-select">
+      <option value="random">隨機</option>
+      <option value="calm">悠閒</option>
+      <option value="normal" selected>標準</option>
+      <option value="busy">尖峰繁忙</option>
+      <option value="extreme">極限挑戰</option>
+     </select>
+    </div>
+   </section>
+
+   <section class="free-card" aria-labelledby="free-wx-heading">
+    <div class="free-card-head">
+     <h2 id="free-wx-heading">氣候與跑道</h2>
+    </div>
+    <div class="free-field">
+     <label for="free-weather">氣候</label>
+     <select id="free-weather" class="free-select">
+      <option value="random">隨機</option>
+      <option value="clear">晴朗</option>
+      <option value="light-rain">小雨</option>
+      <option value="heavy-rain">大雨</option>
+      <option value="fog">濃霧</option>
+      <option value="crosswind">側風</option>
+     </select>
+    </div>
+    <div class="free-field">
+     <label for="free-runway">跑道</label>
+     <select id="free-runway" class="free-select">
+      <option value="auto">依天候決定</option>
+      <option value="06">06跑道</option>
+      <option value="24">24跑道</option>
+     </select>
+    </div>
+    <div class="free-field">
+     <div class="free-field-head">
+      <label>天候演變</label>
+      <div class="free-seg" role="radiogroup" aria-label="天候演變">
+       <label><input type="radio" name="dynWx" value="1" checked><span>自然演變</span></label>
+       <label><input type="radio" name="dynWx" value="0"><span>鎖定天候</span></label>
+      </div>
+     </div>
+    </div>
+   </section>
+
+   <section class="free-card free-card-wide" aria-labelledby="free-fleet-heading">
+    <div class="free-card-head">
+     <h2 id="free-fleet-heading">指定航空公司與機型</h2>
+    </div>
+    <div class="free-fleet-cols">
+     <div class="free-field">
+      <label>航空公司（未點選則隨機）</label>
+      <div id="free-airlines-box" class="free-chips"></div>
+     </div>
+     <div class="free-field">
+      <label>出現機型（未點選則隨機）</label>
+      <div id="free-models-box" class="free-chips"></div>
+     </div>
+    </div>
+    <p id="free-fleet-warning" class="free-warning" hidden>目前的航空公司與機型組合沒有相符的飛機塗裝，請調整勾選項目。</p>
+   </section>
+  </form>
+  <footer class="free-footer">
+   <div class="free-footer-actions">
+    <button id="free-launch-btn" class="free-launch-btn" type="button">開始值班 ↗</button>
+   </div>
+  </footer>
+ </main>
 </dialog>
 </body></html>
 

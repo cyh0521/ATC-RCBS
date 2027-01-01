@@ -1,0 +1,186 @@
+/* Free Mode Scenario Setup Dialog (Compact Matte Gunmetal Modal) */
+.free-dialog{
+ width:min(760px,calc(100% - 32px));
+ max-height:calc(100dvh - 36px);
+}
+.free-shell{padding:18px 22px}
+.free-dialog .menu-header{padding-right:0;padding-bottom:12px;gap:12px}
+.free-header-actions{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.free-ghost-btn{
+ background:rgba(255,255,255,.06);
+ color:#dbe8f2;
+ border:1px solid #3c4b5b;
+ border-radius:8px;
+ padding:7px 13px;
+ font:600 13px/1.2 "Microsoft JhengHei",system-ui;
+ cursor:pointer;
+ transition:background .15s,border-color .15s,color .15s;
+}
+.free-ghost-btn:hover{background:rgba(255,255,255,.13);border-color:#5a7086;color:#fff}
+
+.free-grid{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:14px;
+ padding:14px 0 8px;
+}
+.free-card{
+ background:linear-gradient(180deg,#27313c 0%,#1d252e 100%);
+ border:1px solid #3b4958;
+ border-radius:12px;
+ padding:14px 16px;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 18px rgba(0,0,0,.28);
+ display:flex;
+ flex-direction:column;
+ gap:12px;
+}
+.free-card-wide{grid-column:1 / -1}
+.free-card-head{
+ display:flex;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:6px 10px;
+ padding-bottom:8px;
+ border-bottom:1px solid rgba(255,255,255,.07);
+}
+.free-card-head h2{margin:0;font-size:16px;line-height:1.3;color:#f3f8fb}
+.free-fleet-badge{
+ margin-left:auto;
+ font:600 12px/1.2 "Microsoft JhengHei",system-ui;
+ color:var(--accent-deep);
+ background:rgba(242,184,75,.12);
+ border:1px solid rgba(242,184,75,.35);
+ border-radius:999px;
+ padding:3px 10px;
+}
+
+.free-field{display:flex;flex-direction:column;gap:6px}
+.free-field>label,.free-field-head>label{
+ font-size:13px;
+ font-weight:700;
+ color:#d7e5ef;
+}
+.free-field-head{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ flex-wrap:wrap;
+}
+
+/* Segmented radio pills */
+.free-seg{
+ display:inline-flex;
+ background:var(--recessed);
+ border:1px solid #354352;
+ border-radius:8px;
+ padding:2px;
+ gap:2px;
+}
+.free-seg label{position:relative;cursor:pointer}
+.free-seg input{position:absolute;opacity:0;pointer-events:none}
+.free-seg span{
+ display:block;
+ padding:4px 10px;
+ border-radius:6px;
+ font:600 12px/1.3 "Microsoft JhengHei",system-ui;
+ color:var(--muted);
+ transition:background .15s,color .15s;
+}
+.free-seg input:checked + span{
+ background:#2e3d4c;
+ color:var(--accent-deep);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+}
+.free-seg input:focus-visible + span{outline:2px solid var(--accent-deep);outline-offset:1px}
+
+/* Selects */
+.free-select{
+ width:100%;
+ background:var(--recessed);
+ color:#edf5fb;
+ border:1px solid #3b4b5c;
+ border-radius:8px;
+ padding:8px 10px;
+ font:600 13px/1.3 "Microsoft JhengHei",system-ui;
+}
+.free-select:focus{
+ outline:none;
+ border-color:var(--accent);
+}
+
+/* Fleet chips */
+.free-fleet-cols{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:14px;
+}
+.free-chips{
+ display:flex;
+ flex-wrap:wrap;
+ gap:7px;
+}
+.free-chip{
+ position:relative;
+ cursor:pointer;
+}
+.free-chip input{position:absolute;opacity:0;pointer-events:none}
+.free-chip span{
+ display:inline-flex;
+ align-items:center;
+ padding:6px 11px;
+ border-radius:8px;
+ background:var(--recessed);
+ border:1px solid #384756;
+ color:#b8cad8;
+ font:600 12.5px/1.3 "Microsoft JhengHei",system-ui;
+ transition:background .15s,border-color .15s,color .15s;
+}
+.free-chip input:checked + span{
+ background:rgba(74,241,198,.11);
+ border-color:rgba(74,241,198,.5);
+ color:#eefbf7;
+}
+.free-chip input:focus-visible + span{outline:2px solid var(--accent-deep);outline-offset:2px}
+.free-warning{
+ margin:0;
+ padding:8px 12px;
+ border-radius:8px;
+ background:rgba(255,107,107,.12);
+ border:1px solid rgba(255,107,107,.45);
+ color:#ffb4b4;
+ font-size:13px;
+ font-weight:600;
+}
+
+/* Footer */
+.free-footer{
+ display:flex;
+ align-items:center;
+ justify-content:flex-end;
+ gap:12px;
+ margin-top:6px;
+ padding-top:12px;
+ border-top:1px solid var(--line);
+}
+.free-footer-actions{display:flex;gap:10px;align-items:center}
+.free-launch-btn{
+ background:var(--accent);
+ color:#132630;
+ border:0;
+ border-radius:8px;
+ padding:10px 22px;
+ font:700 15px/1.2 "Microsoft JhengHei",system-ui;
+ cursor:pointer;
+ box-shadow:0 6px 16px rgba(0,0,0,.32);
+ transition:background .15s,transform .15s;
+}
+.free-launch-btn:hover:not(:disabled){background:#ffd275;transform:translateY(-2px)}
+.free-launch-btn:disabled{opacity:.45;cursor:not-allowed}
+
+@media(max-width:680px){
+ .free-grid{grid-template-columns:1fr}
+ .free-fleet-cols{grid-template-columns:1fr}
+ .free-header-actions{margin-left:0}
+ .free-footer-actions{width:100%;justify-content:flex-end}
+}

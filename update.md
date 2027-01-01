@@ -1,6 +1,51 @@
 # 金門尚義機場 RCBS 塔台管制模擬系統 — 交接文件
 更新於 2026-12-31
 
+## dev 清理補登
+
+已將 111 個檢視圖片、動畫輸出、塗裝舊備份及過時驗收／效能報告移出 dev，約 46.6 MiB。保留建模量測資料、建置來源、檢查工具及歷史場站來源。本次僅清理產物，未重新建置模型。上述截圖與備份的歷史路徑目前不再存在於 dev，可從暫存備份目錄還原。
+
+暫存備份位於 `C:\Users\wei40\AppData\Local\Temp\ATC-RCBS-dev-cleanup-256bd2fa8ea641468d851c50c66372fd`，系統清理暫存目錄後可能移除。
+
+## 2026-12-31 補登機隊外觀、復興 A321 塗裝及燈光修正
+
+本節補登本輪工作，以目前程式為準。下方舊版塗裝機號與燈光描述保留為歷史紀錄。
+
+- **復興 A321-100 塗裝重建**（`dev/a321/transasia.js`、`dev/a321/build-module.cjs`、`js/aircraft/a321-200/a321-200.js`）依使用者提供的實機照片重畫中文、TransAsia Airways、紅色尾翼、金紫龍徽、銀色尾翼前緣、紅色翼尖與機號。目前採 B-22607，照片中 B-22606 僅作字形、比例及位置參考。中文逐字校正傾角與基線，英文使用向量輪廓，前後機號統一大小與粗細。修正機背三色帶接合、下端高度及後段貼圖造成的機號變形。舊繪製程式備份保留於 `dev/a321/transasia.before-B22607.js.bak` 和 `dev/a321/transasia.before-italic.js.bak`。塗裝仍以 viewer 的使用者目視驗收為準。
+- **A321 翼根與機腹**（`dev/a321/devices.js`）修正翼根固定翼面的材質及法線銜接，細分局部面片改善光影過渡。主輪艙門沿用機腹材質與曲面法線，保留開合及內襯。修正機腹貼圖越界形成的三個長方形色塊，保留機腹防撞燈。活動翼面的軸心與收放行程維持既有設計。
+- **A321 夜間客艙窗光**（`dev/a321/cabin/runtime.js`）新增獨立發光遮罩分支，只繪製客艙窗玻璃內部，排除艙門、門把及窗框。已重新產生共用模組，涵蓋 A321-100、A321-200 及兩種翼尖。左右各 47 扇客艙窗的遮罩範圍檢查通過。
+- **後向航行燈與閃光燈**（`js/airport-lighting.js`）A321 系列參考使用者尾部照片加入尾錐面板、APU 出口及上下獨立燈罩，上方白色閃光、下方常亮航行燈。ATR 72-600 保留既有常亮尾燈，補上獨立尾錐白色閃光燈。B737-800 將常亮白燈移至左右翼尖後緣，尾錐設白色閃光燈。MD-82 左右翼尖後向常亮燈補上燈座並調整至貼合翼面，既有翼尖閃光效果繼續保留，尚未另製獨立後向閃光燈罩。
+- **遊戲與 viewer 共用連動**（`js/airport-lighting.js`、`js/ultra-aircraft.js`）以 `grp.userData.strobeOn` 共用白色閃光計時。遊戲依飛行階段控制，viewer 依警示燈預覽開關控制。保留常亮航行燈的獨立控制及後向可見角度。主場景與 viewer 入口的燈光腳本快取版本更新至 `aftnav2`。
+- **驗證範圍**塗裝及翼根修正曾完成機庫側面、俯視與局部實際渲染，成果由 `dev/a321/transasia-render.cjs`、`dev/b738/compare.cjs` 產生。最新尾燈工作依使用者要求僅執行數值檢查，五種機型燈具建立、有限幾何座標、遊戲／viewer 開關、閃光間隔及常亮獨立控制均通過，兩份燈光腳本語法檢查通過。未實際渲染最新尾錐燈組，也未重新驗收完整航管流程，尾錐外型與光效需由 viewer 目視確認。
+
+## 2026-12-31 下午：前三項任務班表重整、場站標線／圍籬／下滑台與手機直向視角微調
+
+本節記錄 `2026-12-30` 下午至 `2026-12-31` 下午於任務班表、場站細節與手機介面所做的更新（不含新風格場景）：
+
+- **前三項任務班表依現有 5 家航空與機隊重整（`missions/introductory.js`、`missions/dusk-rush.js`、`missions/typhoon-eve.js`）**：
+  - **教學任務（`missions/introductory.js`，4 架）**：將 5 號機位離場 `B78806` 調整為 **復興航空 `GE232`**（`ATR 72-600`、`transasia` 塗裝，往台北松山 `RCSS`）並同步更新教學提示 3/4；整合華信 `B737-800`（`AE1262`）、立榮 `A321-200`（`B78911`）、復興 `ATR 72-600`（`GE232`）與遠東 `MD-82`（`FE3081`）。
+  - **黃昏尖峰（`missions/dusk-rush.js`，10 架）**：全數航線改為 4 碼 ICAO 代碼（`RCSS`、`RCKH`、`RCMQ`、`RCKU`、`RCNN`），並移除 0 開頭舊班號（`FE068`、`FE071`）；將 `FE068` 改為 **復興航空 `GE512`**（`A321-100`、`transasia`，往 `RCKH`）、`B78985` 改為 **遠東航空 `FE365`**（`ATR 72-600`、`fat`，`RCNN` 往返）、`FE071` 改為 **瑞聯航空 `UL165`**（`MD-82`、`uland`，自 `RCMQ` 過夜），完整涵蓋目前 5 家航空與所有機型／塗裝。
+  - **颱風前夕（`missions/typhoon-eve.js`，9 架）**：將 `B78971` 改為 **復興航空 `GE237`**（`ATR 72-600`、`transasia`，`RCNN` 往返），並將 `FE075` 改為 **復興航空 `GE517`**（`A321-100`、`transasia`，`RCMQ` 往返），消除 0 開頭舊班號。
+  - **驗證狀態**：已於 Node 透過 `MissionFormat.validate()` 驗證上述三份任務格式、班號、塗裝與事件皆無錯誤（`OK`）。
+- **場站道肩、標線、圍籬與下滑台設施調整（`js/airport-details.js`、`js/airport-lighting.js`、`scene.html`）**：
+  - 滑行道黃線兩側改採風化深灰黑邊框（`#363b38`，`mat 14`、`w*1.95`）並微調跑道道肩與鋪面疊層（移除與 `buildSite` 重複的道肩面，避免遠近視角閃爍差異）。
+  - 機場南側／端頭圍籬改為連續密集的風化紅白垂直木條圍籬；新增紅白條紋下滑台機房（`stripedShelter`）與設施細節調整。
+- **手機版直向視角切換面板（`js/airport-console.js`、`css/scene-mobile.css`、`js/airport-3d.js`、`scene.html`）**：
+  - 於直向模式工具列新增相機按鈕與展開式視角選單（`#portrait-cam-wrap` / `#portrait-view-tray`），提供 6 組視角快速切換，並將重開機坪預設視角索引調整為 `6`。
+
+## 2026-12-31 補登 MD-82 共用獨立模組、機身曲面與尾翼修正
+
+本節記錄本輪 MD-82 模型與塗裝調整，以目前共用模組為準，取代先前原版與 0.8° 版本的描述。
+
+- **獨立模組與版本統一**：採用 `js/aircraft/md-82/md-82.js`，遠東與瑞聯航空共用同一套幾何；舊版、水平校正版及 v2 選項統一至 `standard`。模型以 `dev/md82/geometry.js` 維護，由 `build-module.cjs` 產生模組，容量約 347 KiB。
+- **機身曲面**：以 `_Data/model/MD-82_TWA.glb` 截面重建非對稱機身，採用水平校正版，調整直段、機鼻及後段收束，保留艙門底緣附近上下機身曲率轉折。機背不再沿用先前 0.8° 外觀版本。
+- **共用扁平尾錐**：遠東與瑞聯皆採用扁平尾錐，修正末端長度、上下緣、圓角與尾翼根部過渡；尾部肩側格柵改為兩組斜向密集短孔。
+- **垂直尾翼輪廓**：上一輪依照片調整造成中段翼寬不足、外觀高瘦，已重新從 TWA GLB 水平截面重建前後緣、翼頂圓弧及根部，修正右下角缺口。`dev/md82/fin-overlay.cjs` 將 GLB 輪廓疊在實際瀏覽器渲染圖上，成果為 `fin-overlay.png`。
+- **方向舵接縫與活動結構**：移除只畫在遠航貼圖上的深色線，改用共用網格開口及隨方向舵轉動的內凹圓弧前緣。兩款塗裝均顯示同位置接縫，縫隙會隨偏轉角度改變；接縫不屬於航空公司塗裝。
+- **遠東航空尾翼塗裝**：依提供的 B-28027 尾部照片調整 FAT 字樣、機號、雙白線與方向舵的相對位置，修正雙側字樣傾斜方向。字體細節及照片光影仍有差異。
+- **瑞聯航空尾翼塗裝**：依使用者提供的實機側面照片，將標誌等比例放大約 22%，略向下調整，並同步更新夜間遮罩；確認雙側標誌完整顯示。
+- **驗證與檢視成果**：使用本機 Chrome 實際渲染遠東及瑞聯雙側、斜後方，以及方向舵置中和左右偏轉。`dev/md82/check.cjs` 已通過模型載入、幾何座標、起落架網格及兩款塗裝共用方向舵幾何的一致性檢查；`tail.cjs --rudder` 輸出 `rudder-check.png`，一般模式輸出 `shared-tail.png`；`tail-photo.cjs` 輸出遠東實機照片並排圖 `tail-photo.png`。本節不代表已重新完成整場航管任務、效能基準或完整日夜飛行流程驗收。
+
 ## 2026-12-31 凌晨：新增瑞聯航空 MD-82（UL）與復興航空 A321-100（GE）塗裝
 
 本節記錄 `2026-12-31` 凌晨新增之航空公司機隊塗裝、模型檢視室相容修正與實機照片校對結果（已於本機模型檢視室 `viewer/index.html` 載入 `MD-82` `uland` 與 `A321-100` `transasia`，確認外觀、字樣、尾翼圖案與前輪艙蓋於左右側面、斜前及前起落架近景皆正常渲染且無 JS Console 錯誤；尚未執行完整塔台航管任務流程測試）：
@@ -11,7 +56,7 @@
   - **貼圖與塗裝細節（`js/airport-lighting.js`）**：為 `uland` 貼圖啟用 `THREE.sRGBEncoding`；繪製純白機身、深翠綠（`#006837`）＋白線＋深寶藍（`#0c216e`）腰線（前、後艙門底緣下方延伸並於引擎後方上揚包覆尾錐）、淺灰機腹（`#d7dde0`）、風擋下方深綠防眩光色塊、深藍灰艙門／逃生門框線、楷體／粗斜襯線 `瑞 聯 航 空`、`U-Land Group` 與前後 `B-88898` 編號；垂直尾翼繪製深藍「U」字與白邊綠色四瓣如意結（含夜間背光遮罩）。
 - **新增復興航空 A321-100（代碼 `GE`，機號 `B-22606`，採用 A321-200 鯊鰭小翼版模組）**：
   - **機型與機隊註冊**：於 `js/fleet-variants.js` 新增 `A321-100`（`large`，`standard`：`鯊鰭小翼版`，共用 `a321V2` 建構器）；於 `js/fleet-paints.js` 的 `A321-100` 新增 `transasia`（`復興航空`／`標準塗裝 B-22606`）；同步加入 `js/mission-format.js`、`js/mission-loader.js`、`js/airport-session.js`（含 `bridgeDoors['A321-100']`）與三份幾何檔（`GE226` 及 `landingGearSpecs['A321-100']`）。
-  - **塗裝繪製（`js/aircraft/a321-200/a321-v2.js`）**：於 `a321V2Paints` 新增 `transasia`，包含純白機身、白色發動機與艙門、橘紅色鯊鰭小翼（`a321WingFence`）、向右前彎上揚的紅／金／深藍機頂三色弧線、加粗楷書 `復興航空`、粗斜體 `TransAsia Airways`、前後 `B-22606` 機號、`SIGMU` 與 `AIRBUS A321` 字樣；垂直尾翼以實機照片擷取之正圓金盤與深紫墨騰龍圖案（`#f23814`／`#d4a438`／`#24112c`）繪製，左右兩側皆朝向機鼻。
+  - **塗裝繪製（`js/aircraft/a321-200/a321-200.js`）**：於 `a321V2Paints` 新增 `transasia`，包含純白機身、白色發動機與艙門、橘紅色鯊鰭小翼（`a321WingFence`）、向右前彎上揚的紅／金／深藍機頂三色弧線、加粗楷書 `復興航空`、粗斜體 `TransAsia Airways`、前後 `B-22606` 機號、`SIGMU` 與 `AIRBUS A321` 字樣；垂直尾翼以實機照片擷取之正圓金盤與深紫墨騰龍圖案（`#f23814`／`#d4a438`／`#24112c`）繪製，左右兩側皆朝向機鼻。
   - **相容性與檢視器修正**：將 `js/airport-3d.js`、`js/airport-lighting.js`、`js/ultra-aircraft.js`、`js/airport-geometry.js`、`js/airport-geometry-runtime.js`、`viewer/assets/geometry-core.js` 與 `viewer/model-loader.js` 內對 `A321-200` 的型號判斷擴充為支援 `A321-100`，並更新 `viewer/index.html` 腳本快取版本為 `?v=ge-a321-4`。
 
 ## 最新交接補登：機隊塗裝、班號規則與地面陰影修正
@@ -24,7 +69,7 @@
 - **航空代碼與班號集中管理**：`js/fleet-paints.js` 新增 `airlineCode()`、`nextCallsign()`，集中對應 AE／B7／FE／GE／UL；自由模式載入及持續產生航班改用共同介面，產生出入場配對時預留相鄰班號。`MISSION_RULES.md` 補上數字部分為 3 或 4 碼且不以 0 開頭的規範及部分航空公司的區間。尚未全面驗證班號耗盡時的備援碰撞與所有既有任務資料是否符合新規範。
 - **地面標線與陰影**：`js/airport-details.js` 將標線作為接近鋪面的薄層處理，配合 polygon offset；`js/airport-lighting.js` 排除平面地景及標線材質投射陰影，保留接收陰影，調整繪製順序與雷達轉子可選欄位存取。靜態幾何來源、runtime 及 viewer 共用幾何副本亦有同步變更。實際地面接縫、陰影與不同畫質表現仍待驗收。
 - **入口現況更正**：目前主場景已整併回根目錄 `scene.html`，首頁帶 `?mission=…` 的連結亦導向此頁；工作目錄已無 `scene-v2.html`。下方 12 月 28 日入口整併紀錄及現行程式優先於更早「一律導向 scene-v2.html」的歷史摘要，舊容量數值也不可當作目前場景容量。
-- **本次驗證**：`node --check` 檢查 `js/fleet-paints.js`、`js/airport-lighting.js`、`js/aircraft/a321-200/a321-v2.js`、`js/aircraft/atr72-600/atr-v2.js`、`js/mission-loader.js`、`js/airport-session.js` 均通過。本次僅語法檢查與差異核對，未重跑航管流程、班號生成或 WebGL 回歸；工作目錄變更與未追蹤圖片仍待納入後續交付。
+- **本次驗證**：`node --check` 檢查 `js/fleet-paints.js`、`js/airport-lighting.js`、`js/aircraft/a321-200/a321-200.js`、`js/aircraft/atr72-600/atr72-600.js`、`js/mission-loader.js`、`js/airport-session.js` 均通過。本次僅語法檢查與差異核對，未重跑航管流程、班號生成或 WebGL 回歸；工作目錄變更與未追蹤圖片仍待納入後續交付。
 
 ## 2026-12-30 中午：1:1 航線與起降速度調校、重飛物理、載入進度條、音效與螺旋槳修復、資源瘦身與專案清理
 
@@ -501,8 +546,8 @@
 
 ### A321-200 v2 技術驗收與版本判讀
 
-- 目前工作區已有多階段機鼻、機身、翼根、機翼、尾翼、起落架、操縱面及長榮塗裝改善，正式模組為 `js/aircraft/a321-200/a321-v2.js`；建構順序由 `dev/a321-v2/build-module.cjs` 管理。不要執行歷史階段的建構指令後直接當成最新版交付。
-- 2026-12-13 最新技術驗收見 [最終技術驗收與機隊容量](dev/a321-v2/final/report.md)。其結論為全白全細節模型通過該輪清理與保留檢查，可凍結外型及動畫；較早的 `release/report.md`「暫緩正式定版」及頂層 README「全白檢查版」是不同階段紀錄，須搭配 final 報告判讀。本次未重新執行整套驗收，不代表今日程式已再次通過。
+- 目前工作區已有多階段機鼻、機身、翼根、機翼、尾翼、起落架、操縱面及長榮塗裝改善，正式模組為 `js/aircraft/a321-200/a321-200.js`；建構順序由 `dev/a321/build-module.cjs` 管理。不要執行歷史階段的建構指令後直接當成最新版交付。
+- 2026-12-13 最新技術驗收見 [最終技術驗收與機隊容量](dev/a321/final/report.md)。其結論為全白全細節模型通過該輪清理與保留檢查，可凍結外型及動畫；較早的 `release/report.md`「暫緩正式定版」及頂層 README「全白檢查版」是不同階段紀錄，須搭配 final 報告判讀。本次未重新執行整套驗收，不代表今日程式已再次通過。
 - final 報告記錄固定網格退化三角形清理至 0、收輪翼根三面共邊由 2 降至 0，並比對有效幾何與動畫資料保留。645 組控制面角度、三組起落架各 41 個位置及 27 組聯動姿態未檢出報告範圍內穿插；並非窮舉所有連桿、避震及轉向狀態。
 - 既有三視圖輪廓重疊率為側面 98.75%、正面 92.88%、俯視 97.19%；正面仍有較大差異。這是指定投影方法的結果，不代表全機逐面相同。兩具風扇目前依指定的 CFM56-5B 視覺配置為每具 36 葉，參考機實際引擎子型未被確定。
 - final 報告含 Intel Iris 5100／Edge ANGLE D3D11 的實際 WebGL 多機測試，未新增 LOD；1080p 多機仍有限制。其 FPS 僅適用當時裝置、鏡頭及測試負載，不能當作完整遊戲最低效能保證。
@@ -517,7 +562,7 @@
 
 - `index.html` 為任務選單，`scene.html` 為遊戲場景，`mission-editor.html` 為匯入／編輯／匯出任務與自訂塗裝的入口；機隊檢視室為 `fleet-viewer/index.html`。舊劇情工作台與根目錄工具指令僅作歷史參考，以目前檔案及 script 引用為準。
 - 機隊檢視室目前透過 `assets/geometry-core.js`、`model-loader.js` 及 `js/aircraft/` 的機型模組載入模型，已不是早期直接載入單一 `airport-geometry.js` 的配置。新增或修正模型時須同時檢查遊戲 runtime 與機隊檢視器，不能只改歷史 source 副本。
-- 本次環境已找到可執行的 Node.js。執行 `node --check` 檢查 `js/airport-audio.js`、`js/airport-console.js`、`js/fleet-paints.js`、`js/mission-editor.js`、`js/fleet-paint-editor.js`、`js/aircraft/a321-200/a321-v2.js`，六支皆通過。這僅是語法檢查，未執行行為測試、瀏覽器或音訊驗收。
+- 本次環境已找到可執行的 Node.js。執行 `node --check` 檢查 `js/airport-audio.js`、`js/airport-console.js`、`js/fleet-paints.js`、`js/mission-editor.js`、`js/fleet-paint-editor.js`、`js/aircraft/a321-200/a321-200.js`，六支皆通過。這僅是語法檢查，未執行行為測試、瀏覽器或音訊驗收。
 - `assets/audio/bgm.mp3` 目前不存在；配樂載入介面已實作，不能描述為已有可播放的背景音樂。
 
 ### 後續驗收
@@ -548,7 +593,7 @@
 ### 近期檔案與入口整理
 
 - **任務與塗裝編輯**：`index.html` 右上角提供 `mission-editor.html`（「任務編輯」）入口，載入 `js/fleet-paints.js`、`js/mission-format.js`、`js/mission-editor.js` 與 `js/fleet-paint-editor.js`，支援匯入／編輯／驗證匯出任務 JS/JSON 及於瀏覽器本地新增自訂航空公司與塗裝；`fleet-viewer/index.html` 亦已掛載 `fleet-paint-editor.js`。
-- **機型模組整合**：`scene.html` 與 `fleet-viewer/index.html` 已整合 `js/aircraft/a321-200/a321-v2.js`、`js/aircraft/atr-*.js` 及 `js/airport-geometry-runtime.js`；開發用比對與檢視頁位於 `dev/a321-v2/`。
+- **機型模組整合**：`scene.html` 與 `fleet-viewer/index.html` 已整合 `js/aircraft/a321-200/a321-200.js`、`js/aircraft/atr-*.js` 及 `js/airport-geometry-runtime.js`；開發用比對與檢視頁位於 `dev/a321/`。
 - **驗證狀態（補正）**：目前接手環境可使用 Node.js；本次六支 JS 語法檢查通過，詳見上方補充。原先未執行的行為測試與瀏覽器／音訊驗收仍未完成。
 
 ## 2026-12-11：最新交接摘要與 ATR v2 進度

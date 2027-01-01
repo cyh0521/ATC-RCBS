@@ -319,18 +319,55 @@ class AirportSession {
   this.rain=typeof m.weather.rain==='number'?m.weather.rain:0;this.runwayClosedUntil=0;this.airportClosed=false;this.airportStatus='';
   this.pendingRadio=[];this.chBusy={TWR:0,GND:0,APP:0,ACFT:0,ATIS:0};
   this.planes=m.flights.map(d=>{
-   const arrival=d.kind==='arrival',owner=arrival?'APP':'GND';
+   const arrival=d.kind==='arrival',stage=d.initialStage||(arrival?'arrival':'gate');
+   let owner=arrival?'APP':'GND';
    const enterSim=toSimSec(d.enterAt),callSim=toSimSec(d.callAt),schedSim=toSimSec(d.sched);
    const f={...d,sched:schedSim,owner,radio:owner,phase:arrival?'arrival':'gate',position:arrival?mapFix(d.position,d.altitude/sceneFeet):[...d.position],actualTime:null,heading:arrival?0:-Math.PI/2,pitch:0,bank:0,gear:arrival?0:1,path:[],busy:0,reported:false,last:arrival?'CUBON 1C 至 SPICA':'尚未申請離場放行',handoff:null,wait:0,idleWait:0,held:false,slowed:false,spawnAt:enterSim,firstCallAt:callSim};
-   if(arrival)this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.CUBON,Math.max(6500,d.altitude-1000)/sceneFeet),'arrival'],[mapFix(fixes.SPICA,(d.approachAltitude||4000)/sceneFeet),'arrival']]));
-   const zh=d.callZh||d.id+'，'+d.route+'，'+(arrival?'請求進場指示。':'申請 IFR 離場許可。');
-   const en=d.callEn||d.id+', '+(arrival?'request approach.':'request IFR clearance.');
-   this.pendingRadio.push({at:callSim,channel:owner,who:d.id,zh,en,dur:radioDur(zh)});return f;
+   let zh=d.callZh||d.id+'，'+d.route+'，'+(arrival?'請求進場指示。':'申請 IFR 離場許可。');
+   let en=d.callEn||d.id+', '+(arrival?'request approach.':'request IFR clearance.');
+   const rwy=d.rwy||(this.weather==='dusk'?'24':'06');
+
+   if(!arrival&&stage==='ready'){
+    const facing=pushbackFacing(f,rwy),gx=d.position[0];
+    const span=standBend.span+landingGearSpecs[f.model].nose.axle[0]/siteScale;
+    const endX=gx+(facing==='east'?-span:span);
+    f.position=[endX,nx(endX),0];
+    f.heading=(facing==='east'?0:Math.PI)-Math.atan(.0058);
+    f.phase='ready';f.rwy=rwy;f.pushFacing=facing;f.last='後推完成，待命滑行';
+    zh='金門地面，後推完成，請求經 N 滑行，'+f.id+'。';
+    en='Kinmen Ground, '+f.id+', pushback complete, request taxi via November.';
+   }else if(!arrival&&stage==='hold'){
+    const tx=rwy==='24'?A:D,holdName=tx===A?'A':'D';
+    const stop=linkHoldZ(tx)-3.8-landingGearSpecs[f.model].nose.axle[0]/siteScale;
+    f.position=[tx,stop,0];f.heading=Math.PI/2;
+    f.phase='hold';f.owner='TWR';f.radio='TWR';f.rwy=rwy;f.holdX=tx;f.holdName=holdName;f.last=holdName+' 外等待';
+    zh='金門塔臺，已到 '+holdName+' 等待位置，準備好起飛，'+f.id+'。';
+    en='Kinmen Tower, '+f.id+', holding short of runway at '+(twyPhonetic[holdName]||holdName)+', ready for departure.';
+   }else if(arrival&&stage==='spica'){
+    const appAlt=d.approachAltitude||4000;
+    f.position=mapFix([fixes.SPICA[0]+3.2,fixes.SPICA[1]-2.4],appAlt/sceneFeet);
+    f.last='接近 SPICA，請求進場指示';
+    this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.SPICA,appAlt/sceneFeet),'arrival']]));
+    zh='高雄近場，接近 SPICA，高度 '+appAlt+' 呎，請求進場指示，'+f.id+'。';
+    en='Kaohsiung Approach, '+f.id+', approaching SPICA, '+appAlt+' feet, request approach.';
+   }else if(arrival&&stage==='approach'){
+    f.position=rwy==='24'?mapFix(fixes.MELOG,2000/sceneFeet):mapFix(fixes.SPICA,spicaAltitude);
+    f.rwy=rwy;f.owner='TWR';f.radio='TWR';f.last='ILS '+rwy+' 進場';
+    this.route(f,'approach',this.actionLegs(f,rwy==='24'?'ils24':'ils'));
+    zh='金門塔臺，建立 ILS '+rwy+' 進場，請求落地許可，'+f.id+'。';
+    en='Kinmen Tower, '+f.id+', established ILS Runway '+rwy+', request landing clearance.';
+   }else if(arrival){
+    this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.CUBON,Math.max(6500,d.altitude-1000)/sceneFeet),'arrival'],[mapFix(fixes.SPICA,(d.approachAltitude||4000)/sceneFeet),'arrival']]));
+   }
+   this.pendingRadio.push({at:callSim,channel:f.radio,who:d.id,zh,en,dur:radioDur(zh)});return f;
   });
   if(this.freeMode){
+   this.freeConfig=m.freeConfig||{};
+   this.freeShiftEndSim=this.freeConfig.durationMin>0?(this.freeConfig.durationMin*60)/gameClockScale:0;
    this._usedCallsigns=new Set();
    for(const p of this.planes){this._usedCallsigns.add(p.id);this._usedCallsigns.add(incrementFlightId(p.id));}
-   this._nextFreeSpawnAt=130;
+   const busy=this.freeConfig.busy||'normal';
+   this._nextFreeSpawnAt=busy==='extreme'?55:busy==='busy'?85:busy==='calm'?170:130;
    this._nextFreeWeatherAt=240+Math.random()*140;
    this._freeAltToggle=0;
   }
@@ -961,6 +998,7 @@ class AirportSession {
  goAround(f,reason){
   f.land=false;f.visualApproach=false;f.slowed=false;f._landReminded=false;f.pendingActs=[];
   f._goArounds=(f._goArounds||0)+1;
+  f._divertOnSecondGA=f._goArounds===2?Math.random()<0.45:false;
   if(reason==='crosswind'||reason==='fog'){
    f._wxGoArounds=(f._wxGoArounds||0)+1;
    if(reason==='crosswind'){
@@ -1030,15 +1068,25 @@ class AirportSession {
   }
   this.route(f,'air',buildAirLegs(f,f.position,legs));
   if(!byAtc){
-   this.raiseConflict(this.t('⚠ '+f.id+' 因風雨過大被迫折返本島','⚠ '+f.id+' diverting back to Taiwan due to typhoon'),5);
-   this.note(f.radio,f.id,'風雨過大無法再次進場，依程序經 SANDY、CUBON 折返原起飛機場。','Weather below minimums, diverting via SANDY and CUBON back to origin airport, '+f.id+'.');
+   const gaCount=f._goArounds||0;
+   const wxReason=this.weather==='fog'?'濃霧能見度過低':'風雨過大';
+   const zhReason=gaCount>=2?`連續第 ${gaCount} 次重飛，${wxReason}無法再次進場`:`${wxReason}無法再次進場`;
+   this.raiseConflict(this.t('⚠ '+f.id+' 因'+zhReason+'，折返本島','⚠ '+f.id+' diverting back to Taiwan after go-around'),5);
+   this.note(f.radio,f.id,zhReason+'，依程序經 SANDY、CUBON 折返原起飛機場。','Unable to land after go-around, diverting via SANDY and CUBON back to origin airport, '+f.id+'.');
   }else{
    this.note(f.radio,f.id,e>16?'收到關場通報，左轉接回 CUBON 航路，請求折返原起飛機場。':'收到關場通報，依程序經 SANDY、CUBON 折返，請求折返許可。',e>16?'Airport closed, turning back via CUBON, request diversion clearance, '+f.id+'.':'Airport closed, diverting via SANDY and CUBON, request diversion clearance, '+f.id+'.');
   }
   this.addScore(100,f.id+' 安全折返本島');
  }
+ shouldDivertAfterGoAround(f){
+  const n=f._goArounds||0;
+  if(this.divertOnGoAround&&n>=this.divertOnGoAround)return true;
+  if(n>=3)return true;
+  if(n===2&&f._divertOnSecondGA)return true;
+  return false;
+ }
  restartApproach(f){
-  if(this.divertOnGoAround&&(f._goArounds||0)>=this.divertOnGoAround){this.divertFlight(f,false);return;}
+  if(this.shouldDivertAfterGoAround(f)){this.divertFlight(f,false);return;}
   const rwy=f.rwy||'06';this.route(f,'arrival',buildAirLegs(f,f.position,[[mapFix(fixes.SPICA,spicaAltitude),'arrival']]));f.last='重新排序至 SPICA';this.note('APP',f.id,'重新加入，請求 ILS '+rwy+'。','Re-established, request ILS Runway '+rwy+' approach, '+f.id+'.');
  }
  arrived(f){
@@ -1107,7 +1155,7 @@ class AirportSession {
      this.note('GND',f.id,'已停妥。','Parked at bay, '+f.id+'.');
     }
     break;
-   case 'missed':if(this.divertOnGoAround&&(f._goArounds||0)>=this.divertOnGoAround){this.divertFlight(f,false);}else if(f.owner==='APP'&&!f.handoff)this.restartApproach(f);break;
+   case 'missed':if(this.shouldDivertAfterGoAround(f)){this.divertFlight(f,false);}else if(f.owner==='APP'&&!f.handoff)this.restartApproach(f);break;
   }
  }
  tick(dt){
@@ -1444,8 +1492,15 @@ class AirportSession {
     }
    }
   }
+  const timedShiftDone=this.freeMode&&this.freeShiftEndSim>0&&this.time>=this.freeShiftEndSim;
   const allFinished=!this.freeMode&&this.planes.every(p=>p.returnRoute?p.phase==='departed':(p.phase==='departed'||(p.phase==='parked'&&(!bridgeStand(p)||this.time>=p.completedAt+2*bridgeTravel+bridgeUnload))));
-  if(allFinished){
+  if(timedShiftDone){
+   if(!this._shiftEndNotified){
+    this._shiftEndNotified=true;
+    this.note('TWR','塔臺','值班時段結束，交班完成。','Shift duration complete, handover finished.');
+   }
+   this.done=true;
+  }else if(allFinished){
    if(this.allDoneAt===null)this.allDoneAt=this.time;
    this.done=this.time-this.allDoneAt>=10;
   }else{
@@ -1478,11 +1533,11 @@ class AirportSession {
  }
  spawnFreeArrival(allowOvernight=false){
   const pick=a=>a[Math.floor(Math.random()*a.length)];
-  const fleet=[
+  const defaultFleet=[
    {model:'B737-800',livery:'mandarin',airline:'華信航空',variant:'standard'},
    {model:'B737-800',livery:'mandarin-ci',airline:'華信航空',variant:'standard'},
-   {model:'A321-200',livery:'eva',airline:'立榮航空',variant:'standard'},
-   {model:'A321-200',livery:'eva',airline:'立榮航空',variant:'winglet'},
+   {model:'A321-200',livery:'eva',airline:'長榮航空',variant:'standard'},
+   {model:'A321-200',livery:'eva',airline:'長榮航空',variant:'winglet'},
    {model:'A321-100',livery:'transasia',airline:'復興航空',variant:'standard'},
    {model:'ATR 72-600',livery:'uni',airline:'立榮航空',variant:'standard'},
    {model:'ATR 72-600',livery:'mandarin',airline:'華信航空',variant:'standard'},
@@ -1491,14 +1546,22 @@ class AirportSession {
    {model:'MD-82',livery:'fat',airline:'遠東航空',variant:'standard'},
    {model:'MD-82',livery:'uland',airline:'瑞聯航空',variant:'standard'}
   ];
+  const cfg=this.freeConfig||{};
+  const fleet=Array.isArray(cfg.fleet)&&cfg.fleet.length?cfg.fleet:defaultFleet;
+  const models=[...new Set(fleet.map(s=>s.model))];
+  const lastModel=this._lastFreeArrModel;
+  const modelPool=models.length>1?models.filter(m=>m!==lastModel):models;
+  const chosenModel=pick(modelPool);
+  this._lastFreeArrModel=chosenModel;
   const jetDests=[{zh:'台北松山',en:'Songshan',code:'RCSS'},{zh:'高雄',en:'Kaohsiung',code:'RCKH'},{zh:'台中',en:'Taichung',code:'RCMQ'}];
   const allDests=[...jetDests,{zh:'嘉義',en:'Chiayi',code:'RCKU'},{zh:'台南',en:'Tainan',code:'RCNN'},{zh:'澎湖',en:'Penghu',code:'RCQC'}];
-  const spec=pick(fleet),prop=spec.model==='ATR 72-600',pool=prop?allDests:jetDests;
-  const orig=pick(pool),hasReturn=!(allowOvernight&&Math.random()<0.35);
+  const spec=pick(fleet.filter(s=>s.model===chosenModel)),prop=spec.model==='ATR 72-600',pool=prop?allDests:jetDests;
+  const orig=pick(pool),canOvernight=cfg.allowOvernight!==false,hasReturn=!(allowOvernight&&canOvernight&&Math.random()<0.35);
   const ret=hasReturn?(Math.random()<0.75?orig:pick(pool)):null;
   const id=this.nextFreeCallsign(spec);
-  const priority=Math.random()<0.12;
-  const altStep=(this._freeAltToggle++%2===0);
+  const priority=cfg.allowMedevac!==false&&Math.random()<0.12;
+  const lastArr=[...this.planes].reverse().find(p=>p.kind==='arrival'&&['arrival','holding','approach'].includes(p.phase)&&!(p.spawnAt&&p.spawnAt>this.time));
+  const altStep=lastArr?(lastArr.approachAltitude===4000?false:true):(this._freeAltToggle++%2===0);
   const alt=altStep?7500:8500,appAlt=altStep?4000:5000;
   const posNm=[39+Math.round(Math.random()*70)/10,-(34+Math.round(Math.random()*70)/10)];
   const callSim=Math.max(this.time+12,(this.chBusy.APP||0)+4);
@@ -1533,27 +1596,32 @@ class AirportSession {
   const isDusk=localMin>=1010&&localMin<1105,isNight=localMin>=1105||localMin<345;
   const isDeepNight=localMin>=1290||localMin<390; // 21:30 - 06:30
   const isPeak=(localMin>=450&&localMin<=630)||(localMin>=990&&localMin<=1170); // 07:30-10:30, 16:30-19:30
-  if(isDusk&&this.weather==='morning'){this.weather='dusk';this.atisKey='';this.updateAtis();}
-  else if(isNight&&this.weather==='dusk'){this.weather='night';this.atisKey='';this.updateAtis();}
-  else if(!isDusk&&!isNight&&this.weather==='night'){this.weather='morning';this.atisKey='';this.updateAtis();}
+  const cfg=this.freeConfig||{};
+  const dynWx=cfg.dynamicWeather!==false;
+  const allowClosure=cfg.allowClosure!==false;
+  if(dynWx){
+   if(isDusk&&this.weather==='morning'){this.weather='dusk';this.atisKey='';this.updateAtis();}
+   else if(isNight&&this.weather==='dusk'){this.weather='night';this.atisKey='';this.updateAtis();}
+   else if(!isDusk&&!isNight&&this.weather==='night'){this.weather='morning';this.atisKey='';this.updateAtis();}
+  }
   if(this.time>=this._nextFreeWeatherAt){
    this._nextFreeWeatherAt=this.time+240+Math.random()*180;
    const bw=this.baseWind||this.wind;
    const prevWx=this.weather,prevDir=bw.dir,prevSpd=bw.spd,prevRain=this.rain;
    let nextWx=this.weather,nextDir=bw.dir,nextSpd=bw.spd,nextRain=this.rain,noteZh='';
    const r=Math.random();
-   if(!this.runwayClosedUntil&&!this.runway&&r<0.12&&!this.planes.some(p=>p.phase==='approach'&&(p.land||this.eta(p)<30))){
+   if(allowClosure&&!this.runwayClosedUntil&&!this.runway&&r<0.12&&!this.planes.some(p=>p.phase==='approach'&&(p.land||this.eta(p)<30))){
     this.runwayClosedUntil=this.time+75;
     this.airportStatus='跑道巡檢／驅鳥中（暫停起降）';
     this.atisKey='';this.updateAtis();
     this.raiseConflict(this.t('⚠ 跑道巡檢／驅鳥中，暫停起降 5 分鐘（遊戲時間）','⚠ Runway inspection / bird sweep in progress (5 min)'),6);
     this.note('TWR','塔臺','通報：跑道巡檢與驅鳥作業中，暫停起降約 5 分鐘（遊戲時間）。','Advisory: runway inspection and bird sweep in progress, runway closed for 5 minutes.');
-   }else if(!isDusk&&!isNight&&r<0.40){
+   }else if(dynWx&&!isDusk&&!isNight&&r<0.40){
     if(this.weather==='fog'){nextWx='morning';nextDir=50+Math.floor(Math.random()*30);nextSpd=9+Math.floor(Math.random()*6);nextRain=0;noteZh='氣象通報：濃霧逐漸消散，能見度轉佳。';}
     else if(this.weather==='crosswind'){nextWx='morning';nextDir=45+Math.floor(Math.random()*30);nextSpd=10+Math.floor(Math.random()*6);if(this.rain>0)nextRain=-1;noteZh='氣象通報：強側風減弱，風勢趨穩。';}
     else if(localMin<=660&&Math.random()<0.45){nextWx='fog';nextDir=60+Math.floor(Math.random()*70);nextSpd=4+Math.floor(Math.random()*4);nextRain=0;noteZh='氣象通報：平流霧移入，能見度降至 550 公尺，注意低能見度重飛風險。';}
     else{nextWx='crosswind';nextDir=330+Math.floor(Math.random()*25);nextSpd=19+Math.floor(Math.random()*7);nextRain=Math.random()<0.45?0.38:0;noteZh='氣象通報：東北強側風增強，請留意進場側風重飛風險。';}
-   }else if(r<0.60){
+   }else if(dynWx&&r<0.60){
     if(this.rain>0){nextRain=-1;noteZh='氣象通報：雨勢停歇，跑道維持雨後濕滑狀態。';}
     else if(this.rain<0){nextRain=0;noteZh='氣象通報：跑道已乾燥恢復正常煞車效能。';}
     else if(this.weather!=='fog'&&Math.random()<0.35){nextRain=Math.random()<0.65?0.38:1;noteZh=nextRain>=1?'氣象通報：機場降下大雨，跑道濕滑，落地滾行距離增加。':'氣象通報：機場開始下小雨，注意濕滑跑道。';}
@@ -1591,16 +1659,31 @@ class AirportSession {
     }
    }
   }
-  if(this.time>=this._nextFreeSpawnAt){
+  const stopSpawnForEnd=this.freeShiftEndSim>0&&this.time>=this.freeShiftEndSim-90;
+  if(!stopSpawnForEnd&&this.time>=this._nextFreeSpawnAt){
+   const busy=cfg.busy||'normal';
+   const caps={calm:[2,3],normal:[4,5],busy:[5,6],extreme:[6,7]}[busy]||[4,5];
    const airCount=this.planes.filter(p=>!(p.spawnAt&&p.spawnAt>this.time)&&['arrival','holding','approach','missed'].includes(p.phase)).length;
    const groundCount=this.planes.filter(p=>!(p.spawnAt&&p.spawnAt>this.time)&&['gate','cleared','pushback','ready','parking','parked','vacated','exit','roll'].includes(p.phase)).length;
    const overnightCount=this.planes.filter(p=>p.phase==='parked'&&!p.returnRoute).length;
-   if(airCount>=4||groundCount+airCount>=5){
+   if(airCount>=caps[0]||groundCount+airCount>=caps[1]){
     this._nextFreeSpawnAt=this.time+25;
    }else{
-    this.spawnFreeArrival(wxSevere&&overnightCount<2);
-    const interval=isDeepNight?(160+Math.random()*60):isPeak?(65+Math.random()*35):(85+Math.random()*40);
-    this._nextFreeSpawnAt=this.time+interval;
+    const entryRef=mapFix([42,-37],8000/sceneFeet);
+    const activeArrs=this.planes.filter(p=>p.kind==='arrival'&&!(p.spawnAt&&p.spawnAt>this.time)&&p.phase==='arrival');
+    const tooClose=activeArrs.some(p=>{
+     const dNm=Math.hypot(p.position[0]-entryRef[0],p.position[1]-entryRef[1])/nmPixels;
+     // If a slow prop is ahead on arrival, require extra horizontal lead (~18 NM) so a trailing fast jet won't overtake it.
+     return dNm<(isProp(p)?18:10);
+    });
+    if(tooClose){
+     this._nextFreeSpawnAt=this.time+20;
+    }else{
+     this.spawnFreeArrival(wxSevere&&overnightCount<2);
+     const mult={calm:1.55,normal:1,busy:0.68,extreme:0.48}[busy]||1;
+     const baseInt=isDeepNight?(160+Math.random()*60):isPeak?(65+Math.random()*35):(85+Math.random()*40);
+     this._nextFreeSpawnAt=this.time+baseInt*mult;
+    }
    }
   }
  }

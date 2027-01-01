@@ -11,16 +11,16 @@
 <div class="pair"><label>外型版本<select id="variant" disabled></select></label><label>塗裝<select id="paint"></select></label></div>
 </section>
 <section class="control-group"><h2>起落架<span class="check"><input type="checkbox" id="loop"><label for="loop">循環收放</label></span></h2>
-<div class="pair"><label>光照<select id="light"><option value="morning">日間</option><option value="night">夜間</option></select></label></div>
-<div class="pair"><label>觀察位置<select id="focus"><option value="all">全機</option><option value="nose">前起落架</option><option value="main">主起落架</option></select></label><label>播放速度<select id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div>
+<div class="pair"><label>光照<select id="light"><option value="morning">日間</option><option value="night">夜間</option></select></label><label>前起落架燈<select id="nose-light"><option value="off">關閉</option><option value="taxi">滑行</option><option value="runway">起降</option></select></label></div>
+<div class="pair"><label>觀察位置<select id="focus"><option value="all">全機</option><option value="nose">前起落架</option><option value="main">主起落架</option><option id="reverse-focus" value="exhaust" hidden>反推裝置</option></select></label><label>播放速度<select id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div>
 <label for="gear">放下比例 <output id="percent">100%</output></label><input id="gear" type="range" min="0" max="100" value="100" step=".1">
 <div class="row"><button id="up">收起</button><button id="pause">暫停</button><button id="down">放下</button></div></section>
 <section class="control-group"><h2>動作與鏡頭</h2><div class="pair"><label class="check"><input type="checkbox" id="engine">發動機運轉</label><label class="check"><input type="checkbox" id="controls">操縱面展示</label></div>
-<div class="pair"><label>推力預覽<select id="thrust"><option value="7.5">怠速</option><option value="9.5">滑行</option><option value="13.4">高推力</option></select></label></div>
+<div class="pair"><label>推力預覽<select id="thrust"><option value="7.5">怠速</option><option value="9.5">滑行</option><option value="13.4">高推力</option></select></label><label id="reverse-row" class="check" hidden><input id="reverse" type="checkbox">反推裝置</label></div>
 <div class="pair"><label class="check"><input type="checkbox" id="heat">排氣熱浪</label><label class="check"><input type="checkbox" id="warning-lights">飛行警示燈</label></div>
 <div class="row"><button id="minus" aria-label="縮小">−</button><button id="home">重設鏡頭</button><button id="plus" aria-label="放大">＋</button></div></section>
 </aside></main>
-<script>globalThis.ATC_FLEET_VIEWER=true;const siteScale=(1852/993)/7.2;</script><script src="../vendor/three.min.js"></script><script src="../js/ultra-aircraft.js?v=ge-a321-1"></script><script src="../js/airport-lighting.js?v=ge-a321-1"></script><script src="../js/fleet-variants.js?v=ge-a321-1"></script><script src="../js/fleet-paints.js?v=ge-a321-1"></script><script src="assets/geometry-core.js?v=ge-a321-1"></script><script src="model-loader.js?v=ge-a321-4"></script><script src="hangar.js?v=ge-a321-1"></script><script src="../js/fleet-paint-editor.js?v=unified37"></script></body></html>
+<script>globalThis.ATC_FLEET_VIEWER=true;const siteScale=(1852/993)/7.2;</script><script src="../vendor/three.min.js"></script><script src="../js/ultra-aircraft.js?v=aftnav2"></script><script src="../js/airport-lighting.js?v=aftnav2"></script><script src="../js/fleet-variants.js?v=modelnames1"></script><script src="../js/fleet-paints.js?v=ge-a321-1"></script><script src="assets/geometry-core.js?v=b738main1"></script><script src="model-loader.js?v=a321night1"></script><script src="hangar.js?v=modelnames1"></script><script src="../js/fleet-paint-editor.js?v=unified37"></script></body></html>
 
 
 

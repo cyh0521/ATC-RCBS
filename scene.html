@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ultra · 金門 06 早班 · RCBS 塔台模擬</title>
 <script src="js/scene-diagnostics.js?v=startup1"></script><script defer src="js/scene-orientation.js?v=portrait2"></script>
-<script src="js/fleet-variants.js?v=unified37"></script><script src="js/fleet-paints.js?v=ge-atr1"></script><script src="js/mission-format.js?v=ge-atr1"></script><script src="js/mission-loader.js?v=ge-atr1"></script>
+<script src="js/fleet-variants.js?v=modelnames1"></script><script src="js/fleet-paints.js?v=ge-atr1"></script><script src="js/mission-format.js?v=ge-atr1"></script><script src="js/mission-loader.js?v=ge-atr1"></script>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;height:100dvh;margin:0;overflow:hidden;background:#0c1719;color:#e6f2ee;font:13px system-ui,"Microsoft JhengHei",sans-serif}
@@ -262,7 +262,7 @@ button:disabled{opacity:.45;cursor:default}
 .brief-notes p{font-size:12px;color:#a7c4bb}
 #mission-picker{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}#mission-picker a{color:#82d4b8;font-size:12px}
 @media(max-width:600px){.brief-notes{grid-template-columns:1fr}}
-</style><link rel="stylesheet" href="css/mission-briefing.css?v=briefing33"><link rel="stylesheet" href="css/quality.css?v=efsts-dark1"><link rel="stylesheet" href="css/scene-mobile.css?v=view-tray2"><link rel="stylesheet" href="css/scene-modals.css?v=efsts-dark1"></head><body>
+</style><link rel="stylesheet" href="css/mission-briefing.css?v=briefing33"><link rel="stylesheet" href="css/quality.css?v=efsts-dark1"><link rel="stylesheet" href="css/scene-mobile.css?v=view-tray2"><link rel="stylesheet" href="css/scene-desktop.css?v=optA1"><link rel="stylesheet" href="css/scene-modals.css?v=efsts-dark1"></head><body>
 <dialog id="landscape-notice" class="landscape-notice" aria-labelledby="landscape-title">
  <h2 id="landscape-title">請將手機橫放</h2>
  <p>直向時模擬暫停，橫放後即可繼續。</p>
@@ -307,25 +307,27 @@ button:disabled{opacity:.45;cursor:default}
 
 <div class="hud-right">
 <header class="topbar glass">
- <div class="clock-wind">
-  <span id="clock">09:20</span>
-  <span class="wind" id="wind-pill" title="地面風向風速（陣風詳見 ATIS）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="2.2" x2="12" y2="4.4" stroke-width="1.6"/><g id="wind-arrow"><path d="M12 4.5l4.2 12.2-4.2-2.6-4.2 2.6z"/></g></svg><span id="wind-text">060° 12KT</span></span>
+ <div class="hud-capsule hud-env">
+  <div class="clock-wind">
+   <span id="clock">09:20</span>
+   <span class="wind" id="wind-pill" title="地面風向風速（陣風詳見 ATIS）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="2.2" x2="12" y2="4.4" stroke-width="1.6"/><g id="wind-arrow"><path d="M12 4.5l4.2 12.2-4.2-2.6-4.2 2.6z"/></g></svg><span id="wind-text">060° 12KT</span></span>
+  </div>
+  <span class="rwy-group">
+   <span class="bar-lbl">跑道狀態</span>
+   <span id="rwy-06" class="status rwy-open" title="RWY 06 (063°)">06</span>
+   <span id="rwy-24" class="status" title="RWY 24 (243°)">24</span>
+  </span>
+  <span class="score-pill" title="管制績效分數"><span id="score-val">0</span> pts</span>
  </div>
- <span class="rwy-group">
-  <span class="bar-lbl">跑道狀態</span>
-  <span id="rwy-06" class="status rwy-open" title="RWY 06 (063°)">06</span>
-  <span id="rwy-24" class="status" title="RWY 24 (243°)">24</span>
- </span>
- <span class="score-pill" title="管制績效分數"><span id="score-val">0</span> pts</span>
  <span class="sep" aria-hidden="true"></span>
  <div id="views" class="view-bar" role="group" aria-label="視角切換">
   <span class="bar-lbl">視角</span>
-  <button id="view-1" title="視角 1：航機與塔台延伸跟隨">1</button>
-  <button id="view-2" title="視角 2：塔台望向鎖定航機">2</button>
-  <button id="view-3" title="視角 3：06 跑道端（起降跟隨）">3</button>
-  <button id="view-4" title="視角 4：24 跑道端（起降跟隨）">4</button>
-  <button id="view-5" title="視角 5：導演模式（自動運鏡）">5</button>
-  <button id="view-6" title="視角 6：機場全景俯視">6</button>
+  <button id="view-1" title="視角 1：航機與塔台延伸跟隨 (快捷鍵 1)"><span class="view-num">1</span><span class="view-lbl">跟隨</span></button>
+  <button id="view-2" title="視角 2：塔台望向鎖定航機 (快捷鍵 2)"><span class="view-num">2</span><span class="view-lbl">塔台</span></button>
+  <button id="view-3" title="視角 3：06 跑道端（起降跟隨，快捷鍵 3）"><span class="view-num">3</span><span class="view-lbl">06端</span></button>
+  <button id="view-4" title="視角 4：24 跑道端（起降跟隨，快捷鍵 4）"><span class="view-num">4</span><span class="view-lbl">24端</span></button>
+  <button id="view-5" title="視角 5：導演模式（自動運鏡，快捷鍵 5）"><span class="view-num">5</span><span class="view-lbl">導演</span></button>
+  <button id="view-6" title="視角 6：機場全景俯視 (快捷鍵 6)"><span class="view-num">6</span><span class="view-lbl">全景</span></button>
  </div>
  <div id="mobile-controls" class="mobile-controls" role="group" aria-label="視角、時間與雷達">
   <label class="mobile-camera icon-btn" title="切換視角">
@@ -347,8 +349,13 @@ button:disabled{opacity:.45;cursor:default}
  <div class="tools">
   <label class="bar-lbl" for="rate">時間</label>
   <select id="rate" aria-label="時間倍率"><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select>
-  <button id="atis-btn" title="顯示最新機場資訊 (ATIS)">機場資訊</button>
-  <button id="pause" aria-label="暫停">
+  <div id="rate-pills" class="desktop-rate-pills" role="group" aria-label="時間倍率">
+   <button type="button" data-rate="1" aria-pressed="true" title="1x 即時">1x</button>
+   <button type="button" data-rate="2" aria-pressed="false" title="2x 加速">2x</button>
+   <button type="button" data-rate="4" aria-pressed="false" title="4x 極速">4x</button>
+  </div>
+  <button id="atis-btn" title="顯示最新機場資訊 (ATIS，快捷鍵 A)">ATIS</button>
+  <button id="pause" aria-label="暫停" title="暫停／繼續模擬 (Space / P)">
    <span id="pause-label">暫停</span>
    <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="pause-bars" d="M8 5h3v14H8zm5 0h3v14h-3z"/><path class="pause-play" d="M8 4l12 8-12 8z"/></svg>
   </button>
@@ -532,7 +539,7 @@ button:disabled{opacity:.45;cursor:default}
  </div>
 </div>
 
-<script type="application/json" id="scene-scripts">["js/quality.js?v=quality-labels3", "vendor/three.min.js", "js/airport-landscape.js?v=scale1to1-2", "js/kinmen-dem.js?v=hd3", "js/kinmen-osm.js?v=hd3", "js/airport-region.js?v=scenery-v3", "js/airport-site.js?v=scale1to1-3", "viewer/exterior.js?v=scale1to1-2", "js/kinmen-shore.js?v=1", "js/ultra-coast.js?v=scale1to1-2", "js/vegetation-v2.js?v=scale1to1-2", "js/ultra-terminal.js?v=scale1to1-2", "js/ultra-aircraft.js?v=heat2", "js/ultra-weather.js?v=shore-aa1", "js/scene-v2.js?v=scale1to1-2", "js/pushback.js?v=perf24", "js/marshaller.js?v=perf24", "js/compact.js?v=scale1to1-2", "js/compact-batches.js?v=1", "js/airport-lighting.js?v=ge-atr3", "js/aircraft/b737-800/b738-v2-measurements.js", "js/aircraft/b737-800/b738-v2-wing-measurements.js", "js/aircraft/b737-800/b738-v2-wing-surfaces.js?v=finlight2", "js/aircraft/b737-800/b738-v2-detail-measurements.js?v=20261210-b738-v2r7", "js/aircraft/b737-800/b738-v2.js?v=b738night2", "js/aircraft/atr72-600/atr-v2.js?v=ge-atr1", "js/aircraft/a321-200/a321-v2.js?v=a321night1", "js/airport-geometry-runtime.js?v=ge-atr1", "js/airport-details.js?v=shoulder1", "js/airport-session.js?v=ge-atr1", "js/airport-audio.js?v=mobile-resume39", "js/airport-console.js?v=view-tray2", "js/performance.js?v=auto24", "js/airport-3d.js?v=view-tray2"]</script><script defer src="js/scene-bootstrap.js?v=parallel1"></script>
+<script type="application/json" id="scene-scripts">["js/quality.js?v=jt8d1", "vendor/three.min.js", "js/airport-landscape.js?v=scale1to1-2", "js/kinmen-dem.js?v=hd3", "js/kinmen-osm.js?v=hd3", "js/airport-region.js?v=scenery-v3", "js/airport-site.js?v=scale1to1-3", "viewer/exterior.js?v=scale1to1-2", "js/kinmen-shore.js?v=1", "js/ultra-coast.js?v=scale1to1-2", "js/vegetation-v2.js?v=scale1to1-2", "js/ultra-terminal.js?v=scale1to1-2", "js/ultra-aircraft.js?v=aftnav2", "js/ultra-weather.js?v=shore-aa1", "js/scene-v2.js?v=scale1to1-2", "js/pushback.js?v=perf24", "js/marshaller.js?v=perf24", "js/compact.js?v=scale1to1-2", "js/compact-batches.js?v=1", "js/airport-lighting.js?v=aftnav2", "js/aircraft/b737-800/b737-800.js?v=b738fold2", "js/aircraft/atr72-600/atr72-600.js?v=atrspoiler1", "js/aircraft/a321-200/a321-200.js?v=a321night1", "js/aircraft/md-82/md-82.js?v=mdroot1", "js/airport-geometry-runtime.js?v=b738main1", "js/airport-details.js?v=shoulder1", "js/airport-session.js?v=ge-atr1", "js/airport-audio.js?v=md82rev1", "js/airport-console.js?v=optA1", "js/performance.js?v=auto24", "js/airport-3d.js?v=a321night1"]</script><script defer src="js/scene-bootstrap.js?v=parallel1"></script>
 </body></html>
 
 

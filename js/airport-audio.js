@@ -813,7 +813,7 @@
     const combFade = isShutdown ? Math.pow(spool, 1.8) : spool;
     const thrust = clamp((rpm - 5.5) / 8.0, 0, 1.15);
     const togaBoost = s.phase === 'missed' ? clamp((rpm - 11.5) / 2.6, 0, 1) * 0.25 : 0;
-    const reverse = s.phase === 'roll' && (s.legT || 0) < 0.72 ? (1 - (s.legT || 0) / 0.72) : 0;
+    const reverse = s.model==='MD-82' ? (s.reverse||0)**3 * (1-.55*(s.legT||0)) : s.phase === 'roll' && (s.legT || 0) < 0.72 ? (1 - (s.legT || 0) / 0.72) : 0;
 
     if (s.groundContact) {
      v.rollFilter.frequency.setTargetAtTime(75 + speedNorm * 115, now, 0.08);

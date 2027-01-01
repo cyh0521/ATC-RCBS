@@ -14,7 +14,7 @@ window.ATC_MISSION = {
       "model": "ATR 72-600",
       "livery": "uni",
       "airline": "立榮航空",
-      "route": "往 台北松山 (TSA)",
+      "route": "往 台北松山 (RCSS)",
       "kind": "departure",
       "position": [
         1495.28,
@@ -38,7 +38,7 @@ window.ATC_MISSION = {
       "model": "B737-800",
       "livery": "mandarin",
       "airline": "華信航空",
-      "route": "往 台北松山 (TSA)",
+      "route": "往 台北松山 (RCSS)",
       "kind": "departure",
       "position": [
         1559.62,
@@ -58,11 +58,11 @@ window.ATC_MISSION = {
       "variant": "standard"
     },
     {
-      "id": "FE068",
-      "model": "MD-82",
-      "livery": "fat",
-      "airline": "遠東航空",
-      "route": "往 高雄 (KHH)",
+      "id": "GE512",
+      "model": "A321-100",
+      "livery": "transasia",
+      "airline": "復興航空",
+      "route": "往 高雄 (RCKH)",
       "kind": "departure",
       "position": [
         1538.17,
@@ -76,8 +76,8 @@ window.ATC_MISSION = {
       "returnRoute": "",
       "returnDestZh": "",
       "returnDestEn": "",
-      "callZh": "金門地面，2 號停機位，已抄收資訊 A，往高雄，申請 IFR 離場許可，FE068。",
-      "callEn": "Kinmen Ground, FE068 at Bay 2, Information Alpha, destination Kaohsiung, request IFR clearance.",
+      "callZh": "金門地面，2 號停機位，已抄收資訊 A，往高雄，申請 IFR 離場許可，GE512。",
+      "callEn": "Kinmen Ground, GE512 at Bay 2, Information Alpha, destination Kaohsiung, request IFR clearance.",
       "approachAltitude": 4000,
       "variant": "standard"
     },
@@ -86,7 +86,7 @@ window.ATC_MISSION = {
       "model": "A321-200",
       "livery": "eva",
       "airline": "立榮航空",
-      "route": "自 高雄 (KHH)",
+      "route": "自 高雄 (RCKH)",
       "kind": "arrival",
       "position": [
         38,
@@ -96,7 +96,7 @@ window.ATC_MISSION = {
       "sched": 1560,
       "enterAt": 0,
       "callAt": 360,
-      "returnRoute": "往 高雄 (KHH)",
+      "returnRoute": "往 高雄 (RCKH)",
       "returnDestZh": "高雄",
       "returnDestEn": "Kaohsiung",
       "callZh": "高雄近場，自高雄起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，B78961。",
@@ -109,7 +109,7 @@ window.ATC_MISSION = {
       "model": "ATR 72-600",
       "livery": "mandarin",
       "airline": "華信航空",
-      "route": "自 台中 (RMQ)",
+      "route": "自 台中 (RCMQ)",
       "kind": "arrival",
       "position": [
         41,
@@ -119,7 +119,7 @@ window.ATC_MISSION = {
       "sched": 2160,
       "enterAt": 360,
       "callAt": 480,
-      "returnRoute": "往 嘉義 (CYI)",
+      "returnRoute": "往 嘉義 (RCKU)",
       "returnDestZh": "嘉義",
       "returnDestEn": "Chiayi",
       "callZh": "高雄近場，自台中起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，AE767。",
@@ -132,7 +132,7 @@ window.ATC_MISSION = {
       "model": "MD-82",
       "livery": "fat",
       "airline": "遠東航空",
-      "route": "自 台北松山 (TSA)",
+      "route": "自 台北松山 (RCSS)",
       "kind": "arrival",
       "position": [
         44,
@@ -142,7 +142,7 @@ window.ATC_MISSION = {
       "sched": 2640,
       "enterAt": 960,
       "callAt": 1080,
-      "returnRoute": "往 台北松山 (TSA)",
+      "returnRoute": "往 台北松山 (RCSS)",
       "returnDestZh": "台北松山",
       "returnDestEn": "Songshan",
       "callZh": "高雄近場，自台北松山起飛，CUBON 1C 到場，高度 7500 呎，已抄收資訊 A，請求進場指示，FE3065。",
@@ -151,11 +151,11 @@ window.ATC_MISSION = {
       "variant": "standard"
     },
     {
-      "id": "B78985",
+      "id": "FE365",
       "model": "ATR 72-600",
-      "livery": "uni",
-      "airline": "立榮航空",
-      "route": "自 台南 (TNN)",
+      "livery": "fat",
+      "airline": "遠東航空",
+      "route": "自 台南 (RCNN)",
       "kind": "arrival",
       "position": [
         42,
@@ -165,11 +165,11 @@ window.ATC_MISSION = {
       "sched": 3240,
       "enterAt": 1560,
       "callAt": 1680,
-      "returnRoute": "往 台南 (TNN)",
+      "returnRoute": "往 台南 (RCNN)",
       "returnDestZh": "台南",
       "returnDestEn": "Tainan",
-      "callZh": "高雄近場，自台南起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，B78985。",
-      "callEn": "Kaohsiung Approach, B78985 from Tainan on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.",
+      "callZh": "高雄近場，自台南起飛，CUBON 1C 到場，高度 8500 呎，已抄收資訊 A，請求進場指示，FE365。",
+      "callEn": "Kaohsiung Approach, FE365 from Tainan on CUBON 1C arrival, 8500 feet, Information Alpha, request approach.",
       "approachAltitude": 5000,
       "variant": "standard"
     },
@@ -178,7 +178,7 @@ window.ATC_MISSION = {
       "model": "B737-800",
       "livery": "mandarin-ci",
       "airline": "華信航空",
-      "route": "自 台北松山 (TSA)",
+      "route": "自 台北松山 (RCSS)",
       "kind": "arrival",
       "position": [
         45,
@@ -188,7 +188,7 @@ window.ATC_MISSION = {
       "sched": 3840,
       "enterAt": 2280,
       "callAt": 2400,
-      "returnRoute": "往 台北松山 (TSA)",
+      "returnRoute": "往 台北松山 (RCSS)",
       "returnDestZh": "台北松山",
       "returnDestEn": "Songshan",
       "callZh": "高雄近場，自台北松山起飛，CUBON 1C 到場，高度 7500 呎，請求進場指示，AE1275。",
@@ -201,7 +201,7 @@ window.ATC_MISSION = {
       "model": "A321-200",
       "livery": "eva",
       "airline": "立榮航空",
-      "route": "自 台北松山 (TSA)",
+      "route": "自 台北松山 (RCSS)",
       "kind": "arrival",
       "position": [
         44,
@@ -220,11 +220,11 @@ window.ATC_MISSION = {
       "variant": "winglet"
     },
     {
-      "id": "FE071",
+      "id": "UL165",
       "model": "MD-82",
-      "livery": "fat",
-      "airline": "遠東航空",
-      "route": "自 台中 (RMQ)",
+      "livery": "uland",
+      "airline": "瑞聯航空",
+      "route": "自 台中 (RCMQ)",
       "kind": "arrival",
       "position": [
         46,
@@ -237,8 +237,8 @@ window.ATC_MISSION = {
       "returnRoute": "",
       "returnDestZh": "",
       "returnDestEn": "",
-      "callZh": "高雄近場，自台中起飛，CUBON 1C 到場，高度 7500 呎，請求進場指示，FE071。",
-      "callEn": "Kaohsiung Approach, FE071 from Taichung on CUBON 1C arrival, 7500 feet, request approach.",
+      "callZh": "高雄近場，自台中起飛，CUBON 1C 到場，高度 7500 呎，請求進場指示，UL165。",
+      "callEn": "Kaohsiung Approach, UL165 from Taichung on CUBON 1C arrival, 7500 feet, request approach.",
       "approachAltitude": 4000,
       "variant": "standard"
     }

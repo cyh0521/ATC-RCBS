@@ -112,22 +112,67 @@ globalThis.RCBSAircraft=(()=>{
    // Feathered spill on the local runway datum. The lamp itself follows pitch,
    // but the projected footprint must remain parallel to the pavement.
    const spillGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
-   function spill(state,grp,item,nose){
-     if(!item.groundContact||night.value<.01)return;
-     if(!state.spill){
-       state.spill=new T.Mesh(spillGeo,new T.MeshBasicMaterial({
-         map:glow,color:0xffe8c1,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-         toneMapped:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-6
-       }));
-       state.spill.name='Taxi light pool';scene.add(state.spill);
-     }
-     const pool=state.spill,runway=['takeoff','roll'].includes(item.flight.phase);
-     pool.position.set(nose[0]+(runway?3.5:1.85),0,0).applyMatrix4(grp.matrix);
-     pool.position.y=tyreContactHeight+.001;
-     pool.rotation.y=-item.angle;
-     pool.scale.set(runway?8:4.5,1,runway?2.7:1.65);
-     pool.material.opacity=night.value*(runway?.61:.45);
-     pool.visible=true;
+   // Extended gear coordinates, lens radius, downward and lateral aim (degrees).
+   // Photo-based approximations in model units, not photometric specifications.
+   const pair=(x,y,z,r,down,out)=>[-1,1].map(side=>[x,y,z*side,r,down,out*side]);
+   const fixtures={
+     'B737-800':[[2.225,.207,0,.013,5,0]],
+     'A321-200':[[2.327,.182,.004,.011,5,0],[2.327,.208,.004,.011,2.8,0,'runway'],
+       ...pair(2.322,.176,.028,.009,7,32).map(p=>p.concat('turn'))],
+     'ATR 72-600':pair(1.678,.111,.013,.009,4.6,4),
+     'MD-82':pair(2.844,.148,.016,.011,4,3)
+   };
+   const axis=new T.Vector3(0,0,1),aim=new T.Vector3(),toward=new T.Vector3();
+   const lensGeo=new T.CircleGeometry(1,16);
+   const mountGeo=new T.BoxGeometry(1,1,1),mountMat=new T.MeshStandardMaterial({color:0x657178});
+   function noseLights(state,grp,item,mode){
+     const af=item.airframe,gear=af.gears?.[0],extension=item.gear??1;
+     const lamps=fixtures[af.model==='A321-100'?'A321-200':af.model];
+     if(!lamps||!gear||extension<=.75||landingGearPose(gear,extension).travel>.001)return;
+     const runway=mode==='runway',dark=night.value;
+     state.nose??=[];
+     lamps.forEach(([x,y,z,r,down,out,role],i)=>{
+       if(role==='runway'&&!runway||role==='turn'&&runway)return;
+       let light=state.nose[i];
+       if(!light){
+         const lens=new T.Mesh(lensGeo,new T.MeshBasicMaterial({color:0xfff6df,toneMapped:false}));
+         lens.name='Nose gear light';scene.add(lens);
+         const mount=new T.Mesh(mountGeo,mountMat);
+         mount.name='Nose light bracket';scene.add(mount);
+         light=state.nose[i]={lens,mount};
+       }
+       const {lens}=light,az=out*Math.PI/180,tilt=down*Math.PI/180;
+       const point=gearTransformPoint(gear,[x,y,z],extension);
+       lens.position.fromArray(point).applyMatrix4(grp.matrix);
+       aim.set(Math.cos(az),-Math.tan(tilt),Math.sin(az)).transformDirection(grp.matrix);
+       lens.quaternion.setFromUnitVectors(axis,aim);
+       lens.scale.setScalar(r);lens.visible=true;
+       const depth=Math.max(.023,x-gear.wheels[0].centre[0]+.004);
+       light.mount.position.set(point[0]-depth/2-.005,point[1],point[2]/2).applyMatrix4(grp.matrix);
+       light.mount.quaternion.setFromRotationMatrix(grp.matrix);
+       light.mount.scale.set(depth,r*1.35,Math.abs(z)+r*1.3);
+       light.mount.visible=true;
+       if(cam.perspective)toward.setFromMatrixPosition(eye.matrixWorld).sub(lens.position).normalize();
+       else toward.setFromMatrixColumn(eye.matrixWorld,2);
+       const facing=Math.max(0,toward.dot(aim));
+       if(facing>.05)lamp(state,6+i,point,grp,0xffedc3,r*(13+9*dark),(.34+.36*dark)*facing**3);
+       if(dark<.01||(!viewer&&!item.groundContact)||aim.y>=-.015)return;
+       if(!light.pool){
+         light.pool=new T.Mesh(spillGeo,new T.MeshBasicMaterial({
+          map:glow,color:0xffe8c1,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+          toneMapped:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-6
+         }));
+         light.pool.name='Taxi light pool';scene.add(light.pool);
+       }
+       const pool=light.pool,ground=(viewer?item.y:tyreContactHeight)+.001;
+       const distance=(ground-lens.position.y)/aim.y;
+       if(distance<=0||distance>9)return;
+       pool.position.copy(lens.position).addScaledVector(aim,distance);
+       pool.rotation.y=-Math.atan2(aim.z,aim.x);
+       pool.scale.set(distance*2,1,distance*(role==='turn'?1.15:.76));
+       pool.material.opacity=dark*(runway?.61:.45)*(lamps.length===1?1:.65);
+       pool.visible=true;
+     });
    }
    // Transient smoke and spray stay at the wheel contact point in world coordinates.
    const pool=[];
@@ -140,6 +185,77 @@ globalThis.RCBSAircraft=(()=>{
        -Math.cos(heading)*speed-Math.sin(heading)*lateral,
        spray?.2+r()*.55:.28+r()*.52,
        -Math.sin(heading)*speed+Math.cos(heading)*lateral)});
+   }
+   // Both JT8D trails share a single batch of camera-facing, soft-edged quads.
+   function makeSoot(exits){
+     const pos=[],uv=[],idx=[],seed=[];
+     const count=40;
+     for(const [x,y,z] of exits)for(let i=0;i<count;i++){
+       const k=pos.length/3;
+       for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+         pos.push(x,y,z);uv.push(u,v);seed.push(i/count);
+       }
+       idx.push(k,k+1,k+2,k,k+2,k+3);
+     }
+     const geo=new T.BufferGeometry();
+     geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+     geo.setAttribute('seed',new T.Float32BufferAttribute(seed,1));
+     geo.setIndex(idx);
+     const mat=new T.ShaderMaterial({
+       transparent:true,depthWrite:false,
+       uniforms:{clock:{value:0},opacityScale:{value:0}},
+       vertexShader:`
+         attribute float seed;
+         uniform float clock,opacityScale;
+         varying vec2 q;
+         varying float alpha;
+         void main(){
+           float t=fract(seed+clock*.68);
+           float d=t*(3.7+6.3*t);
+           float phase=seed*150.79645+position.z*13.;
+           vec3 p=position+vec3(-d,.36*t*t+.11*t*sin(phase),.17*t*cos(phase*2.));
+           vec4 mv=modelViewMatrix*vec4(p,1.);
+           mv.xy+=uv*(.136+1.24*t);
+           gl_Position=projectionMatrix*mv;
+           q=uv;
+           alpha=opacityScale*smoothstep(0.,.05,t)*pow(1.-t,1.6)
+             *(.82+.18*sin(phase+clock*3.));
+         }`,
+       fragmentShader:`
+         varying vec2 q;
+         varying float alpha;
+         void main(){
+           float f=max(0.,1.-dot(q,q));
+           gl_FragColor=vec4(.013,.012,.011,alpha*f*f);
+           #include <encodings_fragment>
+         }`
+     });
+     const mesh=new T.Mesh(geo,mat);
+     mesh.name='MD-82 JT8D exhaust';mesh.matrixAutoUpdate=false;
+     geo.computeBoundingSphere();geo.boundingSphere.radius+=12;
+     scene.add(mesh);
+     return mesh;
+   }
+   function soot(grp,item,state){
+     if(item.airframe.model!=='MD-82')return;
+     const rpm=item.engineRpm||0,phase=item.flight?.phase;
+     const dt=now-state.sootTime;
+     // A lagging RPM reference detects spool-up without depending on frame rate.
+     if(!(dt>=0&&dt<1))state.slowRpm=rpm;
+     else state.slowRpm+=(rpm-state.slowRpm)*(1-Math.exp(-dt/1.1));
+     state.sootTime=now;
+     if(cam.clay||item.reverse>0||rpm<=10)return;
+     if(!viewer&&(!RCBSQuality.current.particles||!['takeoff','air','missed'].includes(phase)))return;
+     const power=T.MathUtils.smoothstep(rpm,10,13.4);
+     const surge=T.MathUtils.smoothstep(rpm-state.slowRpm,.25,2.5);
+     const climb=viewer?1:1-T.MathUtils.smoothstep(item.altFt,400,2500);
+     const strength=power*(.135*climb+.14*surge);
+     if(strength<.001)return;
+     const mesh=state.soot??=makeSoot(state.exits);
+     mesh.visible=true;mesh.matrix.copy(grp.matrix);mesh.matrixWorldNeedsUpdate=true;
+     mesh.material.uniforms.clock.value=now;
+     mesh.material.uniforms.opacityScale.value=strength*(1-.78*night.value);
    }
    function particles(){
      for(let i=puffs.length-1;i>=0;i--){
@@ -171,7 +287,8 @@ globalThis.RCBSAircraft=(()=>{
      jets.length=0;
      if(!viewer&&!RCBSQuality.current.particles)puffs.length=0;
      for(const s of states.values()){
-       if(s.spill)s.spill.visible=false;
+       if(s.soot)s.soot.visible=false;
+       if(s.nose)for(const n of s.nose)if(n){n.mount.visible=n.lens.visible=false;if(n.pool)n.pool.visible=false;}
        for(const l of s.lights)if(l)l.visible=false;
      }
    }
@@ -185,9 +302,10 @@ globalThis.RCBSAircraft=(()=>{
      const touchdown=rolling&&!state.roll&&(f.path?.[0]?.elapsed??0)<.7;
      state.roll=rolling;state.last={x:item.x,z:item.z,time:now};
      if(!cam.perspective||cam.clay||!spec)return;
+     soot(grp,item,state);
      const active=!['gate','parked'].includes(f.phase);
      const flash=active&&Math.sin(now*7+flights.indexOf(af)*2.1)>.62;
-     const strobe=['air','takeoff','approach','roll','missed'].includes(f.phase)&&now%1.18<.095;
+     const strobe=grp.userData.strobeOn;
      if(af._navPos){
        const [x,y,z]=af._navPos;
        for(const side of [-1,1])lamp(state,side<0?0:1,[x,y,z*side],grp,
@@ -195,9 +313,7 @@ globalThis.RCBSAircraft=(()=>{
      }
      if(flash&&af._beaconPos)lamp(state,2,af._beaconPos,grp,0xff3618,.36,.68+.28*night.value);
      if(['taxi','approach','roll','takeoff','backtrack'].includes(f.phase)&&item.gear>.75){
-       const nose=spec.nose.axle;
-       spill(state,grp,item,nose);
-       lamp(state,3,[nose[0]+.065,.175,0],grp,0xffedc3,.44,.62+.35*night.value);
+       noseLights(state,grp,item,['taxi','backtrack'].includes(f.phase)?'taxi':'runway');
      }
      const moving=dt>0&&dt<1&&distance>.17*dt&&distance<12*dt;
      const spray=moving&&item.groundContact&&wet.value>.1&&distance/dt>.52;
@@ -212,6 +328,12 @@ globalThis.RCBSAircraft=(()=>{
        }
      }
      if(!RCBSQuality.current.heat||item.engineRpm<5)return;
+     if(spray&&density&&item.reverse>.85)for(const exit of state.exits){
+       const side=Math.sign(exit[2]);
+       const p=new T.Vector3(exit[0]+.42,.015,exit[2]+side*.32).applyMatrix4(grp.matrix);
+       for(let j=0;j<Math.min(4,Math.floor(distance*24*density*wet.value+Math.random()));j++)
+        emit(p,side,item.angle-side*.68,true);
+     }
      queueExhaust(grp,item,state);
    }
    function queueExhaust(grp,item,state){
@@ -219,9 +341,10 @@ globalThis.RCBSAircraft=(()=>{
      const thrust=T.MathUtils.smoothstep(item.engineRpm,7.2,13.4);
      const plumeLength=T.MathUtils.lerp(.68,1.95,thrust);
      const power=(.14+.86*thrust)*(af.model==='ATR 72-600'?.52:1);
-     for(const exit of state.exits){
+     const deflect=T.MathUtils.smoothstep(item.reverse||0,.45,1);
+     for(const exit of state.exits)for(const side of deflect?[-1,1]:[1]){
        const a=new T.Vector3(...exit).applyMatrix4(grp.matrix).applyMatrix4(eye.matrixWorldInverse);
-       const b=new T.Vector3(exit[0]-plumeLength,exit[1]+plumeLength*.06,exit[2]).applyMatrix4(grp.matrix).applyMatrix4(eye.matrixWorldInverse);
+       const b=new T.Vector3(exit[0]+plumeLength*(1.55*deflect-1),exit[1]+plumeLength*(.06+side*.62*deflect),exit[2]+Math.sign(exit[2])*.25*deflect).applyMatrix4(grp.matrix).applyMatrix4(eye.matrixWorldInverse);
        const depth=-a.z;
        const endDepth=-b.z;
        if(!viewer&&(depth<.5||depth>95||endDepth<.35))continue;
@@ -292,7 +415,9 @@ globalThis.RCBSAircraft=(()=>{
      const frame=item.airframe;
      if(!states.has(frame))states.set(frame,anchors(frame));
      const state=states.get(frame);
+     soot(grp,item,state);
      if(item.previewHeat&&item.engineRpm>=5)queueExhaust(grp,item,state);
+     if(item.previewNose&&item.previewNose!=='off')noseLights(state,grp,item,item.previewNose);
      if(!item.previewLights)return;
      if(!state.tip){
        const half=frame.span*.5;
@@ -312,19 +437,18 @@ globalThis.RCBSAircraft=(()=>{
      const [x,y,z]=state.tip;
      lamp(state,0,[x,y,-z],grp,0xff3423,.18,.75);
      lamp(state,1,[x,y,z],grp,0x22ff89,.18,.75);
-     if(now%1.18<.095){
+     if(grp.userData.strobeOn){
        lamp(state,2,[x-.055,y,-z],grp,0xffffff,.4,.92);
        lamp(state,3,[x-.055,y,z],grp,0xffffff,.4,.92);
      }
      if(now%1.02<.19)lamp(state,4,state.beacon,grp,0xff351e,.32,.86);
-     const tail=frame.tailLamp?.centre||grp.userData.nightLights?.tail.position.toArray();
-     if(tail)lamp(state,5,tail,grp,0xfff2da,.16,.7);
    }
    function release(af){
      const state=states.get(af);
      if(!state)return;
-     if(state.spill){scene.remove(state.spill);state.spill.material?.dispose?.();}
+     if(state.nose)for(const n of state.nose)if(n){scene.remove(n.mount);for(const obj of [n.lens,n.pool])if(obj){scene.remove(obj);obj.material.dispose();}}
      for(const l of state.lights){if(l){scene.remove(l);l.material?.dispose?.();}}
+     if(state.soot){scene.remove(state.soot);state.soot.geometry.dispose();state.soot.material.dispose();}
      states.delete(af);
    }
    return {glass:windshield,finish,begin,track,end,heat,preview,release,hasHeat:()=>jets.length>0,weather:uniforms=>{wx=uniforms;}};
